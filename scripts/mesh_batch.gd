@@ -28,7 +28,7 @@ func face(kind: String, pts: Array, color: Color, uvs: Array, dirs: Array, outwa
 		# Godot treats clockwise triangles as front facing.
 		var order := [0, i + 1, i] if ccw else [0, i, i + 1]
 		for k in order:
-			var d: Vector3 = dirs[k]
+			var d: Vector3 = (dirs[k] as Vector3).normalized()
 			st.set_color(color)
 			st.set_uv(uvs[k])
 			st.set_normal(n)

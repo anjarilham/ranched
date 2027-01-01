@@ -5,16 +5,16 @@ signal view_changed(view_name: String, shuffle_on: bool)
 
 const PRESETS := {
 	"whole": {
-		"target": RanchLayout.CAM_TARGET,
-		"offset": RanchLayout.CAM_OFFSET,
+		"target": RanchLayout.OVERVIEW_TARGET,
+		"offset": RanchLayout.OVERVIEW_OFFSET,
 	},
 	"left": {
-		"target": Vector3(-7.0, 0.4, -0.6),
-		"offset": Vector3(-8.0, 19.0, 24.0),
+		"target": Vector3(-8.0, 0.4, -1.6),
+		"offset": Vector3(-6.0, 21.0, 26.5),
 	},
 	"right": {
-		"target": Vector3(8.0, 0.4, -1.8),
-		"offset": Vector3(6.5, 16.0, 20.0),
+		"target": Vector3(11.2, 0.4, 1.9),
+		"offset": Vector3(4.0, 25.0, 28.0),
 	},
 }
 

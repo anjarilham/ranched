@@ -123,6 +123,9 @@ func _path_distance(p: Vector2) -> float:
 
 ## True on open grass: not on a path, bare patch, pool or the stream.
 func _is_grass(p: Vector3, margin: float = 0.3) -> bool:
+	var in_barn := _barn_xf().affine_inverse() * p
+	if absf(in_barn.x) < 4.3 and in_barn.z > -3.0 and in_barn.z < 3.4:
+		return false
 	if absf(p.x - stream_x(p.z)) < 1.7 + margin:
 		return false
 	if _path_distance(Vector2(p.x, p.z)) < margin:
@@ -304,8 +307,14 @@ func _gable_height(x: float) -> float:
 	return lerpf(5.40, 4.70, ax / 3.0)
 
 
+func _barn_xf() -> Transform3D:
+	var spot := _at(RanchLayout.BARN_PIXEL[0], RanchLayout.BARN_PIXEL[1])
+	return _xf(spot, RanchLayout.BARN_YAW) * Transform3D(Basis.from_scale(Vector3.ONE * RanchLayout.BARN_SCALE), Vector3.ZERO)
+
+
 func _build_rest_barn() -> void:
-	var barn := _xf(_at(512, 300), 14.0)
+	var barn := _barn_xf()
+	var size := RanchLayout.BARN_SCALE
 	# Resting creatures take the west stall; the middle one has its regular sleeper.
 	stations["barn"] = barn * Vector3(-2.75, 0.0, 1.85)
 	stations["barn_middle"] = barn * Vector3(0.0, 0.0, 1.85)
@@ -333,7 +342,7 @@ func _build_rest_barn() -> void:
 		_box("wood", barn * _xf(Vector3(x, 1.08, 0.75)), Vector3(0.24, 2.16, 0.24), TIMBER)
 		for side in [-1.0, 1.0]:
 			if absf(x + side * 0.6) < 4.1:
-				_beam(barn * Vector3(x, 1.45, 0.75), barn * Vector3(x + side * 0.55, 2.04, 0.75), 0.13, TIMBER)
+				_beam(barn * Vector3(x, 1.45, 0.75), barn * Vector3(x + side * 0.55, 2.04, 0.75), 0.13 * size, TIMBER)
 	_box("wood", barn * _xf(Vector3(0, 2.14, 0.75)), Vector3(8.4, 0.22, 0.22), TIMBER)
 
 	# Lean-to porch roof made of single boards running down the slope.
@@ -374,9 +383,9 @@ func _build_rest_barn() -> void:
 		var mid := Vector3((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, -1.90)
 		_batch.box("shingle", barn * Transform3D(basis, mid), Vector3(2.9, 0.17, a.distance_to(b) + 0.08), _vary(ROOF, 0.03))
 		# Barge board along the front edge.
-		_beam(barn * Vector3(a.x, a.y - 0.04, -0.44), barn * Vector3(b.x, b.y - 0.04, -0.44), 0.17, TIMBER.darkened(0.1))
+		_beam(barn * Vector3(a.x, a.y - 0.04, -0.44), barn * Vector3(b.x, b.y - 0.04, -0.44), 0.17 * size, TIMBER.darkened(0.1))
 	for p in [profile[1], profile[2], profile[3]]:
-		_beam(barn * Vector3(p.x, p.y + 0.10, -3.34), barn * Vector3(p.x, p.y + 0.10, -0.42), 0.15, TIMBER)
+		_beam(barn * Vector3(p.x, p.y + 0.10, -3.34), barn * Vector3(p.x, p.y + 0.10, -0.42), 0.15 * size, TIMBER)
 	# Back gable.
 	bx = -3.96
 	while bx < 4.0:
@@ -401,7 +410,7 @@ func _build_rest_barn() -> void:
 	light.position = barn * Vector3(0, 1.7, 0.4)
 	light.light_color = Color(1.0, 0.78, 0.44)
 	light.light_energy = 0.9
-	light.omni_range = 5.0
+	light.omni_range = 5.0 * size
 	add_child(light)
 
 
@@ -448,16 +457,15 @@ func _build_meadow() -> void:
 		for a in [3.7, 4.1, 0.4]:
 			_rock(_at(u + cos(a) * ru * 1.08, v + sin(a) * rv * 1.08) + Vector3(0, 0.1, 0), Vector3(0.34, 0.22, 0.28))
 
-	_fence([[258, 322], [330, 300], [398, 282]])
-	_fence([[258, 322], [260, 354]])
-	_fence([[272, 402], [300, 480], [344, 590], [420, 598], [540, 604], [700, 606], [826, 600]])
+	_fence([[296, 362], [258, 366]])
+	_fence([[272, 420], [300, 480], [344, 590], [420, 598], [540, 604], [700, 606], [826, 600]])
 	_fence([[668, 356], [704, 392], [752, 444], [788, 500], [810, 556], [826, 600]])
-	_fence([[604, 296], [648, 306], [668, 316]])
+	_fence([[606, 322], [640, 318], [668, 318]])
 
 	# Little rounded orchard trees.
-	for t in [[300, 392, 1.0], [327, 494, 0.95], [470, 392, 0.9], [634, 322, 0.8], [318, 312, 0.9], [668, 508, 0.85]]:
+	for t in [[292, 440, 1.0], [327, 494, 0.95], [640, 284, 0.8], [240, 322, 0.9], [668, 508, 0.85]]:
 		_round_tree(_at(t[0], t[1]), t[2])
-	for r in [[370, 392, 0.40], [388, 398, 0.26], [690, 470, 0.22], [292, 560, 0.3]]:
+	for r in [[350, 436, 0.40], [368, 442, 0.26], [690, 470, 0.22], [292, 560, 0.3]]:
 		_rock(_at(r[0], r[1]) + Vector3(0, r[2] * 0.4, 0), Vector3(r[2] * 1.3, r[2] * 0.8, r[2]))
 
 
@@ -470,6 +478,12 @@ func _round_tree(p: Vector3, size: float) -> void:
 
 
 # ---------------------------------------------------------------- training grounds
+
+## A spot in one of the training yards, as a pixel offset from its middle.
+func _yard(yard: String, du: float, dv: float) -> Vector3:
+	var c: Array = RanchLayout.YARDS[yard]
+	return _at(c[0] + du, c[1] + dv)
+
 
 func _banner(p: Vector3, cloth: Color) -> void:
 	_post(p, 0.08, 2.1, TIMBER, 6)
@@ -521,7 +535,12 @@ func _brazier(p: Vector3, flame: Color, light_color: Color) -> void:
 
 ## The pixel positions of the maze were measured on an enlarged crop of the concept.
 func _maze_point(x: float, y: float) -> Vector3:
-	return _at(640.0 + x / 3.0, 150.0 + y / 3.0)
+	return _yard("wits", (x - 600.0) / 3.0 * RanchLayout.MAZE_SCALE, (y - 640.0) / 3.0 * RanchLayout.MAZE_SCALE)
+
+
+## Same crop, for the water course.
+func _course_point(x: float, y: float) -> Vector3:
+	return _yard("water", (x - 1040.0) / 3.0 * RanchLayout.COURSE_SCALE, (y - 520.0) / 3.0 * RanchLayout.COURSE_SCALE)
 
 
 func _maze_wall(points: Array) -> void:
@@ -537,61 +556,64 @@ func _maze_wall(points: Array) -> void:
 
 
 func _build_training_grounds() -> void:
-	# Might: straw-sack dummies, boulders, stone barbells.
-	for d in [[700, 227], [723, 224], [681, 258]]:
-		_dummy(_at(d[0], d[1]))
-	_rock(_at(713, 275) + Vector3(0, 0.55, 0), Vector3(0.98, 0.85, 0.85))
-	_rock(_at(681, 246) + Vector3(0, 0.3, 0), Vector3(0.58, 0.44, 0.5))
-	_barbell(_at(778, 224), -8)
-	_barbell(_at(793, 243), 24)
-	_banner(_at(689, 281), RED)
-	_banner(_at(781, 208), RED)
-	_banner(_at(797, 198), GOLD)
+	# Might: a row of straw-sack dummies at the back, boulders to the west and
+	# barbells to the east, with open ground in the middle.
+	for d in [[-60, -18], [-24, -28], [12, -34]]:
+		_dummy(_yard("might", d[0], d[1]))
+	_rock(_yard("might", -66, 24) + Vector3(0, 0.55, 0), Vector3(0.98, 0.85, 0.85))
+	_rock(_yard("might", -36, 38) + Vector3(0, 0.3, 0), Vector3(0.58, 0.44, 0.5))
+	_barbell(_yard("might", 50, -14), -8)
+	_barbell(_yard("might", 76, 12), 24)
+	_banner(_yard("might", -94, 4), RED)
+	_banner(_yard("might", 84, -34), RED)
 
-	# Agility: big hoops, a wall of barrels, a climbing pole and weave posts.
-	_hoop(_at(842, 222), 0.90, 14)
-	_hoop(_at(935, 222), 0.90, -20)
-	_hoop(_at(872, 236), 0.52, 65)
-	_hoop(_at(893, 228), 0.42, 40)
+	# Agility: a hoop run along the front, barrels and the climbing pole behind it,
+	# weave posts nearest the camera.
+	_hoop(_yard("agility", -96, 2), 0.90, 14)
+	_hoop(_yard("agility", 88, 0), 0.90, -20)
+	_hoop(_yard("agility", -44, 12), 0.52, 65)
+	_hoop(_yard("agility", 40, 4), 0.42, 40)
 	for i in range(5):
-		var base := _at(880 + i * 13, 189 + (i % 2))
+		var base := _yard("agility", -40 + i * 17, -38 + (i % 2) * 2)
 		_batch.cylinder("stone", _xf(base + Vector3(0, 0.38, 0)), 0.28, 0.28, 0.76, 11, _vary(Color(0.55, 0.55, 0.50), 0.04), STONE.lightened(0.1))
 		for y in [0.18, 0.58]:
 			_batch.cylinder("plain", _xf(base + Vector3(0, y, 0)), 0.295, 0.295, 0.06, 11, IRON)
-	_post(_at(905, 213), 0.12, 2.4, BOARD, 8)
+	_post(_yard("agility", 60, -32), 0.12, 2.4, BOARD, 8)
 	for i in range(8):
 		var t := float(i) / 7.0
-		_post(_at(lerpf(876, 950, t), lerpf(251, 229, t)), 0.10, 0.62, _vary(BOARD, 0.05), 7)
-	for hurdle in [[[846, 238], [868, 246]], [[894, 214], [912, 224]]]:
-		var a := _at(hurdle[0][0], hurdle[0][1])
-		var b := _at(hurdle[1][0], hurdle[1][1])
+		_post(_yard("agility", lerpf(-36, 86, t), lerpf(46, 32, t)), 0.10, 0.62, _vary(BOARD, 0.05), 7)
+	for hurdle in [[[-88, 32], [-62, 41]], [[-6, -14], [16, -5]]]:
+		var a := _yard("agility", hurdle[0][0], hurdle[0][1])
+		var b := _yard("agility", hurdle[1][0], hurdle[1][1])
 		_post(a, 0.09, 0.7, TIMBER, 6)
 		_post(b, 0.09, 0.7, TIMBER, 6)
 		_beam(a + Vector3(0, 0.6, 0), b + Vector3(0, 0.6, 0), 0.12, BOARD_PALE)
-	_banner(_at(971, 220), GOLD)
-	_banner(_at(981, 276), BLUE)
+	_banner(_yard("agility", -118, -18), GOLD)
+	_banner(_yard("agility", 118, -18), GOLD)
 
 	# Sparring ring: swept sand, chalk star, low kerb and knob posts.
-	var ring := _at(858, 292)
-	var radius := 2.35
+	var ring := _yard("sparring", 0, 0)
+	var radius := RanchLayout.RING_RADIUS
 	_batch.cylinder("flat", _xf(ring + Vector3(0, 0.03, 0)), radius, radius, 0.05, 40, SAND)
-	_batch.torus("flat", _xf(ring + Vector3(0, 0.07, 0), 0, 90), 1.05, 0.032, 36, 4, CHALK)
+	_batch.torus("flat", _xf(ring + Vector3(0, 0.07, 0), 0, 90), radius * 0.45, 0.032, 36, 4, CHALK)
 	for i in range(4):
-		_box("flat", _xf(ring + Vector3(0, 0.068, 0), i * 45.0), Vector3(0.055, 0.012, 1.85 if i % 2 == 0 else 1.45), CHALK)
-	for i in range(34):
-		var a := TAU * float(i) / 34.0
-		# Gaps on the west, south-west and north sides let creatures walk in.
-		if (i >= 15 and i <= 18) or (i >= 25 and i <= 27) or (i >= 8 and i <= 9):
+		_box("flat", _xf(ring + Vector3(0, 0.068, 0), i * 45.0), Vector3(0.055, 0.012, radius * (0.79 if i % 2 == 0 else 0.62)), CHALK)
+	for i in range(40):
+		var turn := float(i) / 40.0
+		# Gaps on the west, north and south sides let creatures walk in.
+		if absf(turn - 0.5) < 0.06 or absf(turn - 0.75) < 0.05 or absf(turn - 0.25) < 0.05:
 			continue
+		var a := TAU * turn
 		var p := ring + Vector3(cos(a), 0, sin(a)) * (radius + 0.16)
-		_box("stone", _xf(p + Vector3(0, 0.12, 0), -rad_to_deg(a)), Vector3(0.24, 0.24, 0.40), _vary(Color(0.57, 0.50, 0.38), 0.05))
-	for k in [[925, 276], [904, 255], [805, 320], [805, 271]]:
-		var p := _at(k[0], k[1])
+		_box("stone", _xf(p + Vector3(0, 0.12, 0), -rad_to_deg(a)), Vector3(0.24, 0.24, 0.41), _vary(Color(0.57, 0.50, 0.38), 0.05))
+	for i in range(4):
+		var a := TAU * (float(i) + 0.5) / 4.0
+		var p := ring + Vector3(cos(a), 0, sin(a)) * (radius + 0.85)
 		_post(p, 0.09, 0.85, TIMBER, 6)
 		_rock(p + Vector3(0, 0.96, 0), Vector3(0.16, 0.16, 0.16), STONE)
-	# Log on trestles.
-	var left := _at(764, 276)
-	var right := _at(791, 262)
+	# Log on trestles, on the near side of the might yard.
+	var left := _yard("might", 42, 44)
+	var right := _yard("might", 72, 32)
 	for end in [left, right]:
 		_beam(end + Vector3(-0.28, 0, 0.1), end + Vector3(0, 0.72, 0), 0.13, TIMBER)
 		_beam(end + Vector3(0.28, 0, -0.1), end + Vector3(0, 0.72, 0), 0.13, TIMBER)
@@ -618,22 +640,23 @@ func _build_training_grounds() -> void:
 	_brazier(_maze_point(722, 528), Color(0.80, 0.90, 1.0), Color(0.65, 0.78, 1.0))
 	_brazier(_maze_point(842, 664), Color(1.0, 0.66, 0.16), Color(1.0, 0.62, 0.25))
 	_brazier(_maze_point(470, 742), Color(0.76, 0.86, 1.0), Color(0.65, 0.78, 1.0))
-	_banner(_at(731, 352), BLUE)
-	_banner(_at(790, 407), BLUE)
+	_banner(_maze_point(280, 560), BLUE)
+	_banner(_maze_point(850, 780), BLUE)
+	_banner(_course_point(820, 400), BLUE)
 
 	# Water course: an irregular pool with a line of log stumps.
 	var shore := PackedVector3Array()
 	for s in [[830, 492], [872, 452], [960, 446], [1040, 418], [1110, 430], [1196, 462], [1254, 538], [1212, 566], [1104, 592], [1000, 622], [900, 602], [848, 558]]:
-		shore.append(_maze_point(s[0], s[1]))
+		shore.append(_course_point(s[0], s[1]))
 	_pool(shore, "course_water")
 	for s in [[862, 540], [928, 545], [972, 528], [1036, 546], [1096, 532], [1134, 506], [1200, 528]]:
-		var p := _maze_point(s[0], s[1])
+		var p := _course_point(s[0], s[1])
 		_batch.cylinder("wood", _xf(p + Vector3(0, 0.38, 0)), 0.27, 0.30, 0.76, 11, _vary(Color(0.52, 0.46, 0.37), 0.04), Color(0.74, 0.68, 0.55))
 		_batch.torus("flat", _xf(p + Vector3(0, 0.07, 0), 0, 90), 0.36, 0.028, 14, 4, Color(0.72, 0.84, 0.82))
 
-	for t in [[762, 336, 0.75], [955, 368, 0.9], [1046, 355, 0.9], [694, 402, 0.85]]:
+	for t in [[806, 372, 0.85], [1176, 372, 0.9], [694, 402, 0.85], [880, 570, 0.9]]:
 		_round_tree(_at(t[0], t[1]), t[2])
-	for r in [[692, 192, 0.55], [1003, 132, 0.6], [1042, 185, 0.3], [1052, 282, 0.34], [660, 232, 0.4], [1090, 470, 0.5], [950, 500, 0.3], [180, 420, 0.38], [130, 480, 0.5]]:
+	for r in [[668, 168, 0.55], [1112, 118, 0.6], [1136, 250, 0.3], [1180, 320, 0.34], [660, 232, 0.4], [1170, 480, 0.5], [846, 420, 0.3], [180, 420, 0.38], [130, 480, 0.5]]:
 		_rock(_at(r[0], r[1]) + Vector3(0, r[2] * 0.4, 0), Vector3(r[2] * 1.25, r[2] * 0.82, r[2]))
 
 
@@ -682,17 +705,17 @@ func _scatter(mesh: Mesh, material: Material, transforms: Array[Transform3D], co
 
 
 ## The open ranch, in concept pixels, where only hand-placed trees stand.
-const CLEARING := [[212, 340], [300, 255], [420, 195], [540, 150], [610, 185], [700, 160], [820, 130], [960, 160], [1060, 230], [1100, 380], [1040, 620], [700, 700], [300, 660], [200, 480]]
+const CLEARING := [[190, 340], [225, 235], [320, 160], [540, 130], [610, 165], [700, 130], [820, 108], [960, 104], [1110, 104], [1190, 220], [1210, 400], [1180, 590], [1040, 650], [700, 700], [300, 660], [200, 480]]
 
 
 func _build_woods() -> void:
 	var spots: Array[Vector3] = []
 	var sizes: Array[float] = []
 	# Pines placed where the concept shows them.
-	for t in [[659, 232, 0.9], [683, 213, 0.8], [977, 244, 0.85], [1001, 270, 0.9], [1012, 176, 0.9], [640, 152, 0.8],
-			[205, 372, 0.9], [232, 300, 0.9], [210, 268, 1.0], [262, 216, 1.0], [300, 196, 1.1], [356, 162, 1.0], [420, 136, 1.0],
-			[455, 118, 0.9], [662, 96, 0.9], [735, 120, 0.9], [1072, 190, 1.0], [1090, 262, 1.1], [1046, 130, 1.0], [968, 96, 0.9],
-			[76, 604, 1.2], [40, 520, 1.0], [1070, 420, 1.0], [1095, 530, 1.1], [240, 620, 1.1]]:
+	for t in [[650, 205, 0.9], [846, 128, 0.85], [1204, 262, 0.9], [1150, 132, 0.9], [640, 152, 0.8],
+			[165, 352, 0.9], [150, 306, 0.9], [226, 240, 1.0], [244, 200, 1.0], [285, 172, 1.1], [356, 162, 1.0], [420, 136, 1.0],
+			[455, 118, 0.9], [662, 96, 0.9], [725, 112, 0.9], [1176, 214, 1.0], [1222, 300, 1.1], [1090, 92, 1.0], [968, 84, 0.9],
+			[76, 604, 1.2], [40, 520, 1.0], [1206, 436, 1.0], [1186, 560, 1.1], [240, 620, 1.1]]:
 		spots.append(_at(t[0], t[1]))
 		sizes.append(t[2])
 
@@ -787,7 +810,7 @@ func _build_ground_cover() -> void:
 	var flowers: Array[Transform3D] = []
 	var flower_colors: Array[Color] = []
 	var drifts := [[452, 428, 0], [478, 486, 1], [392, 452, 0], [636, 500, 0], [610, 474, 1], [300, 530, 0], [668, 560, 0], [520, 566, 1],
-		[1010, 170, 0], [1060, 136, 0], [1102, 300, 0], [1085, 520, 0], [960, 560, 1], [640, 260, 0], [175, 280, 0], [120, 320, 0],
+		[1140, 274, 0], [860, 250, 0], [980, 300, 1], [1172, 346, 0], [800, 345, 0], [840, 440, 0], [1000, 415, 0], [1085, 520, 0], [960, 560, 1], [640, 260, 0], [175, 280, 0], [120, 320, 0],
 		[1150, 130, 0], [1000, 470, 1], [220, 560, 0], [70, 440, 0], [420, 160, 0], [760, 130, 0]]
 	for d in drifts:
 		var centre := _at(d[0], d[1])
@@ -803,14 +826,14 @@ func _build_ground_cover() -> void:
 
 func _build_world_labels() -> void:
 	var labels := [
-		["GRAZING MEADOW", 411, 208, 5.6, 72],
-		["REST BARN", 511, 231, 6.0, 46],
-		["TRAINING GROUNDS", 771, 150, 3.2, 72],
-		["MIGHT", 728, 212, 2.4, 44],
-		["AGILITY", 868, 174, 3.0, 44],
-		["SPARRING RING", 836, 250, 1.6, 44],
-		["WITS", 812, 318, 1.6, 46],
-		["WATER COURSE", 1024, 342, 1.0, 44],
+		["GRAZING MEADOW", 470, 476, 1.2, 72],
+		["REST BARN", 412, 222, 4.6, 60],
+		["TRAINING GROUNDS", 872, 98, 3.4, 72],
+		["MIGHT", 742, 172, 2.4, 44],
+		["AGILITY", 990, 150, 2.2, 44],
+		["SPARRING RING", 888, 272, 1.2, 44],
+		["WITS", 985, 428, 1.5, 46],
+		["WATER COURSE", 1085, 298, 1.3, 44],
 	]
 	for item in labels:
 		var lbl := Label3D.new()
