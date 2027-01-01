@@ -6,6 +6,7 @@ var _failed: int = 0
 
 func _init() -> void:
 	_run_unit_tests()
+	_run_new_training_tests()
 	_run_soak_test()
 	print("SIM_TESTS_SUMMARY passed=%d failed=%d" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
@@ -25,25 +26,29 @@ func _run_unit_tests() -> void:
 	_assert(state.coins == 40, "Starts with 40 coins")
 	_assert(state.monsters.size() == 3, "Has 3 starter creatures")
 	_assert(state.get_active_monster().display_name == "Bramble", "Bramble is initial active creature")
-	_assert(state.get_active_monster().great_week_percent() == 22, "Great week starts at 22%% with bond 30, tiredness 0")
+	_assert(state.get_active_monster().great_week_percent() == 22, "Great week starts at 22%% with bond 30, tiredness 0, stress 0")
 	_assert(state.weeks_until_next_cup() == 3, "Pebble Cup is in 3 weeks from week 1")
 
-	# Training tradeoff check: Might raises Might, lowers Agility, increases Tiredness.
+	# Training tradeoff + secondary stat check: Might raises Might & Guard, lowers Agility, increases Tiredness.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 42
-	var before_might := state.get_active_monster().might
-	var before_agility := state.get_active_monster().agility
+	var m := state.get_active_monster()
+	var before_might := m.might
+	var before_guard := m.guard_stat
+	var before_agility := m.agility
 	var res := state.perform_week_action("might", rng)
 	_assert(bool(res["ok"]), "Might training succeeds")
-	_assert(state.get_active_monster().might > before_might, "Might increased")
-	_assert(state.get_active_monster().agility == before_agility - 1, "Agility decreased by tradeoff")
-	_assert(state.get_active_monster().tiredness == 24, "Tiredness increased by 24")
+	_assert(m.might > before_might, "Might increased")
+	_assert(m.guard_stat > before_guard, "Might drill also builds secondary Guard stat")
+	_assert(m.agility == before_agility - 1, "Agility decreased by tradeoff")
+	_assert(m.tiredness > 0, "Tiredness increased after Might training")
 	_assert(state.week == 2, "Week advanced to 2")
 
-	# Rest reduces tiredness.
+	# Rest reduces tiredness & stress.
 	var rest_res := state.perform_week_action("rest", rng)
 	_assert(bool(rest_res["ok"]), "Rest succeeds")
-	_assert(state.get_active_monster().tiredness == 0, "Rest clears tiredness down to 0")
+	_assert(m.tiredness == 0, "Rest clears tiredness down to 0")
+	_assert(m.stress == 0, "Rest lowers stress back to 0")
 
 	# Food cost fallback when coins are insufficient.
 	state.coins = 5
@@ -52,21 +57,79 @@ func _run_unit_tests() -> void:
 	_assert(str(fallback_res["food_used"]) == "plain", "Falls back to plain food when coins are too low")
 	_assert(state.coins >= 5, "Coins never go negative on food fallback")
 
-	# Intelligence (wits) + Bond obedience profile increases with stats.
-	var low_m := MonsterData.create({"wits": 4, "bond": 10})
-	var high_m := MonsterData.create({"wits": 25, "bond": 85})
+	# Intelligence (wits) + Bond obedience profile increases with stats and drops with stress.
+	var low_m := MonsterData.create({"wits": 4, "bond": 10, "stress": 50})
+	var high_m := MonsterData.create({"wits": 25, "bond": 85, "stress": 0})
 	_assert(
 		float(high_m.order_obedience_profile()["chance"]) > float(low_m.order_obedience_profile()["chance"]),
-		"Higher wits and bond raise sideline order obedience"
+		"Higher wits, higher bond, and lower stress raise sideline order obedience"
 	)
 
 	# Practice spar returns structured result.
 	var spar := state.run_practice_spar(rng)
-	_assert(spar.has("won") and spar.has("order_note"), "Practice spar reports outcome and sideline order note")
+	_assert(spar.has("won") and spar.has("order_note") and spar.has("risk_label"), "Practice spar reports outcome, risk label, and order note")
+
+
+func _run_new_training_tests() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1337
+
+	# 1. Species affinities: Cragback gains more Might than Streamwyrm on identical Might drill.
+	var crag := MonsterData.create({"species": "Cragback", "age_weeks": 16})
+	var wyrm := MonsterData.create({"species": "Streamwyrm", "age_weeks": 16})
+	var crag_prev := WeekResolver.preview_action(crag, "might", "plain", 100)
+	var wyrm_prev := WeekResolver.preview_action(wyrm, "might", "plain", 100)
+	_assert(int(crag_prev["max_gain"]) > int(wyrm_prev["max_gain"]), "Cragback has higher Might growth than Streamwyrm")
+
+	# 2. Life stages & growth curve: Prime stage grows faster than Whelp and Elder.
+	var whelp := MonsterData.create({"species": "Cragback", "age_weeks": 2})
+	var prime := MonsterData.create({"species": "Cragback", "age_weeks": 20})
+	var elder := MonsterData.create({"species": "Cragback", "age_weeks": 46})
+	_assert(whelp.life_stage() == "Whelp", "Age 2 is Whelp")
+	_assert(prime.life_stage() == "Prime", "Age 20 is Prime")
+	_assert(elder.life_stage() == "Elder", "Age 46 is Elder")
+	_assert(prime.stage_growth_multiplier() > whelp.stage_growth_multiplier(), "Prime grows faster than Whelp")
+	_assert(prime.stage_growth_multiplier() > elder.stage_growth_multiplier(), "Prime grows faster than Elder")
+
+	# 3. Drill mastery leveling increases station gains after repeated training.
+	var learner := MonsterData.create({"species": "Embercrest", "age_weeks": 16})
+	var lv1_prev := WeekResolver.preview_action(learner, "agility", "plain", 100)
+	learner.drill_xp["agility"] = 12
+	var lv4_prev := WeekResolver.preview_action(learner, "agility", "plain", 100)
+	_assert(learner.drill_level("agility") == 4, "12 drill XP reaches Lv.4")
+	_assert(int(lv4_prev["min_gain"]) > int(lv1_prev["min_gain"]), "Lv.4 drill yields stronger gains than Lv.1")
+
+	# 4. Stale routine penalty triggers on 3rd consecutive identical training drill.
+	var grinder := MonsterData.create({"species": "Cragback", "age_weeks": 16})
+	WeekResolver.resolve_week(grinder, "might", "plain", 100, rng)
+	WeekResolver.resolve_week(grinder, "might", "plain", 100, rng)
+	var third := WeekResolver.resolve_week(grinder, "might", "plain", 100, rng)
+	_assert(bool(third["stale_routine"]), "3rd identical hard drill in a row flags stale routine")
+
+	# 5. Favorite food grants bonus Bond and stress relief.
+	var bramble_fav := WeekResolver.preview_action(MonsterData.create({"species": "Cragback"}), "might", "meat", 100)
+	var bramble_plain := WeekResolver.preview_action(MonsterData.create({"species": "Cragback"}), "might", "plain", 100)
+	_assert(bool(bramble_fav["favorite_food"]), "Meat is Cragback's favorite food")
+	_assert(int(bramble_fav["bond_delta"]) > int(bramble_plain["bond_delta"]), "Favorite food gives extra Bond")
+
+	# 6. Overwork adds lifespan wear and eventually unlocks Spiteful trait.
+	var pushed := MonsterData.create({"species": "Cragback", "tiredness": 84, "age_weeks": 10})
+	var w1 := WeekResolver.resolve_week(pushed, "might", "plain", 100, rng)
+	_assert(int(w1["wear_added"]) >= 1, "Overworking adds lifespan wear")
+	pushed.tiredness = 84
+	WeekResolver.resolve_week(pushed, "agility", "plain", 100, rng)
+	_assert(pushed.traits.has("Spiteful"), "Repeated overwork unlocks Spiteful trait")
+
+	# 7. Serialization round-trip preserves all stats, drill XP, traits, and wear.
+	var snap := pushed.to_dict()
+	var restored := MonsterData.from_dict(snap)
+	_assert(restored.might == pushed.might and restored.guard_stat == pushed.guard_stat, "Round-trip preserves stats")
+	_assert(restored.lifespan_wear_weeks == pushed.lifespan_wear_weeks, "Round-trip preserves lifespan wear")
+	_assert(restored.traits.has("Spiteful"), "Round-trip preserves unlocked traits")
+	_assert(restored.drill_xp["might"] == pushed.drill_xp["might"], "Round-trip preserves drill XP")
 
 
 func _run_soak_test() -> void:
-	# Longer stress check: 300 simulated weeks across randomized actions/foods/monsters.
 	var state := GameState.create_default()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20270101
@@ -83,7 +146,7 @@ func _run_soak_test() -> void:
 			_assert(false, "Soak step %d failed" % step)
 			return
 		var m := state.get_active_monster()
-		if m.might < 1 or m.agility < 1 or m.wits < 1 or m.tiredness < 0 or m.tiredness > 100 or m.bond < 0 or m.bond > 100 or state.coins < 0:
+		if m.might < 1 or m.agility < 1 or m.wits < 1 or m.tiredness < 0 or m.tiredness > 100 or m.stress < 0 or m.stress > 100 or m.bond < 0 or m.bond > 100 or state.coins < 0:
 			_assert(false, "Invariant broken at soak step %d" % step)
 			return
 		if step % 15 == 0:

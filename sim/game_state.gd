@@ -4,6 +4,7 @@ extends RefCounted
 const TOTAL_WEEKS := 12
 
 var week: int = 1
+var season: int = 1
 var coins: int = 40
 var selected_food: String = "plain"
 var active_monster_id: String = "bramble"
@@ -12,9 +13,9 @@ var monster_order: Array[String] = ["bramble", "cinder", "tidecoil"]
 var rival: MonsterData
 var history: Array[String] = []
 var cups: Array[Dictionary] = [
-	{"month": 1, "week": 4, "name": "Pebble Cup", "rival_name": "Moss", "might": 16, "agility": 10, "wits": 9},
-	{"month": 2, "week": 8, "name": "River Cup", "rival_name": "Grit", "might": 26, "agility": 20, "wits": 19},
-	{"month": 3, "week": 12, "name": "Summit Cup", "rival_name": "Craglord", "might": 38, "agility": 30, "wits": 28},
+	{"month": 1, "week": 4, "name": "Pebble Cup", "rival_name": "Moss", "might": 14, "agility": 9, "wits": 8},
+	{"month": 2, "week": 8, "name": "River Cup", "rival_name": "Grit", "might": 22, "agility": 16, "wits": 15},
+	{"month": 3, "week": 12, "name": "Summit Cup", "rival_name": "Craglord", "might": 32, "agility": 24, "wits": 23},
 ]
 
 
@@ -30,6 +31,7 @@ static func create_default() -> GameState:
 		"agility": 5,
 		"wits": 6,
 		"tiredness": 0,
+		"stress": 0,
 		"bond": 30,
 	})
 	state.monsters["cinder"] = MonsterData.create({
@@ -42,6 +44,7 @@ static func create_default() -> GameState:
 		"agility": 10,
 		"wits": 7,
 		"tiredness": 5,
+		"stress": 4,
 		"bond": 26,
 	})
 	state.monsters["tidecoil"] = MonsterData.create({
@@ -54,6 +57,7 @@ static func create_default() -> GameState:
 		"agility": 6,
 		"wits": 11,
 		"tiredness": 0,
+		"stress": 0,
 		"bond": 34,
 	})
 	state._sync_rival_for_week()
@@ -76,6 +80,10 @@ func select_food(food_id: String) -> bool:
 		return false
 	selected_food = food_id
 	return true
+
+
+func preview_week_action(action_id: String) -> Dictionary:
+	return WeekResolver.preview_action(get_active_monster(), action_id, selected_food, coins)
 
 
 func current_month() -> int:
@@ -105,11 +113,12 @@ func perform_week_action(action_id: String, rng: RandomNumberGenerator) -> Dicti
 		return result
 
 	coins = int(result["new_coins"])
-	# Non-active ranch companions recover a bit of rest quietly each week.
+	# Non-active ranch companions recover tiredness and stress quietly each week.
 	for id in monster_order:
 		if id != active_monster_id:
 			var buddy: MonsterData = monsters[id]
-			buddy.tiredness = clampi(buddy.tiredness - 10, 0, 100)
+			buddy.tiredness = clampi(buddy.tiredness - 12, 0, 100)
+			buddy.stress = clampi(buddy.stress - 8, 0, 100)
 
 	var entry := "W%d: %s" % [week, str(result["summary"])]
 	history.push_front(entry)
@@ -119,12 +128,14 @@ func perform_week_action(action_id: String, rng: RandomNumberGenerator) -> Dicti
 	week += 1
 	if week > TOTAL_WEEKS:
 		week = 1
-		history.push_front("New season started! Your monsters kept their growth.")
+		season += 1
+		history.push_front("Season %d started! Your monsters kept their growth." % season)
 		if history.size() > 8:
 			history.resize(8)
 
 	_sync_rival_for_week()
 	result["next_week"] = week
+	result["season"] = season
 	result["coins"] = coins
 	result["log_entry"] = entry
 	return result
@@ -151,4 +162,5 @@ func _sync_rival_for_week() -> void:
 		"wits": int(cup["wits"]),
 		"bond": 35,
 		"tiredness": 0,
+		"stress": 0,
 	})
