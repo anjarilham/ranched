@@ -10,12 +10,13 @@ uniform float path_width[48];
 uniform int path_count = 0;
 uniform vec4 dirt_patch[16]; // centre x, centre z, radius x, radius z
 uniform int dirt_count = 0;
+uniform float scramble = 0.0; // 1 breaks up the repeat in large patches of noise
 uniform vec3 ambient_tint : source_color = vec3(0.62, 0.66, 0.70);
 
 varying vec3 v_world;
 
 float hash21(vec2 p) {
-	p = fract(p * vec2(127.1, 311.7));
+	p = fract(p * (vec2(127.1, 311.7) + scramble * vec2(0.0537, 0.0219)));
 	p += dot(p, p + 34.23);
 	return fract(p.x * p.y);
 }

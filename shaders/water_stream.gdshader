@@ -5,6 +5,7 @@ render_mode cull_disabled, unshaded, depth_draw_opaque;
 
 uniform float flow_speed : hint_range(0.0, 3.0) = 0.75;
 uniform bool pool = false;
+uniform vec3 tint : source_color = vec3(1.0); // darkens the water at night
 
 float hash21(vec2 p) {
 	p = fract(p * vec2(127.1, 311.7));
@@ -32,5 +33,5 @@ void fragment() {
 	col = mix(col, vec3(0.22, 0.31, 0.33), smoothstep(0.90, 1.0, edge) * 0.7);
 	float foam = smoothstep(0.82, 0.88, edge) * (1.0 - smoothstep(0.90, 0.95, edge)) * step(0.58, b);
 	col = mix(col, vec3(0.80, 0.87, 0.84), foam * 0.7);
-	ALBEDO = pow(col, vec3(2.2));
+	ALBEDO = pow(col, vec3(2.2)) * tint;
 }

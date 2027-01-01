@@ -4,13 +4,15 @@ render_mode cull_back, depth_draw_opaque, ambient_light_disabled;
 // base hue; "pattern" paints boards, shingles, straw or stone over it.
 
 uniform int pattern = 0; // 0 plain, 1 wood, 2 planks, 3 shingle, 4 straw, 5 stone, 6 leaves, 7 glow, 8 mossy boards
+uniform float mossy = 1.0; // how much moss grows on shingles
+uniform float scramble = 0.0; // 1 breaks up the repeat in large patches of noise
 uniform vec3 ambient_tint : source_color = vec3(0.62, 0.66, 0.70);
 
 varying vec3 v_world;
 varying vec3 v_color;
 
 float hash21(vec2 p) {
-	p = fract(p * vec2(127.1, 311.7));
+	p = fract(p * (vec2(127.1, 311.7) + scramble * vec2(0.0537, 0.0219)));
 	p += dot(p, p + 34.23);
 	return fract(p.x * p.y);
 }
@@ -49,7 +51,7 @@ void fragment() {
 		col *= 1.0 - (1.0 - smoothstep(0.04, 0.16, fract(uv.y / 0.46))) * 0.45;
 		col *= 1.0 - (1.0 - smoothstep(0.03, 0.12, fract(x))) * 0.28;
 		float moss = noise(v_world.xz * 0.75) * 0.65 + noise(v_world.xz * 3.4 + v_world.y) * 0.35;
-		col = mix(col, vec3(0.38, 0.42, 0.18) * (0.9 + dab * 0.4), smoothstep(0.56, 0.68, moss) * 0.85);
+		col = mix(col, vec3(0.38, 0.42, 0.18) * (0.9 + dab * 0.4), smoothstep(0.56, 0.68, moss) * 0.85 * mossy);
 	} else if (pattern == 4) {
 		float a = noise(vec2(v_world.x * 15.0 + v_world.z * 7.0, v_world.z * 2.6 - v_world.y * 4.0));
 		float b = noise(vec2(v_world.z * 14.0 - v_world.x * 9.0, v_world.x * 2.8 + v_world.y * 3.0));

@@ -7,6 +7,7 @@ signal monster_selected(monster_id: String)
 signal view_requested(view_name: String)
 signal shuffle_toggled()
 signal practice_requested()
+signal city_requested()
 
 var _week_title: Label
 var _coins_label: Label
@@ -141,6 +142,7 @@ func _build_ui() -> void:
 	_build_top_center_bar(root)
 	_build_top_right_calendar(root)
 	_build_bottom_dock(root)
+	_build_city_button(root)
 	_build_controls_legend(root)
 	_build_toast(root)
 
@@ -449,6 +451,22 @@ func _build_bottom_dock(root: Control) -> void:
 		btn.pressed.connect(func() -> void: action_requested.emit(act_id))
 		act_row.add_child(btn)
 		_action_btns[act_id] = btn
+
+
+## Sits between the calendar and the list of controls.
+func _build_city_button(root: Control) -> void:
+	var btn := _button("GO TO CITY", 17)
+	btn.add_theme_font_override("font", UiSkin.BOLD)
+	btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	btn.offset_left = -220
+	btn.offset_right = -14
+	btn.offset_top = 480
+	btn.offset_bottom = 520
+	var cap := _keycap("T")
+	cap.position = Vector2(9, 10)
+	btn.add_child(cap)
+	btn.pressed.connect(func() -> void: city_requested.emit())
+	root.add_child(btn)
 
 
 func _build_controls_legend(root: Control) -> void:

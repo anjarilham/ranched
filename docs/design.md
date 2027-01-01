@@ -30,6 +30,14 @@
 
 ---
 
+## The City
+Willowford is a 3D town in the same look as the ranch. Visiting is free and does not use up the week.
+- **Open now:** Market Square (choose this week's food), Cup Arena (compare your creature with the next rival), Creature Hall (your creatures so far), Ranch Road (home).
+- **Closed for now:** Healer's Cottage, Carpenter, Old Library, Tavern.
+- **Cup weeks:** the city is shown at night, with lit windows and a full arena.
+
+---
+
 ## Competitions & Future Steps
 - **Coach / Sidelines Arena (Step 6):** Creatures act on their own while you call sideline orders. **Wits (Intelligence)** governs how accurately they understand the call, and **Bond** governs how loyally they follow it under pressure (producing distinct, funny reactions when either is low).
 - **Classic Generations & Saving (Step 4):** Full aging stages, retirement legacy bonuses, new creature discovery, and save/load slots.

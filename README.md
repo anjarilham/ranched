@@ -14,12 +14,17 @@ A monster-raising game built in **Godot 4** (60 FPS on Windows).
 - **Space / C / V**: Whole ranch view / Next camera angle / Toggle camera shuffle
 - **Mouse drag or Arrow keys / WASD**: Pan the ranch camera
 - **Scroll wheel**: Zoom in and out
+- **T**: Go to the city, and back
+
+In the city: click a place or press **1–4** to visit it, **Esc** to close a menu or go home, drag to look around, and scroll to zoom.
 
 ## Project Layout
 - `sim/` — Pure game rules (`MonsterData`, `WeekResolver`, `GameState`) kept completely separate from 3D graphics and UI.
 - `scripts/` & `shaders/` & `scenes/` — Godot 4 hand-painted 3D ranch, original creatures, camera, and HUD.
   - `scripts/ranch_layout.gd` — where everything stands; `scripts/ranch_builder.gd` builds it.
+  - `scripts/city/` — the 3D city: its layout, buildings, camera and menus.
   - `scripts/ui_skin.gd` — the carved-wood menus and icons, painted in code.
 - `ui/fonts/` — EB Garamond, the menu lettering (SIL Open Font License, see `LICENSE.txt`).
 - `tests/` — Headless automated unit and long soak tests.
 - `docs/design.md` — One-page game design.
+- `AGENTS.md` — Guide for coding agents: quick checks, structure and known traps.

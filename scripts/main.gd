@@ -6,6 +6,7 @@ var mats: RanchMaterials
 var ranch: RanchBuilder
 var camera: RanchCamera
 var hud: RanchHud
+var city: CityScreen
 var creatures: Dictionary = {}
 
 var _pending_action_id: String = ""
@@ -41,6 +42,13 @@ func _ready() -> void:
 	hud.view_requested.connect(func(v: String) -> void: camera.set_view(v))
 	hud.shuffle_toggled.connect(func() -> void: camera.toggle_shuffle())
 	hud.practice_requested.connect(_on_practice_requested)
+	hud.city_requested.connect(_on_city_requested)
+
+	city = CityScreen.new()
+	add_child(city)
+	city.entered.connect(func() -> void: _set_ranch_shown(false))
+	city.left.connect(func() -> void: _set_ranch_shown(true))
+	city.food_selected.connect(_on_food_selected)
 
 	_sync_selected_creature()
 	hud.refresh(state, camera.current_view, camera.shuffle_enabled)
@@ -170,6 +178,29 @@ func _on_practice_requested() -> void:
 	hud.show_toast("%s — %s" % [str(result["headline"]), str(result["order_note"])], 5.0)
 
 
+func _on_city_requested() -> void:
+	if _is_any_busy():
+		hud.show_toast("Wait until the week is done before leaving for the city.")
+		return
+	city.open(state)
+
+
+## The ranch rests, undrawn, while the player is in the city.
+func _set_ranch_shown(shown: bool) -> void:
+	# Everything 3D here belongs to the ranch: its land, creatures and sun.
+	for child in get_children():
+		if child is Node3D:
+			(child as Node3D).visible = shown
+	if shown:
+		camera.make_current()
+	hud.visible = shown
+	var mode := Node.PROCESS_MODE_INHERIT if shown else Node.PROCESS_MODE_DISABLED
+	camera.process_mode = mode
+	for rig in creatures.values():
+		(rig as CreatureRig).process_mode = mode
+	hud.refresh(state, camera.current_view, camera.shuffle_enabled)
+
+
 func _is_any_busy() -> bool:
 	for rig in creatures.values():
 		if (rig as CreatureRig).is_busy():
@@ -199,6 +230,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			var food_order := ["plain", "meat", "berries"]
 			var idx := food_order.find(state.selected_food)
 			_on_food_selected(food_order[(idx + 1) % food_order.size()])
+		KEY_T:
+			_on_city_requested()
 		KEY_P:
 			_on_practice_requested()
 		KEY_ENTER, KEY_KP_ENTER:
