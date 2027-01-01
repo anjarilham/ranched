@@ -46,7 +46,7 @@ Creatures roam the ring by themselves in real time, for about a minute. You shou
 - **Wits and Bond:** Wits decide whether an order is understood, Bond whether it is followed. From 10 Wits a creature can be told exactly which move to use; below that it chooses for itself.
 - **The fence:** being knocked into it hurts more, and there is no more space to take.
 - **Ailments:** some hits leave one behind: Slowed, Rooted (cannot walk, charge or dodge), Stunned, Burning, or Rattled (mishears orders and acts at random). They are rare: a small chance on a few small moves, a good chance on signature moves, one at a time, and a 5 second rest after each. Saving up shakes them off twice as fast.
-- **Nature and traits:** Bramble's Ironhide cannot be stunned, Cinder never burns, and Tidecoil's Deep Focus cannot be rattled. Quickfoot halves Slowed and Rooted. Traits earned on the ranch help too: Devoted and Scholar against Rattled, Steady against everything.
+- **Nature and traits:** Bramble's Ironhide cannot be stunned, Cinder never burns, and Tidecoil's Deep Focus cannot be rattled and makes it keep to its own distance: it backs off briskly and wastes less energy on moves along the way. Quickfoot halves Slowed and Rooted. Traits earned on the ranch help too: Devoted and Scholar against Rattled, Steady against everything.
 - **Stats:** Might is damage, Agility speed and dodging, Wits accuracy, Vigor health and energy, Guard less damage and knock-back, Will quicker recovery. Tired creatures start with less energy.
 - Practice fights have no prizes. Cup fights are not open yet.
 

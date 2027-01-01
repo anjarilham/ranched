@@ -242,6 +242,9 @@ func _roam(i: int, dt: float) -> void:
 		if f.moves_at(BattleMoves.band_of(want)) == 0:
 			f.mood_gap = _liked_gap(f)
 			f.mood_left = 2.0
+	elif _is_focused(f) and band() != BattleMoves.favourite_band(f.data):
+		# A focused creature does not dawdle on the way to its own distance.
+		pace = maxf(pace, BattleMoves.FOCUS_PACE)
 	var pull := clampf((apart - want) / 1.4, -1.0, 1.0)
 	if absf(apart - want) < 0.35:
 		pull = 0.0
@@ -274,6 +277,11 @@ func _break_away(f: BattleFighter) -> void:
 		f.patient = false
 
 
+## Deep Focus: left to itself, it keeps to the distance it fights best at.
+func _is_focused(f: BattleFighter) -> bool:
+	return f.data.traits.has("Deep Focus") and f.ailment != "rattled"
+
+
 ## Creatures wander. Mostly near the distance they like, sometimes not.
 func _new_mood(f: BattleFighter) -> void:
 	f.mood_left = _rng.randf_range(1.4, 3.4)
@@ -281,7 +289,7 @@ func _new_mood(f: BattleFighter) -> void:
 	f.mood_pace = 0.25 if _rng.randf() < 0.14 else _rng.randf_range(0.65, 1.1)
 	f.patient = _rng.randf() < 0.35 + minf(f.data.wits, 40) * 0.01
 	var focus := 0.45 + minf(f.data.wits, 40) * 0.01
-	if f.ailment == "rattled" or _rng.randf() > focus:
+	if f.ailment == "rattled" or (_rng.randf() > focus and not _is_focused(f)):
 		f.mood_gap = _rng.randf_range(2.4, 9.5)
 		if f.ailment == "rattled" or f.moves_at(BattleMoves.band_of(f.mood_gap)) > 0:
 			return
@@ -317,7 +325,10 @@ func _think(i: int, dt: float) -> void:
 	f.think_left = _rng.randf_range(0.25, 0.45)
 	# On its way somewhere else, it seldom stops to strike.
 	var settled := BattleMoves.band_of(f.mood_gap) == band()
-	if f.order != "" or _rng.randf() > (0.36 if settled else 0.09):
+	var chance := 0.36 if settled else 0.09
+	if _is_focused(f) and band() != BattleMoves.favourite_band(f.data):
+		chance *= BattleMoves.FOCUS_STRAY
+	if f.order != "" or _rng.randf() > chance:
 		return
 	var options := usable_moves(i)
 	if options.is_empty():

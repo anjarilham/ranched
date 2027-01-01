@@ -37,6 +37,7 @@ G=$(ls "$LOCALAPPDATA"/Microsoft/WinGet/Packages/GodotEngine*/*console.exe)
   - `battle_moves.gd`: every move and the fight numbers worth tuning. `battle_fighter.gd`: one creature's state.
   - `battle_ailments.gd`: stun, slow and the rest, with chances, immunities and what each trait does about them.
   - After any change to these, read the win rates the fight tests print. Good coaching must win clearly more than none, and bad coaching clearly less.
+  - When a creature loses too often without orders, see which moves it uses and at which distance before changing any power. Stronger moves also help coached fights; better instincts mostly help the others.
 - `scripts/main.gd`: connects the rules, the ranch, the HUD and the city. Keep it thin.
 - `scripts/ranch_*.gd`: the 3D ranch. Positions are in `ranch_layout.gd`, shapes in `ranch_builder.gd`.
 - `scripts/city/`: the 3D city.
@@ -99,6 +100,7 @@ Keep to these unless they say otherwise. The reasons and details are in `docs/de
 - Creatures start with 4 moves, and need not have one for every distance.
 - Creatures with low Wits pick their own moves. Only sharp ones can be told which move to use.
 - Ailments are rare, and a creature's traits matter.
+- Fine balancing waits until the monster roster is final. Until then, only fix what is broken, and do not tune win rates between creatures. Known and left for later: coaching does not help Bramble against Grit.
 
 ## Working quickly
 

@@ -226,6 +226,8 @@ func _test_whole_fights() -> void:
 		print("  %s by instinct against an even rival: wins %d%%, out of time %d%%" % [species, won * 100 / FIGHTS, timed * 100 / FIGHTS])
 		print("    of which Moss %d%%, Grit %d%%, Craglord %d%%" % by_rival.map(func(n: int) -> int: return n * 300 / FIGHTS))
 		_expect(won * 100 / FIGHTS in range(25, 76), "%s is neither hopeless nor unbeatable" % species)
+		for r in range(3):
+			_expect(by_rival[r] * 300 / FIGHTS in range(18, 90), "%s has a fair chance against %s without orders" % [species, RIVALS[r]])
 	var ticks := float(bands["close"] + bands["mid"] + bands["far"])
 	print("  average fight %.0f s; time spent close %.0f%%, mid %.0f%%, far %.0f%%" % [long / total, bands["close"] / ticks * 100, bands["mid"] / ticks * 100, bands["far"] / ticks * 100])
 	print("  moves used per fight: ", used.keys().map(func(k: String) -> String: return "%s %.1f" % [k, float(used[k]) / FIGHTS]))

@@ -13,6 +13,11 @@ const VOICE_SECONDS := 3.0
 const TIME_LIMIT := 75.0
 const WINDED_BELOW := 8.0
 
+## The Deep Focus trait: how briskly a creature returns to its own distance, and
+## how often it still strikes on the way. Small changes here move win rates a lot.
+const FOCUS_PACE := 1.4
+const FOCUS_STRAY := 0.6
+
 ## kind: how it reaches the other creature.
 ##   strike  a blow from where it stands     rush  a charge along the ground
 ##   leap    a jump onto the target          shot  something thrown or spat
