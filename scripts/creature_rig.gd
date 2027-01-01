@@ -1,0 +1,374 @@
+class_name CreatureRig
+extends Node3D
+
+signal activity_finished(monster_id: String)
+
+var monster_id: String = ""
+var species_kind: String = "bramble"
+var mats: RanchMaterials
+
+var body_root: Node3D
+var head_node: Node3D
+var tail_node: Node3D
+var legs: Array[Node3D] = []
+var selection_ring: MeshInstance3D
+var sleep_label: Label3D
+var name_label: Label3D
+
+var _waypoints: Array[Vector3] = []
+var _is_walking: bool = false
+var _is_sleeping: bool = false
+var _activity_timer: float = 0.0
+var _current_activity: String = ""
+var _walk_speed: float = 5.4
+var _phase: float = 0.0
+var _is_selected: bool = false
+
+
+func setup(id: String, display_name: String, kind: String, materials: RanchMaterials, start_pos: Vector3, start_sleeping: bool = false) -> void:
+	monster_id = id
+	species_kind = kind
+	mats = materials
+	position = start_pos
+	_is_sleeping = start_sleeping
+	_phase = float(hash(id) % 100) * 0.1
+
+	body_root = Node3D.new()
+	add_child(body_root)
+	scale = Vector3(1.18, 1.18, 1.18)
+
+	match species_kind:
+		"bramble":
+			_build_bramble()
+		"cinder":
+			_build_cinder()
+		"tidecoil":
+			_build_tidecoil()
+		_:
+			_build_bramble()
+
+	# Gold ground selection ring under the active creature.
+	var ring_mesh := TorusMesh.new()
+	ring_mesh.inner_radius = 0.78
+	ring_mesh.outer_radius = 0.92
+	ring_mesh.rings = 18
+	ring_mesh.ring_segments = 6
+	var ring_mat := mats.cel("select_ring", Color(0.95, 0.78, 0.25), 0.0, 0.0, 0.0, Color(0.95, 0.76, 0.22), 1.4)
+	selection_ring = MeshInstance3D.new()
+	selection_ring.mesh = ring_mesh
+	selection_ring.material_override = ring_mat
+	selection_ring.position = Vector3(0.0, 0.07, 0.0)
+	selection_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	selection_ring.visible = false
+	add_child(selection_ring)
+
+	# Floating "Z Z" sleep indicator
+	sleep_label = Label3D.new()
+	sleep_label.text = "Z z"
+	sleep_label.position = Vector3(0.0, 1.55, 0.0)
+	sleep_label.font_size = 26
+	sleep_label.pixel_size = 0.015
+	sleep_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sleep_label.modulate = Color(0.94, 0.96, 1.0)
+	sleep_label.outline_modulate = Color(0.08, 0.08, 0.12)
+	sleep_label.outline_size = 10
+	sleep_label.no_depth_test = true
+	sleep_label.visible = _is_sleeping
+	add_child(sleep_label)
+
+	# Crisp creature name tag
+	name_label = Label3D.new()
+	name_label.text = display_name
+	name_label.position = Vector3(0.0, 1.95, 0.0)
+	name_label.font_size = 20
+	name_label.pixel_size = 0.013
+	name_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	name_label.modulate = Color(0.98, 0.92, 0.72)
+	name_label.outline_modulate = Color(0.07, 0.06, 0.05)
+	name_label.outline_size = 9
+	name_label.no_depth_test = true
+	add_child(name_label)
+
+
+func set_selected(selected: bool) -> void:
+	_is_selected = selected
+	if selection_ring:
+		selection_ring.visible = selected
+	if name_label:
+		name_label.modulate = Color(1.0, 0.88, 0.42) if selected else Color(0.92, 0.90, 0.84, 0.85)
+
+
+func send_to_activity(waypoints: Array[Vector3], activity_id: String) -> void:
+	_waypoints = waypoints.duplicate()
+	_current_activity = activity_id
+	_is_sleeping = false
+	_is_walking = _waypoints.size() > 0
+	_activity_timer = 0.0
+	if sleep_label:
+		sleep_label.visible = false
+
+
+func skip_walk() -> void:
+	if not _is_walking and _activity_timer <= 0.0:
+		return
+	if _waypoints.size() > 0:
+		position = _waypoints[_waypoints.size() - 1]
+		_waypoints.clear()
+	_is_walking = false
+	_activity_timer = 0.0
+	_is_sleeping = (_current_activity == "rest")
+	if sleep_label:
+		sleep_label.visible = _is_sleeping
+	var done_id := monster_id
+	_current_activity = ""
+	activity_finished.emit(done_id)
+
+
+func is_busy() -> bool:
+	return _is_walking or _activity_timer > 0.0
+
+
+func _process(delta: float) -> void:
+	_phase += delta
+	if _is_walking:
+		_step_walk(delta)
+	elif _activity_timer > 0.0:
+		_activity_timer -= delta
+		_animate_activity()
+		if _activity_timer <= 0.0:
+			_is_sleeping = (_current_activity == "rest")
+			if sleep_label:
+				sleep_label.visible = _is_sleeping
+			_current_activity = ""
+			activity_finished.emit(monster_id)
+	else:
+		_animate_idle()
+
+	if sleep_label and sleep_label.visible:
+		sleep_label.position.y = 1.45 + sin(_phase * 2.2) * 0.14
+
+
+func _step_walk(delta: float) -> void:
+	if _waypoints.is_empty():
+		_is_walking = false
+		_activity_timer = 1.05
+		return
+
+	var target := _waypoints[0]
+	var to_target := target - position
+	to_target.y = 0.0
+	var dist := to_target.length()
+	if dist <= 0.14:
+		position.x = target.x
+		position.z = target.z
+		_waypoints.remove_at(0)
+		if _waypoints.is_empty():
+			_is_walking = false
+			_activity_timer = 1.05
+		return
+
+	var dir := to_target / dist
+	var move_dist := minf(dist, _walk_speed * delta)
+	position += dir * move_dist
+	var target_yaw := atan2(dir.x, dir.z)
+	body_root.rotation.y = lerp_angle(body_root.rotation.y, target_yaw, minf(1.0, delta * 10.0))
+
+	# Lively walking bob & leg stride
+	body_root.position.y = absf(sin(_phase * 11.0)) * 0.18
+	body_root.rotation.z = sin(_phase * 11.0) * 0.06
+	for i in range(legs.size()):
+		var sign_v := 1.0 if (i % 2 == 0) else -1.0
+		legs[i].rotation.x = sin(_phase * 11.0) * 0.45 * sign_v
+	if tail_node:
+		tail_node.rotation.y = sin(_phase * 11.0) * 0.25
+
+
+func _animate_activity() -> void:
+	if _current_activity == "rest":
+		body_root.position.y = lerpf(body_root.position.y, -0.14, 0.12)
+		body_root.scale = Vector3(1.08, 0.84, 1.08)
+		if sleep_label:
+			sleep_label.visible = true
+	elif _current_activity == "play":
+		body_root.position.y = absf(sin(_phase * 10.0)) * 0.48
+		body_root.rotation.y += 0.08
+		body_root.scale = Vector3.ONE
+	else:
+		# Training exertion bounce & head nod
+		body_root.position.y = absf(sin(_phase * 14.0)) * 0.26
+		body_root.scale = Vector3(1.0 + sin(_phase * 14.0) * 0.06, 1.0 - sin(_phase * 14.0) * 0.06, 1.0)
+		if head_node:
+			head_node.rotation.x = sin(_phase * 14.0) * 0.22
+
+
+func _animate_idle() -> void:
+	if _is_sleeping:
+		body_root.position.y = -0.12
+		var breathe := 1.0 + sin(_phase * 1.9) * 0.04
+		body_root.scale = Vector3(1.06 * breathe, 0.84, 1.06 * breathe)
+		body_root.rotation.z = 0.0
+	else:
+		body_root.position.y = sin(_phase * 2.6) * 0.05
+		body_root.rotation.z = 0.0
+		var b := 1.0 + sin(_phase * 2.6) * 0.03
+		body_root.scale = Vector3(b, 2.0 - b, b)
+		if head_node:
+			head_node.rotation.y = sin(_phase * 1.3) * 0.18
+			head_node.rotation.x = 0.0
+		if tail_node:
+			tail_node.rotation.y = sin(_phase * 3.1) * 0.22
+		for leg in legs:
+			leg.rotation.x = lerpf(leg.rotation.x, 0.0, 0.15)
+
+
+func _part(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, rot_deg: Vector3 = Vector3.ZERO, scl: Vector3 = Vector3.ONE) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation_degrees = rot_deg
+	mi.scale = scl
+	parent.add_child(mi)
+	return mi
+
+
+func _sphere(r: float) -> SphereMesh:
+	var s := SphereMesh.new()
+	s.radius = r
+	s.height = r * 2.0
+	s.radial_segments = 12
+	s.rings = 7
+	return s
+
+
+func _box(sz: Vector3) -> BoxMesh:
+	var b := BoxMesh.new()
+	b.size = sz
+	return b
+
+
+func _cyl(tr: float, br: float, h: float) -> CylinderMesh:
+	var c := CylinderMesh.new()
+	c.top_radius = tr
+	c.bottom_radius = br
+	c.height = h
+	c.radial_segments = 10
+	return c
+
+
+func _build_bramble() -> void:
+	# Bramble (Cragback): stocky terracotta-and-ochre armored horned beast with heavy black ink outlines.
+	var hide := mats.cel("bramble_hide", Color(0.50, 0.23, 0.18), 0.052, 0.09, 0.32)
+	var plate := mats.cel("bramble_plate", Color(0.72, 0.54, 0.28), 0.050, 0.08, 0.30)
+	var horn := mats.cel("bramble_horn", Color(0.88, 0.82, 0.66), 0.032, 0.05, 0.22)
+	var eye := mats.cel("bramble_eye", Color(1.0, 0.78, 0.20), 0.014, 0.0, 0.0, Color(1.0, 0.68, 0.14), 1.6)
+
+	# Torso & overlapping armored back plates
+	_part(body_root, _sphere(0.56), hide, Vector3(0.0, 0.68, 0.0), Vector3.ZERO, Vector3(0.95, 0.82, 1.32))
+	_part(body_root, _box(Vector3(0.96, 0.26, 0.52)), plate, Vector3(0.0, 1.02, -0.22), Vector3(-12.0, 0.0, 0.0))
+	_part(body_root, _box(Vector3(0.84, 0.24, 0.48)), plate, Vector3(0.0, 1.05, 0.22), Vector3(8.0, 0.0, 0.0))
+	# Dorsal ridge spikes
+	for sz in [-0.35, 0.0, 0.32]:
+		_part(body_root, _cyl(0.02, 0.14, 0.36), horn, Vector3(0.0, 1.24, sz), Vector3(-15.0, 0.0, 0.0))
+
+	# Head with bold brow plates and curved horns
+	head_node = Node3D.new()
+	head_node.position = Vector3(0.0, 0.82, 0.66)
+	body_root.add_child(head_node)
+	_part(head_node, _box(Vector3(0.68, 0.52, 0.62)), hide, Vector3(0.0, 0.0, 0.14))
+	_part(head_node, _box(Vector3(0.76, 0.18, 0.50)), plate, Vector3(0.0, 0.24, 0.10), Vector3(12.0, 0.0, 0.0))
+	_part(head_node, _sphere(0.08), eye, Vector3(-0.24, 0.06, 0.42))
+	_part(head_node, _sphere(0.08), eye, Vector3(0.24, 0.06, 0.42))
+	_part(head_node, _cyl(0.02, 0.11, 0.56), horn, Vector3(-0.34, 0.28, 0.26), Vector3(32.0, 0.0, 28.0))
+	_part(head_node, _cyl(0.02, 0.11, 0.56), horn, Vector3(0.34, 0.28, 0.26), Vector3(32.0, 0.0, -28.0))
+
+	# Four sturdy legs
+	var leg_offsets := [
+		Vector3(-0.42, 0.36, 0.42), Vector3(0.42, 0.36, 0.42),
+		Vector3(-0.44, 0.36, -0.42), Vector3(0.44, 0.36, -0.42),
+	]
+	for lo in leg_offsets:
+		var leg := Node3D.new()
+		leg.position = lo
+		body_root.add_child(leg)
+		_part(leg, _cyl(0.16, 0.19, 0.66), hide, Vector3(0.0, -0.04, 0.0))
+		_part(leg, _box(Vector3(0.24, 0.14, 0.32)), plate, Vector3(0.0, -0.32, 0.06))
+		legs.append(leg)
+
+	# Armored stubby tail
+	tail_node = Node3D.new()
+	tail_node.position = Vector3(0.0, 0.68, -0.70)
+	body_root.add_child(tail_node)
+	_part(tail_node, _cyl(0.06, 0.18, 0.56), hide, Vector3(0.0, 0.0, -0.24), Vector3(-75.0, 0.0, 0.0))
+
+
+func _build_cinder() -> void:
+	# Cinder (Embercrest): nimble ochre-and-rust runner with bright golden crest and flaming tail tip.
+	var body_mat := mats.cel("cinder_body", Color(0.84, 0.72, 0.50), 0.048, 0.08, 0.28)
+	var crest_mat := mats.cel("cinder_crest", Color(0.76, 0.34, 0.14), 0.046, 0.07, 0.26)
+	var fire_mat := mats.cel("cinder_fire", Color(1.0, 0.66, 0.14), 0.024, 0.0, 0.0, Color(1.0, 0.50, 0.10), 2.2)
+	var eye := mats.cel("cinder_eye", Color(0.10, 0.08, 0.08), 0.0, 0.0, 0.0)
+
+	# Agile upright-hunched torso
+	_part(body_root, _sphere(0.42), body_mat, Vector3(0.0, 0.72, 0.0), Vector3(15.0, 0.0, 0.0), Vector3(0.85, 1.05, 1.15))
+	_part(body_root, _box(Vector3(0.68, 0.22, 0.48)), crest_mat, Vector3(0.0, 0.96, -0.05), Vector3(-18.0, 0.0, 0.0))
+
+	# Head with swept twin crests
+	head_node = Node3D.new()
+	head_node.position = Vector3(0.0, 1.12, 0.34)
+	body_root.add_child(head_node)
+	_part(head_node, _sphere(0.30), body_mat, Vector3(0.0, 0.0, 0.08), Vector3.ZERO, Vector3(0.95, 0.88, 1.18))
+	_part(head_node, _cyl(0.02, 0.12, 0.58), crest_mat, Vector3(-0.14, 0.24, -0.10), Vector3(-42.0, 0.0, 18.0))
+	_part(head_node, _cyl(0.02, 0.12, 0.58), crest_mat, Vector3(0.14, 0.24, -0.10), Vector3(-42.0, 0.0, -18.0))
+	_part(head_node, _sphere(0.06), eye, Vector3(-0.16, 0.04, 0.34))
+	_part(head_node, _sphere(0.06), eye, Vector3(0.16, 0.04, 0.34))
+
+	# Two agile springy legs
+	for sx in [-0.26, 0.26]:
+		var leg := Node3D.new()
+		leg.position = Vector3(sx, 0.42, 0.02)
+		body_root.add_child(leg)
+		_part(leg, _cyl(0.10, 0.13, 0.68), crest_mat, Vector3(0.0, -0.06, 0.0))
+		_part(leg, _box(Vector3(0.20, 0.12, 0.32)), body_mat, Vector3(0.0, -0.36, 0.08))
+		legs.append(leg)
+
+	# Long tail with glowing ember plume
+	tail_node = Node3D.new()
+	tail_node.position = Vector3(0.0, 0.64, -0.44)
+	body_root.add_child(tail_node)
+	_part(tail_node, _cyl(0.07, 0.14, 0.72), crest_mat, Vector3(0.0, 0.14, -0.28), Vector3(-55.0, 0.0, 0.0))
+	_part(tail_node, _cyl(0.02, 0.20, 0.48), fire_mat, Vector3(0.0, 0.44, -0.56), Vector3(-20.0, 0.0, 0.0))
+
+
+func _build_tidecoil() -> void:
+	# Tidecoil (Streamwyrm): coiled slate-blue serpent with pale belly plates and finned ears.
+	var scale_mat := mats.cel("tide_scale", Color(0.29, 0.46, 0.68), 0.040, 0.08, 0.28)
+	var belly_mat := mats.cel("tide_belly", Color(0.75, 0.84, 0.90), 0.030, 0.05, 0.18)
+	var fin_mat := mats.cel("tide_fin", Color(0.45, 0.74, 0.76), 0.026, 0.04, 0.20)
+	var eye := mats.cel("tide_eye", Color(0.95, 0.88, 0.32), 0.012, 0.0, 0.0, Color(0.90, 0.82, 0.25), 1.4)
+
+	# Coiled body torus base + upright neck
+	var coil := TorusMesh.new()
+	coil.inner_radius = 0.32
+	coil.outer_radius = 0.68
+	coil.rings = 16
+	coil.ring_segments = 10
+	_part(body_root, coil, scale_mat, Vector3(0.0, 0.24, 0.0))
+	_part(body_root, _cyl(0.22, 0.29, 0.76), scale_mat, Vector3(0.0, 0.68, 0.24), Vector3(14.0, 0.0, 0.0))
+	_part(body_root, _box(Vector3(0.24, 0.64, 0.12)), belly_mat, Vector3(0.0, 0.66, 0.44), Vector3(14.0, 0.0, 0.0))
+
+	# Serpent head with side fins
+	head_node = Node3D.new()
+	head_node.position = Vector3(0.0, 1.06, 0.36)
+	body_root.add_child(head_node)
+	_part(head_node, _sphere(0.28), scale_mat, Vector3(0.0, 0.0, 0.10), Vector3.ZERO, Vector3(1.0, 0.82, 1.28))
+	_part(head_node, _box(Vector3(0.44, 0.14, 0.28)), fin_mat, Vector3(-0.28, 0.08, -0.04), Vector3(0.0, -25.0, 18.0))
+	_part(head_node, _box(Vector3(0.44, 0.14, 0.28)), fin_mat, Vector3(0.28, 0.08, -0.04), Vector3(0.0, 25.0, -18.0))
+	_part(head_node, _sphere(0.06), eye, Vector3(-0.16, 0.06, 0.34))
+	_part(head_node, _sphere(0.06), eye, Vector3(0.16, 0.06, 0.34))
+
+	# Tail fin poking out of coil
+	tail_node = Node3D.new()
+	tail_node.position = Vector3(0.0, 0.24, -0.58)
+	body_root.add_child(tail_node)
+	_part(tail_node, _box(Vector3(0.16, 0.34, 0.44)), fin_mat, Vector3(0.0, 0.10, -0.18), Vector3(20.0, 0.0, 0.0))
