@@ -10,10 +10,21 @@ var city: CityScreen
 var arena: ArenaScreen
 var creatures: Dictionary = {}
 
-var _pending_action_id: String = ""
 var _capture_dir: String = ""
 var _capture_frames: int = 0
 var _fps_samples: Array[float] = []
+
+const STATION_SLOTS := {
+	"bramble": Vector3(-0.85, 0.0, 0.35),
+	"cinder": Vector3(0.85, 0.0, 0.35),
+	"tidecoil": Vector3(0.0, 0.0, -0.75),
+}
+
+const BARN_STALLS := {
+	"bramble": "barn_left",
+	"tidecoil": "barn_middle",
+	"cinder": "barn_right",
+}
 
 
 func _ready() -> void:
@@ -121,8 +132,6 @@ func _sync_selected_creature() -> void:
 
 
 func _on_monster_selected(monster_id: String) -> void:
-	if _is_any_busy():
-		return
 	if state.select_monster(monster_id):
 		_sync_selected_creature()
 		hud.refresh(state, camera.current_view, camera.shuffle_enabled)
@@ -139,18 +148,45 @@ func _on_camera_view_changed(view_name: String, shuffle_on: bool) -> void:
 
 
 func _on_action_requested(action_id: String) -> void:
-	if _is_any_busy():
-		return
 	if not WeekResolver.ACTIONS.has(action_id):
 		return
+	var target_id := state.active_monster_id
+	if state.has_acted_this_week(target_id):
+		var m := state.get_active_monster()
+		var left := ", ".join(state.unassigned_monster_names())
+		if left.is_empty():
+			hud.show_toast("%s is done — waiting for teammates to finish Week %d (Enter to skip)." % [m.display_name, state.week], 3.0)
+		else:
+			hud.show_toast("%s already acted in Week %d. Next up: %s" % [m.display_name, state.week, left], 3.2)
+		return
+	if state.is_dispatched_this_week(target_id):
+		var m := state.get_active_monster()
+		hud.show_toast("%s is already busy with %s!" % [m.display_name, state.dispatched_action_label(target_id)], 2.6)
+		return
 
-	_pending_action_id = action_id
-	var station_key := str(WeekResolver.ACTIONS[action_id]["station"])
-	var target_pos: Vector3 = ranch.stations.get(station_key, ranch.stations["meadow"])
-	var rig: CreatureRig = creatures[state.active_monster_id]
+	var ticket := state.dispatch_week_action(action_id, target_id)
+	if not bool(ticket.get("ok", false)):
+		return
+
+	var station_key := str(ticket["station"])
+	var target_pos := _resolve_station_pos(station_key, target_id)
+	var rig: CreatureRig = creatures[target_id]
 	var path := _build_path(rig.position, target_pos)
-	hud.set_busy(true)
 	rig.send_to_activity(path, action_id)
+
+	_sync_selected_creature()
+	hud.refresh(state, camera.current_view, camera.shuffle_enabled)
+
+
+func _resolve_station_pos(station_key: String, monster_id: String) -> Vector3:
+	if station_key == "barn":
+		var stall_key: String = str(BARN_STALLS.get(monster_id, "barn_middle"))
+		if ranch.stations.has(stall_key):
+			return ranch.stations[stall_key]
+		return ranch.stations.get("barn", ranch.stations["meadow"])
+	var base: Vector3 = ranch.stations.get(station_key, ranch.stations["meadow"])
+	var slot: Vector3 = STATION_SLOTS.get(monster_id, Vector3.ZERO)
+	return base + slot
 
 
 func _build_path(from_pos: Vector3, to_pos: Vector3) -> Array[Vector3]:
@@ -167,23 +203,24 @@ func _build_path(from_pos: Vector3, to_pos: Vector3) -> Array[Vector3]:
 	return pts
 
 
-func _on_creature_activity_finished(_monster_id: String) -> void:
-	if _pending_action_id.is_empty():
-		hud.set_busy(false)
+func _on_creature_activity_finished(monster_id: String) -> void:
+	if not state.is_dispatched_this_week(monster_id):
 		return
-	var result := state.perform_week_action(_pending_action_id, rng)
-	_pending_action_id = ""
-	hud.set_busy(false)
+	var result := state.complete_dispatched_action(monster_id, rng)
+	_sync_selected_creature()
 	hud.refresh(state, camera.current_view, camera.shuffle_enabled)
 	if bool(result.get("ok", false)):
-		hud.show_toast(str(result.get("log_entry", "")))
+		var msg := str(result.get("log_entry", ""))
+		if bool(result.get("week_advanced", false)):
+			msg += "  —  All 3 done! Week %d begins." % state.week
+		hud.show_toast(msg)
 
 
 func _on_practice_requested() -> void:
 	if arena.is_open():
 		return
 	if _is_any_busy():
-		hud.show_toast("Wait until the week is done before a practice fight.")
+		hud.show_toast("Wait until the creatures finish walking before a practice fight.")
 		return
 	_fight_in_arena()
 
@@ -208,14 +245,13 @@ func _on_arena_covered(arriving: bool) -> void:
 
 func _on_city_requested() -> void:
 	if _is_any_busy():
-		hud.show_toast("Wait until the week is done before leaving for the city.")
+		hud.show_toast("Wait until the creatures finish walking before leaving for the city.")
 		return
 	city.open(state)
 
 
 ## The ranch rests, undrawn, while the player is in the city.
 func _set_ranch_shown(shown: bool) -> void:
-	# Everything 3D here belongs to the ranch: its land, creatures and sun.
 	for child in get_children():
 		if child is Node3D:
 			(child as Node3D).visible = shown
@@ -251,8 +287,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_3:
 			_on_action_requested("wits")
 		KEY_4:
-			_on_action_requested("rest")
+			_on_action_requested("water")
 		KEY_5:
+			_on_action_requested("spar")
+		KEY_6:
+			_on_action_requested("rest")
+		KEY_7:
 			_on_action_requested("play")
 		KEY_F:
 			var food_order := ["plain", "meat", "berries"]
@@ -263,8 +303,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_P:
 			_on_practice_requested()
 		KEY_ENTER, KEY_KP_ENTER:
-			var active_rig: CreatureRig = creatures[state.active_monster_id]
-			active_rig.skip_walk()
+			for m_id in state.monster_order:
+				var rig: CreatureRig = creatures[m_id]
+				if rig.is_busy():
+					rig.skip_walk()
 		KEY_SPACE:
 			camera.set_view("whole")
 		KEY_C:
@@ -288,8 +330,11 @@ func _process(delta: float) -> void:
 	if delta > 0.0001 and _capture_frames > 10:
 		_fps_samples.append(1.0 / delta)
 
-	if _capture_frames == 45:
+	if _capture_frames == 40:
+		hud.set_preview_action("might")
+	elif _capture_frames == 45:
 		_save_capture("01_whole_ranch.png")
+		hud.set_preview_action("")
 		camera.set_view("left", true)
 	elif _capture_frames == 70:
 		_save_capture("02_left_meadow_creatures.png")
@@ -297,10 +342,14 @@ func _process(delta: float) -> void:
 	elif _capture_frames == 95:
 		_save_capture("03_right_training_grounds.png")
 		camera.set_view("whole", true)
-		_on_action_requested("might")
+		_on_action_requested("spar")
+		_on_action_requested("spar")
+		_on_action_requested("water")
 	elif _capture_frames == 120:
-		var active_rig: CreatureRig = creatures[state.active_monster_id]
-		active_rig.skip_walk()
+		for m_id in state.monster_order:
+			var r: CreatureRig = creatures[m_id]
+			if r.is_busy():
+				r.skip_walk()
 		state.run_practice_spar(rng)
 		hud.refresh(state, camera.current_view, camera.shuffle_enabled)
 	elif _capture_frames == 140:

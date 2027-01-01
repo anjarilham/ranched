@@ -20,7 +20,7 @@ func _assert(cond: bool, msg: String) -> void:
 
 
 func _run_multi_seed_soak() -> void:
-	var action_keys := ["might", "agility", "wits", "rest", "play"]
+	var action_keys := ["might", "agility", "wits", "water", "spar", "rest", "play"]
 	var food_keys := ["plain", "meat", "berries"]
 	var total_weeks := 0
 	var total_spars := 0
@@ -32,7 +32,8 @@ func _run_multi_seed_soak() -> void:
 		rng.seed = seed_val
 
 		for step in range(400):
-			var m_id: String = state.monster_order[rng.randi_range(0, state.monster_order.size() - 1)]
+			var pending := state.pending_monster_ids()
+			var m_id: String = pending[rng.randi_range(0, pending.size() - 1)]
 			state.select_monster(m_id)
 			state.select_food(food_keys[rng.randi_range(0, food_keys.size() - 1)])
 			var act: String = action_keys[rng.randi_range(0, action_keys.size() - 1)]
