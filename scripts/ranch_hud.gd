@@ -143,7 +143,7 @@ func _build_ui() -> void:
 	_build_toast(root)
 
 
-func _make_panel_style(bg: Color = Color(0.16, 0.12, 0.09, 0.92), border: Color = Color(0.45, 0.35, 0.22, 0.95), radius: int = 6) -> StyleBoxFlat:
+func _make_panel_style(bg: Color = Color(0.11, 0.085, 0.065, 0.93), border: Color = Color(0.44, 0.35, 0.23, 0.96), radius: int = 6) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
 	sb.border_color = border

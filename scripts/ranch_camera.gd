@@ -5,16 +5,16 @@ signal view_changed(view_name: String, shuffle_on: bool)
 
 const PRESETS := {
 	"whole": {
-		"target": Vector3(0.8, 0.2, 0.5),
-		"offset": Vector3(0.0, 23.0, 27.5),
+		"target": Vector3(0.4, 0.2, 1.8),
+		"offset": Vector3(0.0, 31.5, 38.5),
 	},
 	"left": {
-		"target": Vector3(-6.8, 0.4, 1.5),
-		"offset": Vector3(-7.0, 13.5, 16.5),
+		"target": Vector3(-8.5, 0.4, 2.2),
+		"offset": Vector3(-8.0, 14.5, 18.0),
 	},
 	"right": {
-		"target": Vector3(9.8, 0.4, 0.2),
-		"offset": Vector3(6.5, 14.0, 17.5),
+		"target": Vector3(11.4, 0.4, 0.2),
+		"offset": Vector3(7.5, 15.0, 18.5),
 	},
 }
 
@@ -83,9 +83,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_dragging = mb.pressed
 	elif event is InputEventMouseMotion and _dragging:
 		var mm := event as InputEventMouseMotion
-		var pan_scale := 0.035 * _zoom
-		_desired_target.x = clampf(_desired_target.x - mm.relative.x * pan_scale, -15.0, 17.0)
-		_desired_target.z = clampf(_desired_target.z - mm.relative.y * pan_scale, -10.0, 12.0)
+		var pan_scale := 0.042 * _zoom
+		_desired_target.x = clampf(_desired_target.x - mm.relative.x * pan_scale, -26.0, 28.0)
+		_desired_target.z = clampf(_desired_target.z - mm.relative.y * pan_scale, -18.0, 20.0)
 
 
 func _process(delta: float) -> void:
@@ -99,9 +99,9 @@ func _process(delta: float) -> void:
 	if Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S):
 		move.y += 1.0
 	if move.length_squared() > 0.01:
-		move = move.normalized() * 11.0 * delta * _zoom
-		_desired_target.x = clampf(_desired_target.x + move.x, -15.0, 17.0)
-		_desired_target.z = clampf(_desired_target.z + move.y, -10.0, 12.0)
+		move = move.normalized() * 14.0 * delta * _zoom
+		_desired_target.x = clampf(_desired_target.x + move.x, -26.0, 28.0)
+		_desired_target.z = clampf(_desired_target.z + move.y, -18.0, 20.0)
 
 	if shuffle_enabled:
 		_shuffle_timer -= delta

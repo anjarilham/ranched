@@ -257,11 +257,11 @@ func _cyl(tr: float, br: float, h: float) -> CylinderMesh:
 
 
 func _build_bramble() -> void:
-	# Bramble (Cragback): stocky terracotta-and-ochre armored horned beast with heavy black ink outlines.
-	var hide := mats.cel("bramble_hide", Color(0.50, 0.23, 0.18), 0.052, 0.09, 0.32)
-	var plate := mats.cel("bramble_plate", Color(0.72, 0.54, 0.28), 0.050, 0.08, 0.30)
-	var horn := mats.cel("bramble_horn", Color(0.88, 0.82, 0.66), 0.032, 0.05, 0.22)
-	var eye := mats.cel("bramble_eye", Color(1.0, 0.78, 0.20), 0.014, 0.0, 0.0, Color(1.0, 0.68, 0.14), 1.6)
+	# Bramble (Cragback): stocky weathered rust-and-ochre armored horned beast with heavy black ink outlines.
+	var hide := mats.cel("bramble_hide", Color(0.42, 0.20, 0.16), 0.055, 0.10, 0.34)
+	var plate := mats.cel("bramble_plate", Color(0.62, 0.46, 0.25), 0.052, 0.09, 0.32)
+	var horn := mats.cel("bramble_horn", Color(0.78, 0.72, 0.56), 0.036, 0.06, 0.24)
+	var eye := mats.cel("bramble_eye", Color(0.98, 0.72, 0.18), 0.014, 0.0, 0.0, Color(1.0, 0.64, 0.12), 1.6)
 
 	# Torso & overlapping armored back plates
 	_part(body_root, _sphere(0.56), hide, Vector3(0.0, 0.68, 0.0), Vector3.ZERO, Vector3(0.95, 0.82, 1.32))
@@ -303,11 +303,11 @@ func _build_bramble() -> void:
 
 
 func _build_cinder() -> void:
-	# Cinder (Embercrest): nimble ochre-and-rust runner with bright golden crest and flaming tail tip.
-	var body_mat := mats.cel("cinder_body", Color(0.84, 0.72, 0.50), 0.048, 0.08, 0.28)
-	var crest_mat := mats.cel("cinder_crest", Color(0.76, 0.34, 0.14), 0.046, 0.07, 0.26)
-	var fire_mat := mats.cel("cinder_fire", Color(1.0, 0.66, 0.14), 0.024, 0.0, 0.0, Color(1.0, 0.50, 0.10), 2.2)
-	var eye := mats.cel("cinder_eye", Color(0.10, 0.08, 0.08), 0.0, 0.0, 0.0)
+	# Cinder (Embercrest): nimble weathered ivory-and-rust runner with bright ember crest and tail plume.
+	var body_mat := mats.cel("cinder_body", Color(0.76, 0.66, 0.46), 0.052, 0.09, 0.30)
+	var crest_mat := mats.cel("cinder_crest", Color(0.68, 0.29, 0.13), 0.050, 0.08, 0.30)
+	var fire_mat := mats.cel("cinder_fire", Color(0.96, 0.60, 0.14), 0.024, 0.0, 0.0, Color(1.0, 0.46, 0.10), 2.1)
+	var eye := mats.cel("cinder_eye", Color(0.08, 0.07, 0.07), 0.0, 0.0, 0.0)
 
 	# Agile upright-hunched torso
 	_part(body_root, _sphere(0.42), body_mat, Vector3(0.0, 0.72, 0.0), Vector3(15.0, 0.0, 0.0), Vector3(0.85, 1.05, 1.15))
@@ -341,10 +341,10 @@ func _build_cinder() -> void:
 
 
 func _build_tidecoil() -> void:
-	# Tidecoil (Streamwyrm): coiled slate-blue serpent with pale belly plates and finned ears.
-	var scale_mat := mats.cel("tide_scale", Color(0.29, 0.46, 0.68), 0.040, 0.08, 0.28)
-	var belly_mat := mats.cel("tide_belly", Color(0.75, 0.84, 0.90), 0.030, 0.05, 0.18)
-	var fin_mat := mats.cel("tide_fin", Color(0.45, 0.74, 0.76), 0.026, 0.04, 0.20)
+	# Tidecoil (Streamwyrm): coiled deep slate-blue serpent with pale mist belly plates and finned ears.
+	var scale_mat := mats.cel("tide_scale", Color(0.24, 0.39, 0.58), 0.046, 0.09, 0.30)
+	var belly_mat := mats.cel("tide_belly", Color(0.66, 0.75, 0.80), 0.032, 0.06, 0.22)
+	var fin_mat := mats.cel("tide_fin", Color(0.36, 0.62, 0.66), 0.028, 0.05, 0.24)
 	var eye := mats.cel("tide_eye", Color(0.95, 0.88, 0.32), 0.012, 0.0, 0.0, Color(0.90, 0.82, 0.25), 1.4)
 
 	# Coiled body torus base + upright neck

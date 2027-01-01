@@ -52,21 +52,28 @@ func _setup_environment_and_lights() -> void:
 	var env := Environment.new()
 	var sky := Sky.new()
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.45, 0.62, 0.72)
-	sky_mat.sky_horizon_color = Color(0.76, 0.80, 0.72)
-	sky_mat.ground_bottom_color = Color(0.32, 0.40, 0.24)
-	sky_mat.ground_horizon_color = Color(0.55, 0.62, 0.42)
+	sky_mat.sky_top_color = Color(0.32, 0.44, 0.50)
+	sky_mat.sky_horizon_color = Color(0.56, 0.62, 0.56)
+	sky_mat.ground_bottom_color = Color(0.20, 0.26, 0.16)
+	sky_mat.ground_horizon_color = Color(0.38, 0.44, 0.30)
 	sky.sky_material = sky_mat
 
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.72, 0.75, 0.68)
-	env.ambient_light_energy = 0.42
+	env.ambient_light_color = Color(0.46, 0.51, 0.48)
+	env.ambient_light_energy = 0.34
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 0.90
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_light_color = Color(0.42, 0.49, 0.44)
+	env.fog_depth_begin = 54.0
+	env.fog_depth_end = 118.0
+	env.fog_depth_curve = 1.4
 	env.glow_enabled = true
-	env.glow_hdr_threshold = 1.65
-	env.glow_intensity = 0.35
+	env.glow_hdr_threshold = 1.60
+	env.glow_intensity = 0.30
 	env.glow_bloom = 0.08
 
 	var world_env := WorldEnvironment.new()
@@ -74,9 +81,9 @@ func _setup_environment_and_lights() -> void:
 	add_child(world_env)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48.0, -34.0, 0.0)
-	sun.light_color = Color(1.0, 0.94, 0.82)
-	sun.light_energy = 1.08
+	sun.rotation_degrees = Vector3(-43.0, -38.0, 0.0)
+	sun.light_color = Color(0.98, 0.90, 0.76)
+	sun.light_energy = 1.04
 	sun.shadow_enabled = true
 	sun.shadow_bias = 0.03
 	sun.shadow_normal_bias = 1.4
