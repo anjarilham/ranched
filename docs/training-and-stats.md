@@ -9,11 +9,18 @@ All tunable gameplay numbers live in `sim/training_config.gd` and `sim/species_c
 
 ---
 
-## 1. The 6 Monster Stats
-- **Might** *(Primary — trained at Might)*: Physical power. Also builds **+2 Guard** as a side benefit, at the cost of **-1 Agility**.
-- **Agility** *(Primary — trained at Agility)*: Speed & dodge. Also builds **+2 Vigor**, at the cost of **-1 Wits**.
-- **Wits** *(Primary — trained at Wits)*: Intelligence & sideline order clarity. Also builds **+2 Will**, at the cost of **-1 Might**.
-- **Vigor, Guard, Will** *(Secondary)*: Grown automatically through training and care (**Rest** gives +1 Vigor; **Play** gives +1 Will) so every week strengthens your monster's overall durability and composure.
+## 1. The 6 Monster Stats & 7 Weekly Activities
+- **1 — Might** *(Might Station)*: Heavy power (+5 Might, +2 Guard, **-1 Agility**, +24 Tired, +8 Stress).
+- **2 — Agility** *(Agility Station)*: Speed & dodge (+5 Agility, +2 Vigor, **-1 Wits**, +24 Tired, +8 Stress).
+- **3 — Wits** *(Wits Maze)*: Intelligence & sideline order clarity (+5 Wits, +2 Will, **-1 Might**, +21 Tired, +9 Stress).
+- **4 — Water** *(Water Course)*: Gentle endurance drill (+4 Vigor, +3 Agility, **no stat penalty**, +16 Tired, +3 Stress, +2 Bond).
+- **5 — Spar** *(Sparring Ring)*: Poise & tactical composure (+4 Guard, +3 Will, +3 Bond, **no stat penalty**, +19 Tired, +5 Stress).
+- **6 — Rest** *(Rest Barn)*: Major recovery (-50 Tired, -18 Stress, +1 Vigor).
+- **7 — Play** *(Grazing Meadow)*: Bonding & stress relief (+9 Bond, -28 Stress, -18 Tired, +1 Will).
+
+### Pair Training & Pack Play (Concurrent Synergy)
+- Sending **2 or more monsters to the same Training Grounds station** in the same week triggers a **Pair Bonus** for each partner: **+1 primary stat, +1 secondary stat, +3 Bond, and -3 Stress**!
+- Sending **2 or more monsters to Play** in the Grazing Meadow in the same week triggers **Pack Play**: **+3 extra Bond and -6 extra Stress**.
 
 ## 2. Living Conditions (Tiredness, Stress & Bond)
 - **Tiredness (0–100):** Builds ~21–24 per hard drill.

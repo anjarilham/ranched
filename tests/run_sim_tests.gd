@@ -8,6 +8,7 @@ func _init() -> void:
 	_run_unit_tests()
 	_run_new_training_tests()
 	_run_concurrent_week_tests()
+	_run_station_and_pair_tests()
 	_run_soak_test()
 	print("SIM_TESTS_SUMMARY passed=%d failed=%d" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
@@ -197,11 +198,54 @@ func _run_concurrent_week_tests() -> void:
 	_assert(state.coins == 30, "All 3 training stipends (+10 each) awarded cleanly after reserved food costs")
 
 
+func _run_station_and_pair_tests() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 31415
+	var state := GameState.create_default()
+
+	# 1. Water Course builds Vigor & Agility with zero stat penalty and gentler tiredness.
+	var tide: MonsterData = state.monsters["tidecoil"]
+	var v0 := tide.vigor
+	var a0 := tide.agility
+	var m0 := tide.might
+	var w0 := tide.wits
+	var water_prev := state.preview_week_action("water", "tidecoil")
+	_assert(bool(water_prev["ok"]) and str(water_prev["penalty"]).is_empty(), "Water Course has no stat penalty")
+	state.select_monster("tidecoil")
+	var water_res := state.perform_week_action("water", rng)
+	_assert(bool(water_res["ok"]) and str(water_res["station"]) == "water_course", "Water drill maps to water_course station")
+	_assert(tide.vigor > v0 and tide.agility > a0, "Water Course raises both Vigor and Agility")
+	_assert(tide.might == m0 and tide.wits == w0, "Water Course causes zero stat drops")
+
+	# 2. Pair Training on Sparring Ring: Bramble + Cinder both spar -> both get Pair Bonus!
+	state.select_monster("bramble")
+	var bramble_solo_prev := state.preview_week_action("spar", "bramble")
+	state.dispatch_week_action("spar", "bramble")
+	var cinder_pair_prev := state.preview_week_action("spar", "cinder")
+	_assert(bool(cinder_pair_prev["pair_bonus"]), "Cinder sees Pair Bonus preview when Bramble is at Sparring Ring")
+	_assert(int(cinder_pair_prev["bond_delta"]) == int(bramble_solo_prev["bond_delta"]) + TrainingConfig.PAIR_TRAIN_BOND_BONUS, "Pair Training grants extra Bond")
+	state.dispatch_week_action("spar", "cinder")
+
+	# Both Bramble (dispatched 1st) and Cinder (dispatched 2nd) receive Pair Bonus on completion!
+	var b_done := state.complete_dispatched_action("bramble", rng)
+	var c_done := state.complete_dispatched_action("cinder", rng)
+	_assert(bool(b_done["pair_bonus"]) and bool(c_done["pair_bonus"]), "Both paired monsters receive Pair Bonus when dispatched concurrently")
+	_assert(str(b_done["summary"]).find("Pair w/ Cinder") != -1, "Bramble log notes Pair w/ Cinder")
+	_assert(str(c_done["summary"]).find("Pair w/ Bramble") != -1, "Cinder log notes Pair w/ Bramble")
+	_assert(state.week == 2, "Week advances cleanly after all 3 finished")
+
+	# 3. Pack Play bonus in Grazing Meadow when 2 monsters play in the same week.
+	state.dispatch_week_action("play", "bramble")
+	var play_pair_prev := state.preview_week_action("play", "cinder")
+	_assert(bool(play_pair_prev["pair_bonus"]), "Pack Play activates when 2 monsters play in the meadow")
+	_assert(int(play_pair_prev["bond_delta"]) >= 12, "Pack Play gives boosted Bond")
+
+
 func _run_soak_test() -> void:
 	var state := GameState.create_default()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20270101
-	var action_keys := ["might", "agility", "wits", "rest", "play"]
+	var action_keys := ["might", "agility", "wits", "water", "spar", "rest", "play"]
 	var food_keys := ["plain", "meat", "berries"]
 
 	for step in range(300):

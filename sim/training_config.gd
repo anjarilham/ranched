@@ -1,7 +1,7 @@
 class_name TrainingConfig
 extends RefCounted
 
-# All core training, food, fatigue, stress, and life-stage numbers live here
+# All core training, food, fatigue, stress, pair-training, and life-stage numbers live here
 # so gameplay balance can be reviewed and tuned in one place.
 
 const FOODS := {
@@ -34,7 +34,7 @@ const FOODS := {
 const ACTIONS := {
 	"might": {
 		"label": "Might",
-		"subtitle": "+Might -Agility",
+		"subtitle": "+Might  −Agility",
 		"primary": "might",
 		"secondary": "guard",
 		"secondary_gain": 2,
@@ -45,10 +45,11 @@ const ACTIONS := {
 		"stress_delta": 8,
 		"bond_delta": 1,
 		"station": "might",
+		"drill_key": "might",
 	},
 	"agility": {
 		"label": "Agility",
-		"subtitle": "+Agility -Wits",
+		"subtitle": "+Agility  −Wits",
 		"primary": "agility",
 		"secondary": "vigor",
 		"secondary_gain": 2,
@@ -59,10 +60,11 @@ const ACTIONS := {
 		"stress_delta": 8,
 		"bond_delta": 1,
 		"station": "agility",
+		"drill_key": "agility",
 	},
 	"wits": {
 		"label": "Wits",
-		"subtitle": "+Wits -Might",
+		"subtitle": "+Wits  −Might",
 		"primary": "wits",
 		"secondary": "will",
 		"secondary_gain": 2,
@@ -73,10 +75,41 @@ const ACTIONS := {
 		"stress_delta": 9,
 		"bond_delta": 1,
 		"station": "wits",
+		"drill_key": "wits",
+	},
+	"water": {
+		"label": "Water",
+		"subtitle": "+Vigor  +Agility",
+		"primary": "vigor",
+		"secondary": "agility",
+		"secondary_gain": 3,
+		"penalty": "",
+		"base_gain": 4,
+		"penalty_amount": 0,
+		"tiredness_delta": 16,
+		"stress_delta": 3,
+		"bond_delta": 2,
+		"station": "water_course",
+		"drill_key": "water",
+	},
+	"spar": {
+		"label": "Spar",
+		"subtitle": "+Guard  +Will  +Bond",
+		"primary": "guard",
+		"secondary": "will",
+		"secondary_gain": 3,
+		"penalty": "",
+		"base_gain": 4,
+		"penalty_amount": 0,
+		"tiredness_delta": 19,
+		"stress_delta": 5,
+		"bond_delta": 3,
+		"station": "sparring",
+		"drill_key": "spar",
 	},
 	"rest": {
 		"label": "Rest",
-		"subtitle": "tiredness -50",
+		"subtitle": "tiredness −50",
 		"primary": "",
 		"secondary": "vigor",
 		"secondary_gain": 1,
@@ -87,10 +120,11 @@ const ACTIONS := {
 		"stress_delta": -18,
 		"bond_delta": 1,
 		"station": "barn",
+		"drill_key": "",
 	},
 	"play": {
 		"label": "Play",
-		"subtitle": "+bond, a bit of rest",
+		"subtitle": "+bond, −stress",
 		"primary": "",
 		"secondary": "will",
 		"secondary_gain": 1,
@@ -101,12 +135,23 @@ const ACTIONS := {
 		"stress_delta": -28,
 		"bond_delta": 9,
 		"station": "meadow",
+		"drill_key": "",
 	},
 }
+
+const DRILL_KEYS: Array[String] = ["might", "agility", "wits", "water", "spar"]
 
 # Drill mastery XP thresholds for Lv.1 -> Lv.2 -> Lv.3 -> Lv.4
 const DRILL_LEVEL_XP: Array[int] = [0, 3, 7, 12]
 const DRILL_LEVEL_BONUS: Array[int] = [0, 1, 2, 4]
+
+# Pair training & pack play bonuses when 2+ monsters share a station in the same week
+const PAIR_TRAIN_PRIMARY_BONUS := 1
+const PAIR_TRAIN_SECONDARY_BONUS := 1
+const PAIR_TRAIN_BOND_BONUS := 3
+const PAIR_TRAIN_STRESS_RELIEF := -3
+const PAIR_PLAY_BOND_BONUS := 3
+const PAIR_PLAY_STRESS_RELIEF := -6
 
 # Fatigue & stress thresholds
 const TIRED_WARN_THRESHOLD := 60

@@ -230,8 +230,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_3:
 			_on_action_requested("wits")
 		KEY_4:
-			_on_action_requested("rest")
+			_on_action_requested("water")
 		KEY_5:
+			_on_action_requested("spar")
+		KEY_6:
+			_on_action_requested("rest")
+		KEY_7:
 			_on_action_requested("play")
 		KEY_F:
 			var food_order := ["plain", "meat", "berries"]
@@ -268,29 +272,28 @@ func _process(delta: float) -> void:
 	if delta > 0.0001 and _capture_frames > 10:
 		_fps_samples.append(1.0 / delta)
 
-	if _capture_frames == 45:
-		_save_capture("01_whole_ranch.png")
-		# Dispatch all 3 monsters BACK-TO-BACK concurrently without waiting!
-		_on_action_requested("might")
-	elif _capture_frames == 50:
-		_on_action_requested("agility")
+	if _capture_frames == 40:
+		# Show live hover preview on Might before dispatching anything.
+		hud.set_preview_action("might")
+	elif _capture_frames == 45:
+		_save_capture("01_hud_and_preview.png")
+		# Dispatch Bramble -> Sparring Ring, then show live Pair Bonus preview for Cinder on Spar!
+		_on_action_requested("spar")
+		hud.set_preview_action("spar")
 	elif _capture_frames == 55:
-		_on_action_requested("wits")
-	elif _capture_frames == 85:
-		# All 3 monsters are walking/working concurrently right now in Week 1!
-		_save_capture("02_all_3_working_concurrently.png")
-		# Skip only Tidecoil first (out-of-order completion!) -> still Week 1 (1/3)
-		var tide_rig: CreatureRig = creatures["tidecoil"]
-		tide_rig.skip_walk()
-	elif _capture_frames == 95:
-		_save_capture("03_out_of_order_1_of_3_still_week1.png")
-		# Skip remaining active creatures -> Week 2 begins!
+		_save_capture("02_pair_preview_on_spar.png")
+		# Dispatch Cinder -> Sparring Ring (Pair Bonus!) and Tidecoil -> Water Course concurrently!
+		_on_action_requested("spar")
+		_on_action_requested("water")
+		hud.set_preview_action("")
+	elif _capture_frames == 88:
+		_save_capture("03_pair_spar_and_water_working.png")
 		for m_id in state.monster_order:
 			var r: CreatureRig = creatures[m_id]
 			if r.is_busy():
 				r.skip_walk()
-	elif _capture_frames == 115:
-		_save_capture("04_after_all_3_now_week2.png")
+	elif _capture_frames == 108:
+		_save_capture("04_after_pair_and_water_week2.png")
 		var avg_fps := 0.0
 		for f in _fps_samples:
 			avg_fps += f

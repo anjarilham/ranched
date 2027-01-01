@@ -20,7 +20,7 @@ func _assert(cond: bool, msg: String) -> void:
 
 
 func _run_multi_seed_soak() -> void:
-	var action_keys := ["might", "agility", "wits", "rest", "play"]
+	var action_keys := ["might", "agility", "wits", "water", "spar", "rest", "play"]
 	var food_keys := ["plain", "meat", "berries"]
 	var total_weeks := 0
 	var total_spars := 0

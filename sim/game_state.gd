@@ -11,8 +11,10 @@ var active_monster_id: String = "bramble"
 var monsters: Dictionary = {}
 var monster_order: Array[String] = ["bramble", "cinder", "tidecoil"]
 var acted_this_week: Dictionary = {}
-# Maps monster_id -> {"action_id": String, "food_id": String, "food_cost": int, "used_fallback_food": bool}
+# Maps monster_id -> {"action_id": String, "food_id": String, "food_cost": int, "used_fallback_food": bool, "station": String}
 var dispatched_this_week: Dictionary = {}
+# Tracks station chosen by each monster during the current week for Pair Training / Pack Play bonuses.
+var week_station_log: Dictionary = {}
 var rival: MonsterData
 var history: Array[String] = []
 var cups: Array[Dictionary] = [
@@ -124,7 +126,6 @@ func dispatched_count_this_week() -> int:
 
 
 func pending_monster_ids() -> Array[String]:
-	# Monsters that have not finished their weekly action yet (includes currently working ones).
 	var pending: Array[String] = []
 	for id in monster_order:
 		if not has_acted_this_week(id):
@@ -133,7 +134,6 @@ func pending_monster_ids() -> Array[String]:
 
 
 func unassigned_monster_ids() -> Array[String]:
-	# Monsters that still need the player to assign an activity this week.
 	var unassigned: Array[String] = []
 	for id in monster_order:
 		if is_available_this_week(id):
@@ -175,8 +175,30 @@ func next_pending_monster_id() -> String:
 	return pending[0]
 
 
-func preview_week_action(action_id: String) -> Dictionary:
-	return WeekResolver.preview_action(get_active_monster(), action_id, selected_food, coins)
+func station_partner_names(action_id: String, for_monster_id: String = "") -> Array[String]:
+	if not WeekResolver.ACTIONS.has(action_id):
+		return []
+	var target_id := active_monster_id if for_monster_id.is_empty() else for_monster_id
+	var station := str(WeekResolver.ACTIONS[action_id]["station"])
+	if station == "barn":
+		return []
+	var partners: Array[String] = []
+	for id in monster_order:
+		if id == target_id:
+			continue
+		if str(week_station_log.get(id, "")) == station:
+			var buddy: MonsterData = monsters[id]
+			partners.append(buddy.display_name)
+	return partners
+
+
+func preview_week_action(action_id: String, for_monster_id: String = "") -> Dictionary:
+	var target_id := active_monster_id if for_monster_id.is_empty() else for_monster_id
+	if not monsters.has(target_id):
+		return {"ok": false, "error": "Unknown monster: %s" % target_id}
+	var m: MonsterData = monsters[target_id]
+	var partners := station_partner_names(action_id, target_id)
+	return WeekResolver.preview_action(m, action_id, selected_food, coins, partners)
 
 
 func current_month() -> int:
@@ -232,17 +254,18 @@ func dispatch_week_action(action_id: String, monster_id: String = "") -> Diction
 	else:
 		coins -= food_cost
 
+	var station := str(WeekResolver.ACTIONS[action_id]["station"])
 	var ticket := {
 		"monster_id": target_id,
 		"action_id": action_id,
 		"food_id": effective_food_id,
 		"food_cost": food_cost,
 		"used_fallback_food": used_fallback_food,
-		"station": str(WeekResolver.ACTIONS[action_id]["station"]),
+		"station": station,
 	}
 	dispatched_this_week[target_id] = ticket
+	week_station_log[target_id] = station
 
-	# Immediately advance selection to the next unassigned monster so the player doesn't wait!
 	var next_free := next_unassigned_monster_id()
 	if not next_free.is_empty():
 		active_monster_id = next_free
@@ -251,10 +274,11 @@ func dispatch_week_action(action_id: String, monster_id: String = "") -> Diction
 		"ok": true,
 		"monster_id": target_id,
 		"action_id": action_id,
-		"station": str(ticket["station"]),
+		"station": station,
 		"food_used": effective_food_id,
 		"food_cost": food_cost,
 		"used_fallback_food": used_fallback_food,
+		"pair_partners": station_partner_names(action_id, target_id),
 		"coins": coins,
 		"next_active_monster_id": active_monster_id,
 	}
@@ -271,9 +295,9 @@ func complete_dispatched_action(monster_id: String, rng: RandomNumberGenerator) 
 	var action_id := str(ticket["action_id"])
 	var food_id := str(ticket["food_id"])
 	var reserved_cost := int(ticket["food_cost"])
+	var partners := station_partner_names(action_id, monster_id)
 
-	# Pass coins + reserved_cost so WeekResolver applies the reserved food cleanly and adds the coin reward.
-	var result := WeekResolver.resolve_week(m, action_id, food_id, coins + reserved_cost, rng)
+	var result := WeekResolver.resolve_week(m, action_id, food_id, coins + reserved_cost, rng, partners)
 	if not bool(result.get("ok", false)):
 		coins += reserved_cost
 		return result
@@ -296,6 +320,7 @@ func complete_dispatched_action(monster_id: String, rng: RandomNumberGenerator) 
 		week_advanced = true
 		acted_this_week.clear()
 		dispatched_this_week.clear()
+		week_station_log.clear()
 		week += 1
 		if week > TOTAL_WEEKS:
 			week = 1
@@ -307,7 +332,6 @@ func complete_dispatched_action(monster_id: String, rng: RandomNumberGenerator) 
 		if not monster_order.is_empty():
 			active_monster_id = monster_order[0]
 	else:
-		# If currently viewing a monster that just finished and another is still unassigned, focus it.
 		if active_monster_id == monster_id:
 			var next_free := next_unassigned_monster_id()
 			if not next_free.is_empty():
@@ -328,7 +352,6 @@ func complete_dispatched_action(monster_id: String, rng: RandomNumberGenerator) 
 
 
 func perform_week_action(action_id: String, rng: RandomNumberGenerator) -> Dictionary:
-	# Atomic dispatch + complete helper for instant headless simulation & tests.
 	var target_id := active_monster_id
 	var dispatched := dispatch_week_action(action_id, target_id)
 	if not bool(dispatched.get("ok", false)):

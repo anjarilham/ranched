@@ -26,8 +26,8 @@ var max_lifespan_weeks: int = 48
 var lifespan_wear_weeks: int = 0
 var generation: int = 1
 
-# Training mastery & routine memory
-var drill_xp: Dictionary = {"might": 0, "agility": 0, "wits": 0}
+# Training mastery & routine memory (all 5 training stations)
+var drill_xp: Dictionary = {"might": 0, "agility": 0, "wits": 0, "water": 0, "spar": 0}
 var last_action_id: String = ""
 var same_action_streak: int = 0
 var traits: Array[String] = []
@@ -77,7 +77,7 @@ static func create(config: Dictionary) -> MonsterData:
 
 	if config.has("drill_xp"):
 		var raw_xp: Dictionary = config["drill_xp"]
-		for k in ["might", "agility", "wits"]:
+		for k in TrainingConfig.DRILL_KEYS:
 			m.drill_xp[k] = maxi(0, int(raw_xp.get(k, 0)))
 
 	m.last_action_id = str(config.get("last_action_id", ""))
@@ -88,6 +88,11 @@ static func create(config: Dictionary) -> MonsterData:
 	m.overwork_count = maxi(0, int(config.get("overwork_count", 0)))
 	m.clamp_stats()
 	return m
+
+
+func favorite_food_id() -> String:
+	var profile := SpeciesCatalog.get_profile(species)
+	return str(profile.get("favorite_food", "plain"))
 
 
 func effective_lifespan_weeks() -> int:
@@ -117,8 +122,8 @@ func stage_growth_multiplier() -> float:
 	return float(TrainingConfig.STAGE_GROWTH_MULT.get(stage, 1.0))
 
 
-func drill_level(station_key: String) -> int:
-	var xp := int(drill_xp.get(station_key, 0))
+func drill_level(drill_key: String) -> int:
+	var xp := int(drill_xp.get(drill_key, 0))
 	return TrainingConfig.drill_level_from_xp(xp)
 
 
@@ -207,9 +212,9 @@ func order_obedience_profile() -> Dictionary:
 
 func combat_power() -> float:
 	var primary := float(might) * 1.12 + float(agility) * 1.02 + float(wits) * 1.06
-	var secondary := float(vigor) * 0.28 + float(guard_stat) * 0.26 + float(will_stat) * 0.24
+	var secondary := float(vigor) * 0.32 + float(guard_stat) * 0.30 + float(will_stat) * 0.28
 	var min_primary := mini(might, mini(agility, wits))
-	# Having no glaring weak stat gives tactical versatility; dumping a stat to 1-4 leaves a gap.
+	# Having no glaring weak stat gives tactical versatility; dumping a stat to 1-3 leaves a gap.
 	var balance_term := float(min_primary) * 0.45 - (6.0 if min_primary <= 3 else 0.0)
 	var condition := float(bond) * 0.16 - float(tiredness) * 0.18 - float(stress) * 0.12
 	return primary + secondary + balance_term + condition
@@ -238,6 +243,9 @@ func evaluate_personality() -> String:
 
 
 func stat_summary() -> Dictionary:
+	var levels := {}
+	for k in TrainingConfig.DRILL_KEYS:
+		levels[k] = drill_level(k)
 	return {
 		"might": might,
 		"agility": agility,
@@ -250,11 +258,7 @@ func stat_summary() -> Dictionary:
 		"bond": bond,
 		"life_stage": life_stage(),
 		"remaining_weeks": remaining_lifespan_weeks(),
-		"drill_levels": {
-			"might": drill_level("might"),
-			"agility": drill_level("agility"),
-			"wits": drill_level("wits"),
-		},
+		"drill_levels": levels,
 		"traits": traits.duplicate(),
 	}
 
