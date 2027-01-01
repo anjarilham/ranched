@@ -11,10 +11,12 @@ const CREAM := Color(0.92, 0.85, 0.69)
 const DARK := Color(0.17, 0.12, 0.09)
 
 var night := false
+var camera := Camera3D.new()
 ## Collected while building, for the things that move or shine.
 var chimneys: Array[Vector3] = []
 var poles: Array = []
 var lamps: Array = []
+var _cloths: Array[Node3D] = []
 
 
 func _shift(f: Transform3D, x: float, y: float, z: float, yaw: float = 0.0) -> Transform3D:
@@ -438,3 +440,76 @@ func townsfolk_mesh(seed_value: int) -> ArrayMesh:
 	else:
 		b.rock("plain", _xf(Vector3(0, 0.575, -0.025)), Vector3(0.125, 0.10, 0.12), Color(0.34, 0.20, 0.12).lightened(rng.randf() * 0.3), 5, 0.06)
 	return b.commit_mesh("plain")
+
+
+func _hang_flags() -> void:
+	for pole in poles:
+		var b := MeshBatch.new()
+		for s in [1.0, -1.0]:
+			b.face("flat", [Vector3(0, 0.17, 0), Vector3(0, -0.17, 0), Vector3(0.58, 0, 0)], pole[1], [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO],
+				[Vector3.UP, Vector3.DOWN, Vector3.RIGHT], Vector3(0, 0, s))
+		var cloth := MeshInstance3D.new()
+		cloth.mesh = b.commit_mesh("flat")
+		cloth.material_override = mats.painted("flat")
+		cloth.position = pole[0]
+		add_child(cloth)
+		_cloths.append(cloth)
+
+
+func _wave_flags(clock: float) -> void:
+	for i in range(_cloths.size()):
+		_cloths[i].rotation.y = -0.25 + sin(clock * 2.3 + i * 1.3) * 0.32 + sin(clock * 5.1 + i) * 0.08
+
+
+# ---------------------------------------------------------------- light
+
+func _light_up() -> void:
+	if not night:
+		return
+	for l in lamps:
+		var light := OmniLight3D.new()
+		light.position = l[0]
+		light.light_color = Color(1.0, 0.66, 0.32)
+		light.light_energy = l[2]
+		light.omni_range = l[1]
+		light.omni_attenuation = 0.8
+		add_child(light)
+
+
+func _set_mood() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.10, 0.14, 0.22) if night else Color(0.45, 0.52, 0.36)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color.BLACK if night else Color(0.80, 0.82, 0.84)
+	env.ambient_light_energy = 0.55
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_light_color = Color(0.12, 0.17, 0.27) if night else Color(0.62, 0.68, 0.54)
+	env.fog_depth_begin = 62.0
+	env.fog_depth_end = 150.0
+	env.fog_depth_curve = 1.2
+	env.glow_enabled = true
+	env.glow_hdr_threshold = 1.0 if night else 1.15
+	env.glow_intensity = 0.55 if night else 0.25
+	env.glow_bloom = 0.0
+	camera.environment = env
+
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-48.0, 48.0, 0.0)
+	sun.light_color = Color(0.50, 0.64, 1.0) if night else Color(1.0, 0.94, 0.82)
+	sun.light_energy = 0.20 if night else 0.78
+	sun.shadow_enabled = true
+	sun.shadow_bias = 0.03
+	sun.shadow_normal_bias = 1.2
+	sun.shadow_blur = 1.2
+	sun.directional_shadow_max_distance = 110.0
+	add_child(sun)
+	for mat in mats._cache.values():
+		(mat as ShaderMaterial).set_shader_parameter("scramble", 1.0)
+		(mat as ShaderMaterial).set_shader_parameter("mossy", 0.3)
+	if night:
+		for mat in mats._cache.values():
+			(mat as ShaderMaterial).set_shader_parameter("ambient_tint", Color(0.39, 0.46, 0.65))
+			(mat as ShaderMaterial).set_shader_parameter("tint", Color(0.42, 0.52, 0.78))

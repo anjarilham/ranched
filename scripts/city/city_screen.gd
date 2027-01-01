@@ -6,6 +6,7 @@ extends CanvasLayer
 signal entered()
 signal left()
 signal food_selected(food_id: String)
+signal practice_requested()
 
 const TITLE := Color(0.98, 0.92, 0.74)
 const PAPER := Color(0.88, 0.78, 0.57)
@@ -76,6 +77,15 @@ func close(instant: bool = false) -> void:
 		return
 	_close_menu()
 	_start_trip(true, instant)
+
+
+## Makes room for a fight in the arena, then takes the view back.
+func step_aside(aside: bool) -> void:
+	visible = not aside
+	_map.visible = not aside
+	_map.process_mode = Node.PROCESS_MODE_DISABLED if aside else Node.PROCESS_MODE_INHERIT
+	if not aside:
+		_map.camera.make_current()
 
 
 func open_place(id: String) -> void:
@@ -385,7 +395,16 @@ func _fill_arena(v: VBoxContainer) -> void:
 		grid.add_child(_label(row[0], 20))
 		grid.add_child(_label(str(row[1]), 20, Color(0.66, 0.84, 0.50) if row[1] >= row[2] else Color(0.93, 0.58, 0.42)))
 		grid.add_child(_label(str(row[2]), 20, UiSkin.SOFT))
-	v.add_child(_words("Cup fights are not open yet.", UiSkin.SOFT, 15))
+	var fight := Button.new()
+	fight.text = "Practice fight"
+	fight.focus_mode = Control.FOCUS_NONE
+	fight.custom_minimum_size = Vector2(0, 42)
+	fight.add_theme_font_override("font", UiSkin.BOLD)
+	fight.add_theme_font_size_override("font_size", 19)
+	UiSkin.dress(fight, UiSkin.PICKED, true)
+	fight.pressed.connect(func() -> void: practice_requested.emit())
+	v.add_child(fight)
+	v.add_child(_words("Practice costs nothing. Cup fights are not open yet.", UiSkin.SOFT, 15))
 
 
 func _fill_hall(v: VBoxContainer) -> void:

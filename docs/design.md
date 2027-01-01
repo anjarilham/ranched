@@ -32,7 +32,7 @@
 
 ## The City
 Willowford is a 3D town in the same look as the ranch. Visiting is free and does not use up the week.
-- **Open now:** Market Square (choose this week's food), Cup Arena (compare your creature with the next rival), Creature Hall (your creatures so far), Ranch Road (home).
+- **Open now:** Market Square (choose this week's food), Cup Arena (compare your creature with the next rival, and watch a practice fight), Creature Hall (your creatures so far), Ranch Road (home).
 - **Closed for now:** Healer's Cottage, Carpenter, Old Library, Tavern.
 - **Cup weeks:** the city is shown at night, with lit windows and a full arena.
 

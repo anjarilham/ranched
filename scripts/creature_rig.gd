@@ -45,7 +45,7 @@ func setup(id: String, display_name: String, kind: String, materials: RanchMater
 		"tidecoil":
 			_build_tidecoil()
 		_:
-			_build_bramble()
+			_build_other()
 
 	# Gold ground selection ring under the active creature.
 	var ring_mesh := TorusMesh.new()
@@ -255,6 +255,11 @@ func _cyl(tr: float, br: float, h: float) -> CylinderMesh:
 	c.height = h
 	c.radial_segments = 10
 	return c
+
+
+## For creatures that are not raised on the ranch.
+func _build_other() -> void:
+	_build_bramble()
 
 
 func _build_bramble() -> void:

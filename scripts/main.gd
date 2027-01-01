@@ -7,6 +7,7 @@ var ranch: RanchBuilder
 var camera: RanchCamera
 var hud: RanchHud
 var city: CityScreen
+var arena: ArenaScreen
 var creatures: Dictionary = {}
 
 var _pending_action_id: String = ""
@@ -49,6 +50,12 @@ func _ready() -> void:
 	city.entered.connect(func() -> void: _set_ranch_shown(false))
 	city.left.connect(func() -> void: _set_ranch_shown(true))
 	city.food_selected.connect(_on_food_selected)
+	city.practice_requested.connect(_on_practice_requested)
+
+	arena = ArenaScreen.new()
+	add_child(arena)
+	arena.covered.connect(_on_arena_covered)
+	arena.again_requested.connect(_fight_in_arena)
 
 	_sync_selected_creature()
 	hud.refresh(state, camera.current_view, camera.shuffle_enabled)
@@ -173,9 +180,30 @@ func _on_creature_activity_finished(_monster_id: String) -> void:
 
 
 func _on_practice_requested() -> void:
+	if arena.is_open():
+		return
+	if _is_any_busy():
+		hud.show_toast("Wait until the week is done before a practice fight.")
+		return
+	_fight_in_arena()
+
+
+## The rules decide the fight first; the arena only acts it out.
+func _fight_in_arena() -> void:
 	var result := state.run_practice_spar(rng)
-	hud.refresh(state, camera.current_view, camera.shuffle_enabled)
-	hud.show_toast("%s — %s" % [str(result["headline"]), str(result["order_note"])], 5.0)
+	arena.play(result, state.get_active_monster(), state.rival, state.weeks_until_next_cup() == 0)
+
+
+## The screen is dark: swap what is behind it.
+func _on_arena_covered(arriving: bool) -> void:
+	if city.is_open() or city.has_meta("waiting"):
+		city.step_aside(arriving)
+		if arriving:
+			city.set_meta("waiting", true)
+		else:
+			city.remove_meta("waiting")
+	else:
+		_set_ranch_shown(not arriving)
 
 
 func _on_city_requested() -> void:
@@ -273,7 +301,8 @@ func _process(delta: float) -> void:
 	elif _capture_frames == 120:
 		var active_rig: CreatureRig = creatures[state.active_monster_id]
 		active_rig.skip_walk()
-		_on_practice_requested()
+		state.run_practice_spar(rng)
+		hud.refresh(state, camera.current_view, camera.shuffle_enabled)
 	elif _capture_frames == 140:
 		_save_capture("04_after_week_and_spar.png")
 		var avg_fps := 0.0

@@ -20,6 +20,7 @@ G=$(ls "$LOCALAPPDATA"/Microsoft/WinGet/Packages/GodotEngine*/*console.exe)
 |---|---|---|
 | `sim/` | `"$G" --headless --path . -s tests/run_sim_tests.gd` and `tests/run_long_tests.gd` | under 1 s each |
 | City | `"$G" --path . -s tests/capture_city.gd -- <folder> <part>` with part `day`, `menus`, `night` or `speed` | about 10 s each |
+| Arena | `"$G" --path . -s tests/capture_arena.gd -- <folder> <part>` with part `clean`, `post`, `stare`, `sniff`, `flow` or `speed` | about 40 s each |
 | Ranch look | `"$G" --path . -- --capture-dir=<folder>` | a few seconds |
 
 - The parts do not depend on each other. Start them in the background together and `wait`. Run `speed` alone, because other windows lower its FPS number.
@@ -38,6 +39,11 @@ G=$(ls "$LOCALAPPDATA"/Microsoft/WinGet/Packages/GodotEngine*/*console.exe)
   - `city_kit.gd`: how each building is made. Extends `RanchBuilder` to reuse its tools.
   - `city_world.gd`: puts the city together, and owns its camera, people, smoke and light.
   - `city_screen.gd`: signs, menus, input and the trip from the ranch. The only city file that reads `GameState`.
+- `scripts/arena/`: the practice fight, acted out after the rules have decided it. It never changes the result.
+  - `arena_screen.gd`: the order of events, the boards and the keys. `_fight` is the whole script of a fight.
+  - `arena_camera.gd`: one entry per camera shot. Fights open on `ring`, then `swoop` to the side. The camera must never stand still, and keeps to the near side so your creature stays on the left.
+  - `arena_fighter.gd`: poses. `rival_rig.gd`: what the Cup rivals look like.
+  - `arena_world.gd`: the building, crowd, light, dust and sparks. Extends `CityKit`.
 - `scripts/ui_skin.gd`: the carved-wood look. Use it for every menu instead of new styles.
 
 The view may read the game state, but it changes it only through `GameState` methods. The city sends signals and `main.gd` makes the change.
