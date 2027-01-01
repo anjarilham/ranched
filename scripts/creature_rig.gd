@@ -3,6 +3,13 @@ extends Node3D
 
 signal activity_finished(monster_id: String)
 
+## Creatures with a baked body, by kind. See tools/bake_creatures.gd.
+const SCULPTED := {
+	"bramble": preload("res://scripts/creatures/bramble_shape.gd"),
+	"lantern_fox": preload("res://scripts/creatures/lantern_fox_shape.gd"),
+	"drum_hopper": preload("res://scripts/creatures/drum_hopper_shape.gd"),
+}
+
 var monster_id: String = ""
 var species_kind: String = "bramble"
 var mats: RanchMaterials
@@ -11,6 +18,13 @@ var body_root: Node3D
 var head_node: Node3D
 var tail_node: Node3D
 var legs: Array[Node3D] = []
+## The front legs are arms: it can raise its fists.
+var has_arms := false
+## It jumps along with both feet at once.
+var hops := false
+var face: CreatureFace
+## How it is doing, as MonsterData.mood() tells it. Shows in its face and posture.
+var mood := "calm"
 var selection_ring: MeshInstance3D
 var sleep_label: Label3D
 var name_label: Label3D
@@ -37,9 +51,13 @@ func setup(id: String, display_name: String, kind: String, materials: RanchMater
 	add_child(body_root)
 	scale = Vector3(1.18, 1.18, 1.18)
 
+	has_arms = species_kind in ["bramble", "drum_hopper"]
+	hops = species_kind == "drum_hopper"
 	match species_kind:
-		"bramble":
-			_build_bramble()
+		_ when SCULPTED.has(species_kind):
+			SculptedBody.new().build(self, species_kind, SCULPTED[species_kind].bones(), mats)
+			if species_kind == "drum_hopper":
+				face.nature = {"lid": -0.14, "brow": 0.5, "slant": -0.2, "smile": 0.55}
 		"cinder":
 			_build_cinder()
 		"tidecoil":
@@ -129,8 +147,16 @@ func is_busy() -> bool:
 	return _is_walking or _activity_timer > 0.0
 
 
+## Parts of a face, by the names CreatureFace knows.
+func add_face(joints: Dictionary, size: float) -> void:
+	face = CreatureFace.new().setup(joints, size, monster_id)
+	add_child(face)
+
+
 func _process(delta: float) -> void:
 	_phase += delta
+	if face:
+		face.feel(_feeling())
 	if _is_walking:
 		_step_walk(delta)
 	elif _activity_timer > 0.0:
@@ -147,6 +173,25 @@ func _process(delta: float) -> void:
 
 	if sleep_label and sleep_label.visible:
 		sleep_label.position.y = 1.45 + sin(_phase * 2.2) * 0.14
+
+
+## What its face should show on the ranch.
+func _feeling() -> String:
+	if _is_sleeping:
+		return "asleep"
+	if _activity_timer > 0.0 and not _is_walking:
+		match _current_activity:
+			"rest":
+				return "asleep"
+			"play":
+				return "joyful"
+			"wits":
+				return "focused"
+			_:
+				return "straining"
+	if _is_walking and _current_activity == "play" and mood == "calm":
+		return "happy"
+	return mood
 
 
 func _step_walk(delta: float) -> void:
@@ -175,13 +220,17 @@ func _step_walk(delta: float) -> void:
 	body_root.rotation.y = lerp_angle(body_root.rotation.y, target_yaw, minf(1.0, delta * 10.0))
 
 	# Lively walking bob & leg stride
-	body_root.position.y = absf(sin(_phase * 11.0)) * 0.18
-	body_root.rotation.z = sin(_phase * 11.0) * 0.06
+	body_root.position.y = absf(sin(_phase * 11.0)) * (0.46 if hops else 0.18)
+	body_root.rotation.z = 0.0 if hops else sin(_phase * 11.0) * 0.06
 	for i in range(legs.size()):
-		var sign_v := 1.0 if (i % 2 == 0) else -1.0
-		legs[i].rotation.x = sin(_phase * 11.0) * 0.45 * sign_v
+		legs[i].rotation.x = sin(_phase * 11.0) * 0.45 * beat(i)
 	if tail_node:
 		tail_node.rotation.y = sin(_phase * 11.0) * 0.25
+
+
+## Which way leg `i` swings: opposite corners together, or all at once in a hop.
+func beat(i: int) -> float:
+	return 1.0 if hops or i % 2 == 0 else -1.0
 
 
 func _animate_activity() -> void:
@@ -215,9 +264,11 @@ func _animate_idle() -> void:
 		body_root.scale = Vector3(b, 2.0 - b, b)
 		if head_node:
 			head_node.rotation.y = sin(_phase * 1.3) * 0.18
-			head_node.rotation.x = 0.0
+			# A tired or unhappy creature hangs its head.
+			var droop: float = {"tired": 0.34, "worried": 0.18, "sulky": 0.24, "happy": -0.10}.get(mood, 0.0)
+			head_node.rotation.x = lerpf(head_node.rotation.x, droop, 0.08)
 		if tail_node:
-			tail_node.rotation.y = sin(_phase * 3.1) * 0.22
+			tail_node.rotation.y = sin(_phase * (7.0 if mood == "happy" else 3.1)) * 0.22
 		for leg in legs:
 			leg.rotation.x = lerpf(leg.rotation.x, 0.0, 0.15)
 
@@ -257,55 +308,59 @@ func _cyl(tr: float, br: float, h: float) -> CylinderMesh:
 	return c
 
 
-## For creatures that are not raised on the ranch.
+## A simple face for a creature that is not sculpted: eyes, lids, brows and a
+## mouth on the front of the head. `style` is one of CreatureEyes.STYLES. `at` is the right eye, `mouth` the middle of
+## the mouth with half its width in `wide`, and `yaw` how far the eyes look outwards.
+func _simple_face(at: Vector3, r: float, skin: Color, style: String, mouth: Vector3, wide: float, yaw: float = 0.35) -> void:
+	var look: Dictionary = CreatureEyes.STYLES[style]
+	var iris: Color = look["iris"]
+	var colour := mats.cel("eye_" + style, iris, 0.0, 0.0, 0.0, iris, {"ember": 1.6, "dark": 0.0}.get(style, 0.25))
+	var light := mats.cel("eye_light", CreatureEyes.LIGHT, 0.0, 0.0, 0.0, CreatureEyes.LIGHT, 0.8)
+	var dark := mats.cel("face_dark", Color(0.07, 0.05, 0.06), 0.0, 0.0)
+	var gum := mats.cel("face_mouth", Color(0.09, 0.03, 0.04), 0.0, 0.0)
+	var lid := mats.cel(species_kind + "_lid", skin.darkened(0.18), 0.008, 0.0)
+	var brow := mats.cel(species_kind + "_brow", skin.darkened(0.55), 0.010, 0.0)
+	var dome := _sphere(r * 1.15)
+	dome.height = r * 1.15
+	dome.is_hemisphere = true
+	var joints := {}
+	for s in [-1.0, 1.0]:
+		var side := "_l" if s < 0.0 else "_r"
+		var base := Node3D.new()
+		base.position = Vector3(s * at.x, at.y, at.z)
+		base.rotation.y = s * yaw
+		head_node.add_child(base)
+		for part in ["eye", "lid", "low", "brow"]:
+			joints[part + side] = Node3D.new()
+			base.add_child(joints[part + side])
+		_part(base, _sphere(r * 1.22), dark, Vector3(0, 0, -r * 0.18), Vector3(0, 0, s * float(look["open"][2])), Vector3(1.12, 0.95, 0.85))
+		_part(joints["eye" + side], _sphere(r), colour, Vector3.ZERO)
+		joints["pupil" + side] = Node3D.new()
+		joints["pupil" + side].position.z = r * 0.76
+		joints["eye" + side].add_child(joints["pupil" + side])
+		if look["pupil"] > 0.0:
+			_part(joints["pupil" + side], _sphere(r * 0.34), dark, Vector3.ZERO, Vector3.ZERO, Vector3(1, 1, 0.84))
+		if style != "ember":
+			_part(base, _sphere(r * 0.13), light, Vector3(-0.22, 0.24, 0.94) * r)
+		_part(joints["lid" + side], dome, lid, Vector3.ZERO, Vector3(-25, 0, 0))
+		_part(joints["low" + side], dome, lid, Vector3.ZERO, Vector3(212, 0, 0))
+		joints["brow" + side].position = Vector3(0, r * 1.45, r * 0.30)
+		_part(joints["brow" + side], _box(Vector3(r * 2.5, r * 0.50, r * 0.90)), brow, Vector3.ZERO)
+		# Each half of the mouth swings from the middle.
+		joints["lip" + side] = Node3D.new()
+		joints["lip" + side].position = mouth
+		head_node.add_child(joints["lip" + side])
+		_part(joints["lip" + side], _box(Vector3(wide, 0.016, 0.04)), dark, Vector3(s * wide * 0.5, 0, -0.012), Vector3(0, s * 24, 0))
+	joints["maw"] = Node3D.new()
+	joints["maw"].position = mouth
+	head_node.add_child(joints["maw"])
+	_part(joints["maw"], _sphere(wide * 0.85), gum, Vector3(0, 0, -0.025), Vector3.ZERO, Vector3(1, 0.9, 0.40))
+	add_face(joints, r / 0.066)
+
+
+## For creatures with a script of their own.
 func _build_other() -> void:
-	_build_bramble()
-
-
-func _build_bramble() -> void:
-	# Bramble (Cragback): stocky weathered rust-and-ochre armored horned beast with heavy black ink outlines.
-	var hide := mats.cel("bramble_hide", Color(0.42, 0.20, 0.16), 0.055, 0.10, 0.34)
-	var plate := mats.cel("bramble_plate", Color(0.62, 0.46, 0.25), 0.052, 0.09, 0.32)
-	var horn := mats.cel("bramble_horn", Color(0.78, 0.72, 0.56), 0.036, 0.06, 0.24)
-	var eye := mats.cel("bramble_eye", Color(0.98, 0.72, 0.18), 0.014, 0.0, 0.0, Color(1.0, 0.64, 0.12), 1.6)
-
-	# Torso & overlapping armored back plates
-	_part(body_root, _sphere(0.56), hide, Vector3(0.0, 0.68, 0.0), Vector3.ZERO, Vector3(0.95, 0.82, 1.32))
-	_part(body_root, _box(Vector3(0.96, 0.26, 0.52)), plate, Vector3(0.0, 1.02, -0.22), Vector3(-12.0, 0.0, 0.0))
-	_part(body_root, _box(Vector3(0.84, 0.24, 0.48)), plate, Vector3(0.0, 1.05, 0.22), Vector3(8.0, 0.0, 0.0))
-	# Dorsal ridge spikes
-	for sz in [-0.35, 0.0, 0.32]:
-		_part(body_root, _cyl(0.02, 0.14, 0.36), horn, Vector3(0.0, 1.24, sz), Vector3(-15.0, 0.0, 0.0))
-
-	# Head with bold brow plates and curved horns
-	head_node = Node3D.new()
-	head_node.position = Vector3(0.0, 0.82, 0.66)
-	body_root.add_child(head_node)
-	_part(head_node, _box(Vector3(0.68, 0.52, 0.62)), hide, Vector3(0.0, 0.0, 0.14))
-	_part(head_node, _box(Vector3(0.76, 0.18, 0.50)), plate, Vector3(0.0, 0.24, 0.10), Vector3(12.0, 0.0, 0.0))
-	_part(head_node, _sphere(0.08), eye, Vector3(-0.24, 0.06, 0.42))
-	_part(head_node, _sphere(0.08), eye, Vector3(0.24, 0.06, 0.42))
-	_part(head_node, _cyl(0.02, 0.11, 0.56), horn, Vector3(-0.34, 0.28, 0.26), Vector3(32.0, 0.0, 28.0))
-	_part(head_node, _cyl(0.02, 0.11, 0.56), horn, Vector3(0.34, 0.28, 0.26), Vector3(32.0, 0.0, -28.0))
-
-	# Four sturdy legs
-	var leg_offsets := [
-		Vector3(-0.42, 0.36, 0.42), Vector3(0.42, 0.36, 0.42),
-		Vector3(-0.44, 0.36, -0.42), Vector3(0.44, 0.36, -0.42),
-	]
-	for lo in leg_offsets:
-		var leg := Node3D.new()
-		leg.position = lo
-		body_root.add_child(leg)
-		_part(leg, _cyl(0.16, 0.19, 0.66), hide, Vector3(0.0, -0.04, 0.0))
-		_part(leg, _box(Vector3(0.24, 0.14, 0.32)), plate, Vector3(0.0, -0.32, 0.06))
-		legs.append(leg)
-
-	# Armored stubby tail
-	tail_node = Node3D.new()
-	tail_node.position = Vector3(0.0, 0.68, -0.70)
-	body_root.add_child(tail_node)
-	_part(tail_node, _cyl(0.06, 0.18, 0.56), hide, Vector3(0.0, 0.0, -0.24), Vector3(-75.0, 0.0, 0.0))
+	push_error("No body for " + species_kind)
 
 
 func _build_cinder() -> void:
@@ -313,7 +368,6 @@ func _build_cinder() -> void:
 	var body_mat := mats.cel("cinder_body", Color(0.76, 0.66, 0.46), 0.052, 0.09, 0.30)
 	var crest_mat := mats.cel("cinder_crest", Color(0.68, 0.29, 0.13), 0.050, 0.08, 0.30)
 	var fire_mat := mats.cel("cinder_fire", Color(0.96, 0.60, 0.14), 0.024, 0.0, 0.0, Color(1.0, 0.46, 0.10), 2.1)
-	var eye := mats.cel("cinder_eye", Color(0.08, 0.07, 0.07), 0.0, 0.0, 0.0)
 
 	# Agile upright-hunched torso
 	_part(body_root, _sphere(0.42), body_mat, Vector3(0.0, 0.72, 0.0), Vector3(15.0, 0.0, 0.0), Vector3(0.85, 1.05, 1.15))
@@ -326,8 +380,7 @@ func _build_cinder() -> void:
 	_part(head_node, _sphere(0.30), body_mat, Vector3(0.0, 0.0, 0.08), Vector3.ZERO, Vector3(0.95, 0.88, 1.18))
 	_part(head_node, _cyl(0.02, 0.12, 0.58), crest_mat, Vector3(-0.14, 0.24, -0.10), Vector3(-42.0, 0.0, 18.0))
 	_part(head_node, _cyl(0.02, 0.12, 0.58), crest_mat, Vector3(0.14, 0.24, -0.10), Vector3(-42.0, 0.0, -18.0))
-	_part(head_node, _sphere(0.06), eye, Vector3(-0.16, 0.04, 0.34))
-	_part(head_node, _sphere(0.06), eye, Vector3(0.16, 0.04, 0.34))
+	_simple_face(Vector3(0.150, 0.055, 0.335), 0.056, Color(0.76, 0.66, 0.46), "ember", Vector3(0, -0.095, 0.415), 0.12)
 
 	# Two agile springy legs
 	for sx in [-0.26, 0.26]:
@@ -351,7 +404,6 @@ func _build_tidecoil() -> void:
 	var scale_mat := mats.cel("tide_scale", Color(0.24, 0.39, 0.58), 0.046, 0.09, 0.30)
 	var belly_mat := mats.cel("tide_belly", Color(0.66, 0.75, 0.80), 0.032, 0.06, 0.22)
 	var fin_mat := mats.cel("tide_fin", Color(0.36, 0.62, 0.66), 0.028, 0.05, 0.24)
-	var eye := mats.cel("tide_eye", Color(0.95, 0.88, 0.32), 0.012, 0.0, 0.0, Color(0.90, 0.82, 0.25), 1.4)
 
 	# Coiled body torus base + upright neck
 	var coil := TorusMesh.new()
@@ -370,8 +422,7 @@ func _build_tidecoil() -> void:
 	_part(head_node, _sphere(0.28), scale_mat, Vector3(0.0, 0.0, 0.10), Vector3.ZERO, Vector3(1.0, 0.82, 1.28))
 	_part(head_node, _box(Vector3(0.44, 0.14, 0.28)), fin_mat, Vector3(-0.28, 0.08, -0.04), Vector3(0.0, -25.0, 18.0))
 	_part(head_node, _box(Vector3(0.44, 0.14, 0.28)), fin_mat, Vector3(0.28, 0.08, -0.04), Vector3(0.0, 25.0, -18.0))
-	_part(head_node, _sphere(0.06), eye, Vector3(-0.16, 0.06, 0.34))
-	_part(head_node, _sphere(0.06), eye, Vector3(0.16, 0.06, 0.34))
+	_simple_face(Vector3(0.155, 0.065, 0.350), 0.056, Color(0.24, 0.39, 0.58), "amber", Vector3(0, -0.085, 0.445), 0.12)
 
 	# Tail fin poking out of coil
 	tail_node = Node3D.new()

@@ -1,12 +1,12 @@
 class_name RivalRig
 extends CreatureRig
 ## The beasts you meet in the Cups: a broad, tusked brawler with a shaggy mane.
-## Each rival has its own colours and size.
+## Each rival has its own colours, size and eyes.
 
 const LOOKS := {
-	"Moss": [Color(0.33, 0.43, 0.22), Color(0.52, 0.62, 0.28), Color(0.46, 0.38, 0.27), 1.0],
-	"Grit": [Color(0.55, 0.47, 0.36), Color(0.72, 0.50, 0.26), Color(0.40, 0.37, 0.35), 1.08],
-	"Craglord": [Color(0.27, 0.27, 0.33), Color(0.60, 0.24, 0.18), Color(0.50, 0.50, 0.54), 1.22],
+	"Moss": [Color(0.33, 0.43, 0.22), Color(0.52, 0.62, 0.28), Color(0.46, 0.38, 0.27), 1.0, "amber"],
+	"Grit": [Color(0.55, 0.47, 0.36), Color(0.72, 0.50, 0.26), Color(0.40, 0.37, 0.35), 1.08, "dark"],
+	"Craglord": [Color(0.27, 0.27, 0.33), Color(0.60, 0.24, 0.18), Color(0.50, 0.50, 0.54), 1.22, "ember"],
 }
 
 
@@ -16,7 +16,6 @@ func _build_other() -> void:
 	var mane := mats.cel("rival_mane", look[1], 0.046, 0.12)
 	var stone := mats.cel("rival_stone", look[2], 0.046, 0.10)
 	var tusk := mats.cel("rival_tusk", Color(0.90, 0.84, 0.68), 0.032, 0.05)
-	var eye := mats.cel("rival_eye", Color(0.95, 0.30, 0.14), 0.012, 0.0, 0.0, Color(1.0, 0.25, 0.08), 1.5)
 	scale *= float(look[3])
 
 	# High shoulders sloping to low hips.
@@ -34,9 +33,10 @@ func _build_other() -> void:
 	_part(head_node, _box(Vector3(0.46, 0.24, 0.34)), stone, Vector3(0, -0.12, 0.32))
 	_part(head_node, _box(Vector3(0.62, 0.12, 0.26)), mane, Vector3(0, 0.20, 0.26), Vector3(14, 0, 0))
 	for s in [-1.0, 1.0]:
-		_part(head_node, _sphere(0.065), eye, Vector3(s * 0.19, 0.07, 0.36))
 		_part(head_node, _cyl(0.015, 0.075, 0.42), tusk, Vector3(s * 0.25, 0.0, 0.48), Vector3(24, 0, s * -14))
 		_part(head_node, _cyl(0.03, 0.12, 0.24), hide, Vector3(s * 0.30, 0.30, -0.04), Vector3(0, 0, s * -36))
+
+	_simple_face(Vector3(0.165, 0.075, 0.385), 0.058, look[0], look[4], Vector3(0, -0.13, 0.505), 0.15, 0.25)
 
 	for o in [Vector3(-0.44, 0.38, 0.36), Vector3(0.44, 0.38, 0.36), Vector3(-0.34, 0.34, -0.54), Vector3(0.34, 0.34, -0.54)]:
 		var leg := Node3D.new()

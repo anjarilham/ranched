@@ -24,7 +24,7 @@
 ---
 
 ## Original Starter Creatures (Step 1)
-- **Bramble** (*Cragback*): Stocky moss-and-ochre armored horned beast. High Might, stubbornly loyal.
+- **Bramble** (*Cragback*): Stone-fisted ape that walks on its knuckles, with a mane of bramble leaves, thorns and berries. High Might, stubbornly loyal.
 - **Cinder** (*Embercrest*): Lean rust-and-gold crested runner with a flaming tail plume. High Agility, mischievous.
 - **Tidecoil** (*Streamwyrm*): Coiled slate-blue scaled serpent who loves napping in the Rest Barn straw. High Wits, calm and observant.
 

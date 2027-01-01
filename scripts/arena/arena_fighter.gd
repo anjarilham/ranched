@@ -12,6 +12,8 @@ var through := 0.0
 ## What it suffers from, and how that looks.
 var ailment := ""
 var _ailment_node: Node3D
+## Set when it is close to losing.
+var in_trouble := false
 var _clock := 0.0
 var _pose := {"lean": 0.0, "roll": 0.0, "lift": 0.0, "squash": 1.0, "nod": 0.0}
 
@@ -47,8 +49,41 @@ func face_now() -> void:
 	rig.body_root.rotation.y = facing
 
 
+## What its face shows: what it is doing comes first, then what it suffers from.
+func feeling() -> String:
+	match act:
+		"brace", "strike", "spin", "push":
+			return "fierce"
+		"reel":
+			return "hurt"
+		"pant":
+			return "weary"
+		"sniff":
+			return "curious"
+		"stare":
+			return "unimpressed"
+		"dizzy":
+			return "dizzy"
+		"down":
+			return "fainted"
+		"cheer":
+			return "joyful"
+	match ailment:
+		"rattled", "burning":
+			return "scared"
+		"slowed":
+			return "tired"
+		"rooted":
+			return "straining"
+		"stunned":
+			return "dizzy"
+	return "worried" if in_trouble else "focused"
+
+
 func step(delta: float) -> void:
 	_clock += delta
+	if rig.face:
+		rig.face.feel(feeling())
 	var t := _clock
 	var want := {"lean": 0.0, "roll": 0.0, "lift": sin(t * 3.4) * 0.03, "squash": 1.0 + sin(t * 3.4) * 0.03, "nod": 0.0}
 	var stride := 0.0
@@ -120,6 +155,8 @@ func step(delta: float) -> void:
 			want["squash"] = 1.0 + sin(t * 13.0) * 0.07
 			want["nod"] = -0.35
 			stride = sin(t * 13.0) * 0.4
+	if rig.hops and act in ["run", "walk"]:
+		want["lift"] *= 2.6
 	var ease_in := minf(1.0, delta * snap)
 	for k in _pose:
 		_pose[k] = lerpf(_pose[k], want[k], ease_in)
@@ -149,4 +186,16 @@ func step(delta: float) -> void:
 	if rig.tail_node:
 		rig.tail_node.rotation.y = sin(t * (9.0 if act in ["run", "cheer"] else 3.0)) * 0.28
 	for i in range(rig.legs.size()):
-		rig.legs[i].rotation.x = lerpf(rig.legs[i].rotation.x, stride * (1.0 if i % 2 == 0 else -1.0), ease_in)
+		var swing := stride * rig.beat(i)
+		if rig.has_arms and i < 2:
+			match act:
+				"brace":
+					swing = -1.9
+				"strike":
+					swing = -0.55
+				"guard":
+					swing = -0.45
+				"cheer":
+					# Beats its chest.
+					swing = -1.05 + sin(t * 20.0 + i * PI) * 0.35
+		rig.legs[i].rotation.x = lerpf(rig.legs[i].rotation.x, swing, ease_in)

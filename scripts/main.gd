@@ -124,6 +124,7 @@ func _spawn_creatures() -> void:
 		rig.setup(m_id, m_data.display_name, m_id, mats, start_info[0], start_info[1])
 		rig.activity_finished.connect(_on_creature_activity_finished)
 		creatures[m_id] = rig
+		rig.mood = m_data.mood()
 
 
 func _sync_selected_creature() -> void:
@@ -211,10 +212,25 @@ func _on_creature_activity_finished(monster_id: String) -> void:
 	_sync_selected_creature()
 	hud.refresh(state, camera.current_view, camera.shuffle_enabled)
 	if bool(result.get("ok", false)):
+		_show_feelings(monster_id, result)
 		var msg := str(result.get("log_entry", ""))
 		if bool(result.get("week_advanced", false)):
 			msg += "  —  All 3 done! Week %d begins." % state.week
 		hud.show_toast(msg)
+
+
+## Its mood from now on, after a short reaction to how the week went.
+func _show_feelings(monster_id: String, result: Dictionary) -> void:
+	var rig: CreatureRig = creatures[monster_id]
+	rig.mood = (state.monsters[monster_id] as MonsterData).mood()
+	if bool(result.get("injured", false)):
+		rig.face.react("hurt", 3.5)
+	elif bool(result.get("overworked", false)):
+		rig.face.react("sulky", 3.5)
+	elif bool(result.get("great_week", false)) or bool(result.get("drill_leveled_up", false)):
+		rig.face.react("joyful", 3.5)
+	elif bool(result.get("favorite_food", false)) and str(result.get("action_id", "")) != "rest":
+		rig.face.react("happy", 3.5)
 
 
 func _on_practice_requested() -> void:

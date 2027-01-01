@@ -288,6 +288,7 @@ func _show_fighter(i: int) -> void:
 	f.position = _ground(i)
 	f.look_towards(_ground(1 - i))
 	f.show_ailment(b.ailment, world)
+	f.in_trouble = b.health_share() < 0.3
 	if b.ailment == "burning" and Engine.get_process_frames() % 8 == 0:
 		world.trail(f.position, Color(1.0, 0.50, 0.12), true)
 	match b.state:

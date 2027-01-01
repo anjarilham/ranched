@@ -22,6 +22,8 @@ G=$(ls "$LOCALAPPDATA"/Microsoft/WinGet/Packages/GodotEngine*/*console.exe)
 | Fight rules | `"$G" --headless --path . -s tests/run_battle_tests.gd -- <part>` with part `rules`, `Cragback`, `Embercrest` or `Streamwyrm` | about 5 s each |
 | City | `"$G" --path . -s tests/capture_city.gd -- <folder> <part>` with part `day`, `menus`, `night` or `speed` | about 10 s each |
 | Arena | `"$G" --path . -s tests/capture_arena.gd -- <folder> <part>` with part `bramble`, `cinder`, `tidecoil`, `ailments`, `flow` or `speed` | 15 to 45 s each |
+| Creature shapes | `"$G" --headless --path . -s tools/bake_creatures.gd` after changing a sculpted one, then `"$G" --path . -s tests/capture_creatures.gd -- <folder>` | about 10 s each |
+| Faces | `"$G" --path . -s tests/capture_faces.gd -- <folder>` | about 15 s |
 | Ranch look | `"$G" --path . -- --capture-dir=<folder>` | a few seconds |
 
 - The parts do not depend on each other. Start them in the background together and `wait`. Run `speed` alone, because other windows lower its FPS number.
@@ -40,6 +42,8 @@ G=$(ls "$LOCALAPPDATA"/Microsoft/WinGet/Packages/GodotEngine*/*console.exe)
   - When a creature loses too often without orders, see which moves it uses and at which distance before changing any power. Stronger moves also help coached fights; better instincts mostly help the others.
 - `scripts/main.gd`: connects the rules, the ranch, the HUD and the city. Keep it thin.
 - `scripts/ranch_*.gd`: the 3D ranch. Positions are in `ranch_layout.gd`, shapes in `ranch_builder.gd`.
+- `scripts/creature_rig.gd`: a creature's body and how it walks and rests, with Bramble, Cinder and Tidecoil. `scripts/creatures/`: the newer creatures, one file per body plan. `CreatureRig.SCULPTED` lists the detailed ones. The Lantern fox, the Drum hopper and the slim four-legged group in `light_beast.gd` are only shown in the capture scripts so far: they have no species, moves or place on the ranch yet.
+- `scripts/creature_face.gd`: every feeling a face can show, for all creatures. On the ranch `MonsterData.mood()` picks it, in a fight `ArenaFighter.feeling()` does. Add a feeling to `FEELINGS` there.
 - `scripts/city/`: the 3D city.
   - `city_layout.gd`: where everything stands, and the list of places. Start here to move or add something.
   - `city_kit.gd`: how each building is made. Extends `RanchBuilder` to reuse its tools.
@@ -56,7 +60,7 @@ The view may read the game state, but it changes it only through `GameState` met
 
 ## How the 3D look is made
 
-There are no model files. Everything is built in code at start-up:
+There are no hand-made model files. Scenery and simple creatures are built in code at start-up. Detailed creatures are also code, but are baked ahead into `models/creatures/`, because sculpting takes seconds:
 
 - Add shapes to a `MeshBatch` (`_box`, `_beam`, `_post`, `_rock`, `_batch.cylinder`). It merges them into one mesh per surface kind, which keeps drawing cheap. Do not add a `MeshInstance3D` for each small part.
 - The surface kinds are in `RanchMaterials.PATTERNS`: `plain`, `wood`, `planks`, `shingle`, `stone`, `straw`, `leaves`, `glow`, and `flat` (no ink line). Ink outlines come with the kind.
@@ -64,8 +68,23 @@ There are no model files. Everything is built in code at start-up:
 - Layout positions are pixels in the opening view. `RanchLayout.at()` and `CityLayout.at()` turn them into world positions, so you can read a position off a screenshot of that view.
 - Use a seeded random generator, so the scene is the same on every run.
 
+### Sculpting a detailed creature
+Bramble is the example. The look to aim for is an inked comic: painted colour, black in the folds, tapering pen strokes, hatched shadow edges.
+1. Write `scripts/creatures/<name>_shape.gd` like `bramble_shape.gd`: `bones()`, then `sculpt()` with soft shapes (`limb`, `ball`, `box`, and `cut` for mouths and sockets) and hard bits (`spike`, `plate_on`, `orb`). `plate_on` and `spike_on` find the skin themselves, so add them after the soft shapes.
+2. Keep the bone names `head`, `jaw`, `lid_l`, `lid_r`, `tail`, `tail_tip`, `leg_fl` and `shin_fl` (and `fr`, `bl`, `br`): `sculpted_body.gd` moves them. `low_`, `eye_`, `pupil_`, `brow_` and `lip_` bones (each `l` and `r`) are optional and give it more expression. For arms instead of front legs, set `has_arms` in `creature_rig.gd`: the elbows then fold forward and attacks raise both fists. A creature without four limbs needs `sculpted_body.gd` extended first.
+3. A small `k` leaves a crease where two shapes meet, and creases fill with ink. A small `soft` stops a bone from pulling its neighbours: use it for the head and jaw. Set `fur = 1.0` on furry shapes, or they get pebbled skin.
+4. Add it to `SHAPES` in `tools/bake_creatures.gd` and `SCULPTED` in `creature_rig.gd`, and bake with `-- <name>`. For a jumper set `hops` there; `CreatureFace.nature` gives a creature its own resting face. `ear_l`, `ear_r` and `lantern` bones swing by themselves. Never edit the `.res` file; commit it with the shape.
+5. The ink, hatching and wear are in `shaders/beast.gdshader` and are the same for every creature.
+
+### Adding a creature's simple shape
+1. Find its body plan: heavy four-legged, light four-legged, two-legged runner, serpent, winged or low crawler. Creatures with the same plan share a file and its legs.
+2. Build it facing +z from `_part`, `_sphere`, `_box` and `_cyl`. Fill in `head_node`, `tail_node` and `legs`: the walk and the fight poses move those. Hang legs from the hip, with opposite corners on the same beat.
+3. Start material keys with its name, such as `fox_dusk`. `mats.cel` returns the old colour when a key is used twice.
+4. Look at it from the side: it must be recognisable by its outline alone.
+
 ### Adding a fight move
 1. Add it to its species in `BattleMoves.SETS`. Keep the signature move last. A set may leave a distance empty: that is what makes a creature a close or far fighter.
+   Name it after what the creature's body can do: no horn moves for a creature without horns.
 2. Pick a `look` that exists, or add one: shots are drawn in `ArenaWorld.make_shot`, other moves in `ArenaScreen._show_fighter`.
 
 ### Adding an ailment
@@ -81,6 +100,7 @@ There are no model files. Everything is built in code at start-up:
 
 ## Known traps
 
+- White flares on a model mean a shader took a power of a negative number: colours run slightly out of range at triangle edges. Clamp first. `capture_creatures.gd` checks for it.
 - Never use a dictionary that changes as a key in another dictionary: the lookup fails once it has changed. Give it an id.
 - `GameState.run_practice_spar` is the old one-roll fight. The balance tests still use it; the game plays `start_practice_battle`.
 - `ranch_ground.gdshader` holds at most 64 stream points, 48 stretches of road and 16 bare patches. Anything past that is not drawn.
@@ -100,11 +120,16 @@ Keep to these unless they say otherwise. The reasons and details are in `docs/de
 - Creatures start with 4 moves, and need not have one for every distance.
 - Creatures with low Wits pick their own moves. Only sharp ones can be told which move to use.
 - Ailments are rare, and a creature's traits matter.
+- Creatures show expressions that change with mood and action. Keep the eyes small and set into the head: the player rejected big, bulging, white cartoon eyes. Choose one of the four kinds in `scripts/creatures/creature_eyes.gd` by character; some creatures may have none. Bramble has `brown`.
+- Monster Rancher is an inspiration for the roster: one clear outline and idea per creature, small eyes, funny and fierce ones side by side. Never copy its creatures.
+- The roster will have about 30 species. Pictures the player makes are concepts: build them in the ranch's style.
+- All creature models, old and new, are first versions. More detail comes later, in one pass over all of them. Bramble has been done first, as the example (a stone-fisted ape; the player rejected a horned, plated version): inked and painted, in the spirit of Borderlands, without copying its creatures.
 - Fine balancing waits until the monster roster is final. Until then, only fix what is broken, and do not tune win rates between creatures. Known and left for later: coaching does not help Bramble against Grit.
 
 ## Working quickly
 
 - Settle the numbers headlessly first. The fight tests play hundreds of fights in seconds; filming one takes most of a minute. Film only when the rules are right.
+- For a new creature, sculpt two to four rough drafts outside the repository and let the player choose before finishing one. They like to see ideas as pictures.
 - Put the saved pictures together in one contact sheet and look at that, then open one or two at full size.
 - To see something rare, set it up in the capture script, as the `ailments` part does, instead of waiting for it to happen.
 - When you add a feature, add its check, its line in the tables above and any trap you fell into here.

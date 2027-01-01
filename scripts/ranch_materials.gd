@@ -54,6 +54,18 @@ func cel(
 	return mat
 
 
+## For bodies made with Sculpt. All their colours are in the mesh.
+func beast() -> ShaderMaterial:
+	if _cache.has("__beast__"):
+		return _cache["__beast__"]
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/beast.gdshader")
+	mat.next_pass = ShaderMaterial.new()
+	mat.next_pass.shader = load("res://shaders/beast_outline.gdshader")
+	_cache["__beast__"] = mat
+	return mat
+
+
 const PATTERNS := {
 	"plain": [0, 0.030], "wood": [1, 0.032], "planks": [2, 0.032], "shingle": [3, 0.040],
 	"straw": [4, 0.028], "stone": [5, 0.034], "leaves": [6, 0.036], "glow": [7, 0.0],

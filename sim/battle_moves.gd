@@ -28,9 +28,9 @@ const FOCUS_STRAY := 0.6
 ## Creatures are looked up by species; the beasts of the Cups by name.
 const SETS := {
 	"Cragback": [
-		{"id": "horn_jab", "name": "Horn Jab", "band": "close", "kind": "strike", "cost": 15, "power": 9.0, "knock": 0.9, "windup": 0.30, "look": "horn"},
+		{"id": "knuckle_jab", "name": "Knuckle Jab", "band": "close", "kind": "strike", "cost": 15, "power": 9.0, "knock": 0.9, "windup": 0.30, "look": "horn"},
 		{"id": "bull_rush", "name": "Bull Rush", "band": "mid", "kind": "rush", "cost": 26, "power": 10.0, "knock": 0.5, "windup": 0.45, "look": "horn"},
-		{"id": "shell_slam", "name": "Shell Slam", "band": "close", "kind": "strike", "cost": 28, "power": 16.0, "knock": 1.8, "windup": 0.45, "look": "slam"},
+		{"id": "fist_slam", "name": "Fist Slam", "band": "close", "kind": "strike", "cost": 28, "power": 16.0, "knock": 1.8, "windup": 0.45, "look": "slam"},
 		{"id": "crush", "name": "Crush", "band": "close", "kind": "strike", "cost": 55, "power": 42.0, "knock": 3.2, "windup": 0.70, "look": "slam", "ailment": "stunned"},
 	],
 	"Embercrest": [

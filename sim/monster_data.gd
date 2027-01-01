@@ -161,6 +161,17 @@ func add_stat(stat_key: String, delta: int) -> void:
 			will_stat += delta
 
 
+## How it is doing, in one word, for its face: tired, worried, sulky, happy or calm.
+func mood() -> String:
+	if tiredness >= TrainingConfig.TIRED_WARN_THRESHOLD:
+		return "tired"
+	if stress >= TrainingConfig.HIGH_STRESS_THRESHOLD:
+		return "worried"
+	if bond < (35 if traits.has("Spiteful") else 20):
+		return "sulky"
+	return "happy" if bond >= 50 else "calm"
+
+
 func great_week_chance() -> float:
 	var profile := SpeciesCatalog.get_profile(species)
 	var raw := 0.10 + float(bond) * 0.004 - float(tiredness) * 0.002 - float(stress) * 0.0015

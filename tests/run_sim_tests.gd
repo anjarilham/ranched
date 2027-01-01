@@ -9,6 +9,7 @@ func _init() -> void:
 	_run_new_training_tests()
 	_run_concurrent_week_tests()
 	_run_station_and_pair_tests()
+	_test_moods()
 	_run_soak_test()
 	print("SIM_TESTS_SUMMARY passed=%d failed=%d" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
@@ -269,3 +270,9 @@ func _run_soak_test() -> void:
 				return
 
 	_assert(true, "300-week randomized soak test preserved all invariants")
+
+
+func _test_moods() -> void:
+	for c in [[0, 0, 30, [], "calm"], [0, 0, 50, [], "happy"], [60, 0, 90, [], "tired"], [0, 60, 90, [], "worried"], [90, 90, 90, [], "tired"], [0, 0, 19, [], "sulky"], [0, 0, 30, ["Spiteful"], "sulky"]]:
+		var m := MonsterData.create({"species": "Cragback", "tiredness": c[0], "stress": c[1], "bond": c[2], "traits": c[3]})
+		_assert(m.mood() == c[4], "Tiredness %d, stress %d, bond %d %s looks %s" % [c[0], c[1], c[2], c[3], c[4]])

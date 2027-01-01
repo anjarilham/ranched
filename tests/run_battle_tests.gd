@@ -87,7 +87,7 @@ func _test_orders() -> void:
 		b.fighters[0].energy = 100.0
 	_expect(not dull.can_order("bull_rush") and dull.can_order("attack"), "a dull creature picks its own move")
 	_expect(sharp.can_order("bull_rush"), "a sharp creature can be told which move")
-	_expect(not sharp.can_order("horn_jab"), "a named move still needs the right distance")
+	_expect(not sharp.can_order("knuckle_jab"), "a named move still needs the right distance")
 	_expect(bool(sharp.give_order("closer")["ok"]) and not bool(sharp.give_order("space")["ok"]), "you need a moment before shouting again")
 	# The gap really changes when told, against a rival with a mind of its own.
 	var nearer := 0.0
