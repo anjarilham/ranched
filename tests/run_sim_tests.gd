@@ -38,19 +38,42 @@ func _run_unit_tests() -> void:
 	var before_agility := m.agility
 	var res := state.perform_week_action("might", rng)
 	_assert(bool(res["ok"]), "Might training succeeds")
+	_assert(not bool(res["week_advanced"]), "Week does NOT advance after only 1 of 3 monsters acts")
+	_assert(state.week == 1, "Still week 1 after Bramble acts")
+	_assert(state.acted_count_this_week() == 1, "1 of 3 monsters recorded as acted")
+	_assert(state.active_monster_id == "cinder", "Auto-selects next pending monster (Cinder)")
 	_assert(m.might > before_might, "Might increased")
 	_assert(m.guard_stat > before_guard, "Might drill also builds secondary Guard stat")
 	_assert(m.agility == before_agility - 1, "Agility decreased by tradeoff")
 	_assert(m.tiredness > 0, "Tiredness increased after Might training")
-	_assert(state.week == 2, "Week advanced to 2")
 
-	# Rest reduces tiredness & stress.
+	# Acting again with Bramble in the same week is rejected safely.
+	state.select_monster("bramble")
+	var dup_res := state.perform_week_action("rest", rng)
+	_assert(not bool(dup_res["ok"]) and bool(dup_res.get("already_acted", false)), "Bramble cannot act twice in the same week")
+	_assert(state.week == 1, "Rejected duplicate action does not advance week")
+
+	# 2nd monster (Cinder) acts -> still Week 1, auto-selects Tidecoil.
+	state.select_monster("cinder")
+	var cinder_res := state.perform_week_action("agility", rng)
+	_assert(bool(cinder_res["ok"]) and not bool(cinder_res["week_advanced"]), "Week still does not advance after 2 of 3 monsters act")
+	_assert(state.week == 1, "Still week 1 after 2 monsters act")
+	_assert(state.active_monster_id == "tidecoil", "Auto-selects final pending monster (Tidecoil)")
+
+	# 3rd monster (Tidecoil) acts -> NOW advances to Week 2 and resets to Bramble!
+	var tide_res := state.perform_week_action("wits", rng)
+	_assert(bool(tide_res["ok"]) and bool(tide_res["week_advanced"]), "Week advances once all 3 monsters have acted")
+	_assert(state.week == 2, "Week advanced to 2 after all 3 acted")
+	_assert(state.acted_count_this_week() == 0, "Acted tracking resets for Week 2")
+	_assert(state.active_monster_id == "bramble", "Week 2 starts back on Bramble")
+
+	# Rest reduces tiredness & stress for Bramble in Week 2.
 	var rest_res := state.perform_week_action("rest", rng)
-	_assert(bool(rest_res["ok"]), "Rest succeeds")
+	_assert(bool(rest_res["ok"]), "Rest succeeds in Week 2")
 	_assert(m.tiredness == 0, "Rest clears tiredness down to 0")
 	_assert(m.stress == 0, "Rest lowers stress back to 0")
 
-	# Food cost fallback when coins are insufficient.
+	# Food cost fallback when coins are insufficient (Cinder's turn in Week 2).
 	state.coins = 5
 	state.select_food("meat")
 	var fallback_res := state.perform_week_action("agility", rng)
@@ -137,7 +160,8 @@ func _run_soak_test() -> void:
 	var food_keys := ["plain", "meat", "berries"]
 
 	for step in range(300):
-		var m_id: String = state.monster_order[rng.randi_range(0, state.monster_order.size() - 1)]
+		var pending := state.pending_monster_ids()
+		var m_id: String = pending[rng.randi_range(0, pending.size() - 1)]
 		state.select_monster(m_id)
 		state.select_food(food_keys[rng.randi_range(0, food_keys.size() - 1)])
 		var act: String = action_keys[rng.randi_range(0, action_keys.size() - 1)]
@@ -145,7 +169,7 @@ func _run_soak_test() -> void:
 		if not bool(res.get("ok", false)):
 			_assert(false, "Soak step %d failed" % step)
 			return
-		var m := state.get_active_monster()
+		var m: MonsterData = state.monsters[m_id]
 		if m.might < 1 or m.agility < 1 or m.wits < 1 or m.tiredness < 0 or m.tiredness > 100 or m.stress < 0 or m.stress > 100 or m.bond < 0 or m.bond > 100 or state.coins < 0:
 			_assert(false, "Invariant broken at soak step %d" % step)
 			return

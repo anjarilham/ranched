@@ -102,18 +102,25 @@ func _simulate_strategy(strat: String, runs: int) -> Dictionary:
 		state.select_monster("bramble")
 
 		for w in range(12):
-			var m := state.get_active_monster()
-			var choice := _pick_action_and_food(strat, m, state.coins, w)
-			state.select_food(str(choice["food"]))
-			# On Cup weeks (4, 8, 12), fight the current Cup rival BEFORE advancing to next month.
+			# On Cup weeks (4, 8, 12), test Bramble against the current Cup rival before completing the week.
+			state.select_monster("bramble")
 			if state.weeks_until_next_cup() == 0:
 				var spar := state.run_practice_spar(rng)
 				cup_bouts += 1
 				if bool(spar["won"]):
 					cup_wins += 1
+			# All 3 monsters must take an action for the week to advance.
+			var bm: MonsterData = state.monsters["bramble"]
+			var choice := _pick_action_and_food(strat, bm, state.coins, w)
+			state.select_monster("bramble")
+			state.select_food(str(choice["food"]))
 			state.perform_week_action(str(choice["action"]), rng)
+			for buddy_id in ["cinder", "tidecoil"]:
+				state.select_monster(buddy_id)
+				state.select_food("plain")
+				state.perform_week_action("rest", rng)
 
-		var fin := state.get_active_monster()
+		var fin: MonsterData = state.monsters["bramble"]
 		sum_power += fin.combat_power()
 		sum_m += float(fin.might)
 		sum_a += float(fin.agility)
@@ -196,10 +203,16 @@ func _simulate_species(monster_id: String, runs: int) -> Dictionary:
 		state.select_monster(monster_id)
 		sp_name = state.get_active_monster().species
 		for w in range(12):
-			var c := _pick_action_and_food("balanced_rotation", state.get_active_monster(), state.coins, w)
-			state.select_food(str(c["food"]))
-			state.perform_week_action(str(c["action"]), rng)
-		var fin := state.get_active_monster()
+			for id in state.monster_order:
+				state.select_monster(id)
+				if id == monster_id:
+					var c := _pick_action_and_food("balanced_rotation", state.get_active_monster(), state.coins, w)
+					state.select_food(str(c["food"]))
+					state.perform_week_action(str(c["action"]), rng)
+				else:
+					state.select_food("plain")
+					state.perform_week_action("rest", rng)
+		var fin: MonsterData = state.monsters[monster_id]
 		sum_p += fin.combat_power()
 		sum_m += float(fin.might)
 		sum_a += float(fin.agility)

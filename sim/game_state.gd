@@ -10,6 +10,7 @@ var selected_food: String = "plain"
 var active_monster_id: String = "bramble"
 var monsters: Dictionary = {}
 var monster_order: Array[String] = ["bramble", "cinder", "tidecoil"]
+var acted_this_week: Dictionary = {}
 var rival: MonsterData
 var history: Array[String] = []
 var cups: Array[Dictionary] = [
@@ -82,6 +83,45 @@ func select_food(food_id: String) -> bool:
 	return true
 
 
+func has_acted_this_week(monster_id: String) -> bool:
+	return bool(acted_this_week.get(monster_id, false))
+
+
+func acted_count_this_week() -> int:
+	var count := 0
+	for id in monster_order:
+		if has_acted_this_week(id):
+			count += 1
+	return count
+
+
+func pending_monster_ids() -> Array[String]:
+	var pending: Array[String] = []
+	for id in monster_order:
+		if not has_acted_this_week(id):
+			pending.append(id)
+	return pending
+
+
+func pending_monster_names() -> Array[String]:
+	var names: Array[String] = []
+	for id in pending_monster_ids():
+		var m: MonsterData = monsters[id]
+		names.append(m.display_name)
+	return names
+
+
+func all_acted_this_week() -> bool:
+	return pending_monster_ids().is_empty()
+
+
+func next_pending_monster_id() -> String:
+	var pending := pending_monster_ids()
+	if pending.is_empty():
+		return ""
+	return pending[0]
+
+
 func preview_week_action(action_id: String) -> Dictionary:
 	return WeekResolver.preview_action(get_active_monster(), action_id, selected_food, coins)
 
@@ -107,33 +147,50 @@ func weeks_until_next_cup() -> int:
 
 
 func perform_week_action(action_id: String, rng: RandomNumberGenerator) -> Dictionary:
+	if has_acted_this_week(active_monster_id):
+		var done_m := get_active_monster()
+		return {
+			"ok": false,
+			"error": "%s has already acted in Week %d." % [done_m.display_name, week],
+			"already_acted": true,
+		}
+
 	var active := get_active_monster()
 	var result := WeekResolver.resolve_week(active, action_id, selected_food, coins, rng)
 	if not bool(result.get("ok", false)):
 		return result
 
 	coins = int(result["new_coins"])
-	# Non-active ranch companions recover tiredness and stress quietly each week.
-	for id in monster_order:
-		if id != active_monster_id:
-			var buddy: MonsterData = monsters[id]
-			buddy.tiredness = clampi(buddy.tiredness - 12, 0, 100)
-			buddy.stress = clampi(buddy.stress - 8, 0, 100)
+	acted_this_week[active_monster_id] = true
 
 	var entry := "W%d: %s" % [week, str(result["summary"])]
 	history.push_front(entry)
 	if history.size() > 8:
 		history.resize(8)
 
-	week += 1
-	if week > TOTAL_WEEKS:
-		week = 1
-		season += 1
-		history.push_front("Season %d started! Your monsters kept their growth." % season)
-		if history.size() > 8:
-			history.resize(8)
+	var week_advanced := false
+	if all_acted_this_week():
+		week_advanced = true
+		acted_this_week.clear()
+		week += 1
+		if week > TOTAL_WEEKS:
+			week = 1
+			season += 1
+			history.push_front("Season %d started! Your monsters kept their growth." % season)
+			if history.size() > 8:
+				history.resize(8)
+		_sync_rival_for_week()
+		if not monster_order.is_empty():
+			active_monster_id = monster_order[0]
+	else:
+		var next_id := next_pending_monster_id()
+		if not next_id.is_empty():
+			active_monster_id = next_id
 
-	_sync_rival_for_week()
+	result["week_advanced"] = week_advanced
+	result["acted_count"] = acted_count_this_week()
+	result["total_monsters"] = monster_order.size()
+	result["pending_monsters"] = pending_monster_ids()
 	result["next_week"] = week
 	result["season"] = season
 	result["coins"] = coins

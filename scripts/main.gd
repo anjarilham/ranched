@@ -128,6 +128,11 @@ func _on_action_requested(action_id: String) -> void:
 		return
 	if not WeekResolver.ACTIONS.has(action_id):
 		return
+	if state.has_acted_this_week(state.active_monster_id):
+		var m := state.get_active_monster()
+		var left := ", ".join(state.pending_monster_names())
+		hud.show_toast("%s already acted in Week %d. Next up: %s" % [m.display_name, state.week, left], 3.2)
+		return
 
 	_pending_action_id = action_id
 	var station_key := str(WeekResolver.ACTIONS[action_id]["station"])
@@ -158,10 +163,14 @@ func _on_creature_activity_finished(_monster_id: String) -> void:
 		return
 	var result := state.perform_week_action(_pending_action_id, rng)
 	_pending_action_id = ""
+	_sync_selected_creature()
 	hud.set_busy(false)
 	hud.refresh(state, camera.current_view, camera.shuffle_enabled)
 	if bool(result.get("ok", false)):
-		hud.show_toast(str(result.get("log_entry", "")))
+		var msg := str(result.get("log_entry", ""))
+		if bool(result.get("week_advanced", false)):
+			msg += "  —  All 3 done! Week %d begins." % state.week
+		hud.show_toast(msg)
 
 
 func _on_practice_requested() -> void:
@@ -229,26 +238,30 @@ func _process(delta: float) -> void:
 
 	if _capture_frames == 45:
 		_save_capture("01_whole_ranch.png")
-		camera.set_view("left", true)
-	elif _capture_frames == 70:
-		_save_capture("02_left_meadow_creatures.png")
-		camera.set_view("right", true)
-	elif _capture_frames == 95:
-		_save_capture("03_right_training_grounds.png")
-		camera.set_view("whole", true)
 		_on_action_requested("might")
-	elif _capture_frames == 120:
-		var active_rig: CreatureRig = creatures[state.active_monster_id]
-		active_rig.skip_walk()
-		_on_practice_requested()
+	elif _capture_frames == 65:
+		var bramble_rig: CreatureRig = creatures["bramble"]
+		bramble_rig.skip_walk()
+	elif _capture_frames == 75:
+		_save_capture("02_after_1_of_3_still_week1.png")
+		_on_action_requested("agility")
+	elif _capture_frames == 95:
+		var cinder_rig: CreatureRig = creatures["cinder"]
+		cinder_rig.skip_walk()
+	elif _capture_frames == 105:
+		_save_capture("03_after_2_of_3_still_week1.png")
+		_on_action_requested("rest")
+	elif _capture_frames == 125:
+		var tide_rig: CreatureRig = creatures["tidecoil"]
+		tide_rig.skip_walk()
 	elif _capture_frames == 140:
-		_save_capture("04_after_week_and_spar.png")
+		_save_capture("04_after_all_3_now_week2.png")
 		var avg_fps := 0.0
 		for f in _fps_samples:
 			avg_fps += f
 		if _fps_samples.size() > 0:
 			avg_fps /= float(_fps_samples.size())
-		print("LIVE_CAPTURE_DONE frames=%d avg_fps=%.1f week=%d" % [_capture_frames, avg_fps, state.week])
+		print("LIVE_CAPTURE_DONE frames=%d avg_fps=%.1f week=%d acted=%d" % [_capture_frames, avg_fps, state.week, state.acted_count_this_week()])
 		get_tree().quit(0)
 
 

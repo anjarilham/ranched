@@ -39,6 +39,8 @@ var _action_btns: Dictionary = {}
 
 var _toast_timer: float = 0.0
 var _smooth_fps: float = 60.0
+var _is_busy: bool = false
+var _active_already_acted: bool = false
 
 
 func _ready() -> void:
@@ -66,17 +68,26 @@ func show_toast(text: String, duration: float = 4.2) -> void:
 
 
 func set_busy(busy: bool) -> void:
+	_is_busy = busy
+	_sync_action_buttons_enabled()
+
+
+func _sync_action_buttons_enabled() -> void:
+	var lock := _is_busy or _active_already_acted
 	for btn in _action_btns.values():
-		(btn as Button).disabled = busy
-		(btn as Button).modulate = Color(0.68, 0.68, 0.68) if busy else Color.WHITE
+		(btn as Button).disabled = lock
+		(btn as Button).modulate = Color(0.62, 0.62, 0.62) if lock else Color.WHITE
 
 
 func refresh(state: GameState, view_name: String, shuffle_on: bool) -> void:
 	var m := state.get_active_monster()
 	var rival := state.rival
 	var cup := state.next_cup()
+	var done_count := state.acted_count_this_week()
+	var total_count := state.monster_order.size()
+	_active_already_acted = state.has_acted_this_week(state.active_monster_id)
 
-	_week_title.text = "WEEK %d" % state.week
+	_week_title.text = "WEEK %d (%d/%d)" % [state.week, done_count, total_count]
 	_coins_label.text = "Coins: %d" % state.coins
 	_col_active.text = m.display_name
 	_col_rival.text = rival.display_name
@@ -100,7 +111,12 @@ func refresh(state: GameState, view_name: String, shuffle_on: bool) -> void:
 		"THIS WEEK!" if w_left == 0 else ("in %d week%s" % [w_left, "" if w_left == 1 else "s"]),
 	]
 
-	_prompt_label.text = "What should %s do this week?" % m.display_name
+	if _active_already_acted:
+		var left_names := ", ".join(state.pending_monster_names())
+		_prompt_label.text = "%s is done for Week %d — choose %s" % [m.display_name, state.week, left_names]
+	else:
+		var remaining := total_count - done_count
+		_prompt_label.text = "What should %s do this week? (%d left)" % [m.display_name, remaining]
 	_cal_now.text = "Now: month %d, week %d" % [state.current_month(), state.current_week_in_month()]
 
 	for i in range(_cal_cells.size()):
@@ -125,9 +141,12 @@ func refresh(state: GameState, view_name: String, shuffle_on: bool) -> void:
 	for key in _view_btns.keys():
 		_apply_toggle_style(_view_btns[key], key == view_name)
 	for key in _monster_btns.keys():
-		_apply_toggle_style(_monster_btns[key], key == state.active_monster_id)
+		var m_btn: Button = _monster_btns[key]
+		_apply_toggle_style(m_btn, key == state.active_monster_id)
+		m_btn.modulate = Color(0.68, 0.84, 0.66) if state.has_acted_this_week(str(key)) else Color.WHITE
 	for key in _food_btns.keys():
 		_apply_toggle_style(_food_btns[key], key == state.selected_food)
+	_sync_action_buttons_enabled()
 
 
 func _build_ui() -> void:

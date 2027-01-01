@@ -2,6 +2,11 @@
 
 All tunable gameplay numbers live in `sim/training_config.gd` and `sim/species_catalog.gd`, kept completely separate from the 3D visuals and HUD.
 
+## 0. Weekly Turn Order (All 3 Monsters Act Each Week)
+- A week does **not** advance until **all 3 monsters** (Bramble, Cinder, Tidecoil) have each taken one action.
+- Each monster can act **once per week**; after a monster finishes, focus automatically moves to the next monster that still needs an order (or you can pick any remaining monster in any order).
+- Once the 3rd monster completes its action, the calendar advances to the next week and all 3 monsters become ready again.
+
 ---
 
 ## 1. The 6 Monster Stats
