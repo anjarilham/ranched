@@ -60,6 +60,9 @@ var _order_btns: Dictionary = {}
 var _move_btns: Array[Button] = []
 var _voice: ProgressBar
 var _hint: Label
+var _usual_hint := ""
+## On each name board: the ailment's tag, picture, name and time left.
+var _tags: Array = []
 
 
 func _ready() -> void:
@@ -284,6 +287,9 @@ func _show_fighter(i: int) -> void:
 	f.through = t
 	f.position = _ground(i)
 	f.look_towards(_ground(1 - i))
+	f.show_ailment(b.ailment, world)
+	if b.ailment == "burning" and Engine.get_process_frames() % 8 == 0:
+		world.trail(f.position, Color(1.0, 0.50, 0.12), true)
 	match b.state:
 		"free":
 			var speed := b.vel.length()
@@ -312,6 +318,8 @@ func _show_fighter(i: int) -> void:
 			f.position.y = sin(t * PI) * 0.75
 		"winded":
 			f.act = "pant"
+		"stunned":
+			f.act = "dizzy"
 		"sniff":
 			f.act = "sniff"
 		"stare":
@@ -368,7 +376,10 @@ func _show_event(e: Dictionary) -> void:
 				world.excitement = 0.8
 		"launch":
 			var who: int = e["who"]
-			world.dust(_ground(who), 5, 2.4)
+			var roar: bool = e["move"]["look"] == "roar"
+			world.dust(_ground(who), 20 if roar else 5, 5.5 if roar else 2.4)
+			if roar:
+				eye.shake(0.5)
 			if e["move"]["kind"] == "leap":
 				_film("leap", _fighter(who), 0.9)
 			elif e["move"]["kind"] == "rush":
@@ -382,6 +393,10 @@ func _show_event(e: Dictionary) -> void:
 			world.dust(_ground(e["who"]), 6, 2.4)
 		"miss":
 			_say("Missed!", _fighter(e["who"]), 0.9)
+		"ailment":
+			_say("%s!" % BattleAilments.ALL[e["id"]]["name"], _fighter(e["who"]), 1.5)
+		"immune":
+			_say("Shrugs it off!", _fighter(e["who"]), 1.2)
 		"winded":
 			_say("Winded!", _fighter(e["who"]), 1.2)
 
@@ -528,7 +543,7 @@ func _dress_moves() -> void:
 		_move_btns[i].text = "%s%s\n%s, %d energy" % ["%d   " % (i + 1) if knows else "", m["name"], BAND_NAMES[m["band"]], m["cost"]]
 	var blind := BattleMoves.BANDS.filter(func(b: String) -> bool: return f.moves_at(b) == 0)
 	var gaps := "" if blind.is_empty() else "%s has no %s moves.  " % [f.data.display_name, " or ".join(blind)]
-	_hint.text = gaps + ("%s is sharp enough to be told which move to use." % f.data.display_name if knows else "%s picks its own moves. With %d Wits you could name one." % [f.data.display_name, BattleMoves.MOVE_ORDER_WITS])
+	_usual_hint = gaps + ("%s is sharp enough to be told which move to use." % f.data.display_name if knows else "%s picks its own moves. With %d Wits you could name one." % [f.data.display_name, BattleMoves.MOVE_ORDER_WITS])
 
 
 func _refresh_boards(delta: float) -> void:
@@ -537,11 +552,20 @@ func _refresh_boards(delta: float) -> void:
 		_shown[i] = lerpf(_shown[i], b.health_share(), minf(1.0, delta * 7.0))
 		_bars[i].value = _shown[i] * 100.0
 		_energy[i].value = b.energy
+		var tag: Dictionary = _tags[i]
+		tag["box"].visible = b.ailment != ""
+		if b.ailment != "":
+			tag["icon"].texture = UiSkin.icon(b.ailment)
+			tag["name"].text = BattleAilments.ALL[b.ailment]["name"]
+			tag["time"].value = 100.0 * b.ailment_left / b.ailment_length
 		_energy[i].modulate = Color(1.0, 0.55, 0.45) if b.state == "winded" else Color.WHITE
 	_strip.queue_redraw()
 	_voice.value = 100.0 * (1.0 - battle.voice / BattleMoves.VOICE_SECONDS)
 	for id in _order_btns:
 		_light(_order_btns[id], live and battle.can_order(id))
+	var hurting := battle.fighters[0].ailment
+	_hint.text = _usual_hint if hurting == "" else str(BattleAilments.ALL[hurting]["note"]) % battle.fighters[0].data.display_name
+	_hint.modulate = Color.WHITE if hurting == "" else Color(1.35, 1.12, 0.85)
 	var knows := battle.knows_move_orders()
 	for i in range(4):
 		var m: Dictionary = battle.fighters[0].moves[i]
@@ -649,7 +673,23 @@ func _build_ui() -> void:
 		board.add_child(v)
 		var l := _label("", 23, CREAM, true)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if i == 0 else HORIZONTAL_ALIGNMENT_RIGHT
-		v.add_child(l)
+		var top := HBoxContainer.new()
+		v.add_child(top)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var tag := HBoxContainer.new()
+		tag.add_theme_constant_override("separation", 6)
+		var picture := TextureRect.new()
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		var word := _label("", 17, CREAM)
+		var left := _bar(UiSkin.GOLD, 7)
+		left.custom_minimum_size.x = 54
+		left.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		for part in [picture, word, left]:
+			tag.add_child(part)
+		# The name stays at the outer edge on both sides.
+		for part in ([l, tag] if i == 0 else [tag, l]):
+			top.add_child(part)
+		_tags.append({"box": tag, "icon": picture, "name": word, "time": left})
 		_name_labels.append(l)
 		for meter in [[_bars, Color(0.46, 0.68, 0.30) if i == 0 else Color(0.80, 0.36, 0.20), 15], [_energy, Color(0.36, 0.60, 0.78), 9]]:
 			var bar := _bar(meter[1], meter[2])

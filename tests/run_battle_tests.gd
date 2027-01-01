@@ -19,6 +19,7 @@ func _init() -> void:
 	if part in ["", "rules"]:
 		_test_gates()
 		_test_orders()
+		_test_ailments()
 	if part != "rules":
 		_test_whole_fights()
 		_test_positioning_matters()
@@ -112,6 +113,78 @@ func _test_orders() -> void:
 	_expect(kept[0] < 180 and kept[1] > 270, "wits and bond decide whether orders are followed")
 
 
+func _test_ailments() -> void:
+	# One of each, on a creature with nothing against it.
+	for id in BattleAilments.ALL:
+		var b := _pair("Cup Rival")
+		var f := b.fighters[0]
+		_expect(b.afflict(0, id) and f.ailment == id, "%s takes hold" % id)
+		_expect(not b.afflict(0, "slowed") and f.ailment == id, "only one ailment at a time")
+		var health := f.health
+		var energy := f.energy
+		var at := f.pos
+		b.fighters[1].enter("winded", 99.0)
+		b.step(0.9)
+		match id:
+			"rooted":
+				_expect(f.pos.distance_to(at) < 0.2, "a rooted creature stays put")
+				f.energy = 100.0
+				f.state = "free"
+				_expect(b.usable_moves(0).all(func(m: Dictionary) -> bool: return not m["kind"] in ["rush", "leap"]), "a rooted creature cannot charge")
+			"stunned":
+				_expect(f.state == "stunned" and not b.can_order("closer"), "a stunned creature can do nothing")
+			"burning":
+				_expect(f.health < health, "burning costs health")
+				f.health = 0.5
+				b.step(0.5)
+				_expect(not b.over, "burning never lands the last blow")
+				f.health = f.max_health
+		b.fighters[1].enter("winded", 99.0)
+		var waited := 0.0
+		while f.ailment != "" and waited < 10.0:
+			b.step(0.1)
+			waited += 0.1
+		_expect(f.ailment == "" and not b.afflict(0, id), "%s ends, and leaves a rest before the next" % id)
+		b.step(BattleAilments.REST_SECONDS + 0.1)
+		_expect(b.afflict(0, id), "%s can come again after the rest" % id)
+	# Slowed really is slower, rattled really is harder to order about.
+	var far := {"": 0.0, "slowed": 0.0}
+	var heard := {"": 0, "rattled": 0}
+	for i in range(200):
+		for id in far:
+			var b := _pair("Cup Rival", i)
+			b.afflict(0, id) if id != "" else false
+			b.fighters[0].order = "space"
+			b.fighters[0].order_left = 4.0
+			b.fighters[1].enter("winded", 99.0)
+			b.step(1.5)
+			far[id] += b.gap() / 200.0
+		for id in heard:
+			var b := _pair("Cup Rival", i)
+			b.afflict(0, id) if id != "" else false
+			heard[id] += 1 if b.give_order("closer")["understood"] else 0
+	print("  after 1.5 s of taking space: %.1f m, slowed %.1f m" % [far[""], far["slowed"]])
+	print("  orders understood: %d%%, rattled %d%%" % [heard[""] / 2, heard["rattled"] / 2])
+	_expect(far["slowed"] < far[""] - 0.6 and heard["rattled"] < heard[""] - 50, "slowed and rattled do what they say")
+	# Nature and traits.
+	for pair in [["Cragback", "stunned"], ["Embercrest", "burning"], ["Streamwyrm", "rattled"]]:
+		_expect(not _pair(pair[0]).afflict(0, pair[1]), "%s cannot be %s" % pair)
+	var plain := BattleAilments.seconds_for(_monster("Cup Rival"), "slowed")
+	_expect(BattleAilments.seconds_for(_monster("Embercrest", {"will": 8}), "slowed") < plain * 0.6, "Quickfoot shakes off slowing")
+	_expect(BattleAilments.seconds_for(_monster("Cup Rival", {"will_stat": 60}), "slowed") < plain * 0.7, "Will shortens ailments")
+	_expect(BattleAilments.seconds_for(_monster("Cup Rival", {"traits": ["Steady"]}), "burning") < BattleAilments.seconds_for(_monster("Cup Rival"), "burning"), "an earned trait helps too")
+	for key in BattleMoves.SETS:
+		for m in BattleMoves.SETS[key]:
+			_expect(not m.has("ailment") or BattleAilments.ALL.has(m["ailment"]), "%s names a real ailment" % m["id"])
+
+
+func _pair(species: String, seed_value: int = 4) -> Battle:
+	var b := Battle.create(_monster(species), _monster("Cup Rival"), seed_value)
+	b.fighters[0].pos = Vector2(-2.5, 0)
+	b.fighters[1].pos = Vector2(2.5, 0)
+	return b
+
+
 func _test_whole_fights() -> void:
 	var twice: Array = []
 	for i in range(2):
@@ -121,6 +194,8 @@ func _test_whole_fights() -> void:
 	var bands := {"close": 0, "mid": 0, "far": 0}
 	var used := {}
 	var broken := 0
+	var ailing := [{}, {}]
+	var with_many := 0
 	var total := 0
 	for species in _species:
 		var won := 0
@@ -128,6 +203,7 @@ func _test_whole_fights() -> void:
 		var timed := 0
 		for i in range(FIGHTS):
 			var b := Battle.create(_monster(species), _monster("Cup Rival", {"display_name": RIVALS[i % 3], "might": 9, "agility": 8, "wits": 8}), i * 13 + 5)
+			var count := 0
 			while not b.over:
 				b.step(1.0 / 30.0)
 				bands[b.band()] += 1
@@ -135,11 +211,15 @@ func _test_whole_fights() -> void:
 					if f.energy < 0.0 or f.energy > 100.0 or f.pos.length() > Battle.RING + 0.01 or is_nan(f.pos.x):
 						broken += 1
 				for e in b.take_events():
+					if e["type"] == "ailment":
+						count += 1
+						ailing[e["who"]][e["id"]] = int(ailing[e["who"]].get(e["id"], 0)) + 1
 					if e["type"] == "windup":
 						used[e["move"]["id"]] = int(used.get(e["move"]["id"], 0)) + 1
 					if e["type"] == "end" and e["how"] == "time":
 						timed += 1
 			long += b.time
+			with_many += 1 if count > 3 else 0
 			total += 1
 			won += 1 if b.winner == 0 else 0
 			by_rival[i % 3] += 1 if b.winner == 0 else 0
@@ -149,13 +229,19 @@ func _test_whole_fights() -> void:
 	var ticks := float(bands["close"] + bands["mid"] + bands["far"])
 	print("  average fight %.0f s; time spent close %.0f%%, mid %.0f%%, far %.0f%%" % [long / total, bands["close"] / ticks * 100, bands["mid"] / ticks * 100, bands["far"] / ticks * 100])
 	print("  moves used per fight: ", used.keys().map(func(k: String) -> String: return "%s %.1f" % [k, float(used[k]) / FIGHTS]))
+	var per := [0.0, 0.0]
+	for who in range(2):
+		for id in ailing[who]:
+			per[who] += float(ailing[who][id]) / total
+	print("  ailments per fight: %.1f on yours %s, %.1f on the rival %s; over 3 in %d%% of fights" % [per[0], ailing[0], per[1], ailing[1], with_many * 100 / total])
+	_expect(per[0] < 1.0 and per[0] + per[1] < 2.0 and per[0] + per[1] > 0.4, "ailments happen, but seldom")
 	_expect(broken == 0, "energy and positions stay within bounds")
 	_expect(long / total > 35.0 and long / total < 72.0, "fights last about a minute")
 	for species in _species:
 		for m in BattleMoves.SETS[species]:
 			if _species.size() == 1 and bands[m["band"]] / ticks < 0.12:
 				_expect(false, "%s spends time at %s range, where it has moves" % [species, m["band"]])
-	_expect(used.size() == 7 + 4 * _species.size(), "every move gets used")
+	_expect(used.size() == 8 + 4 * _species.size(), "every move gets used")
 
 
 ## Coaches a creature to the right distance, to the wrong one, and not at all.

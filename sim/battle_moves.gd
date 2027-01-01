@@ -16,6 +16,7 @@ const WINDED_BELOW := 8.0
 ## kind: how it reaches the other creature.
 ##   strike  a blow from where it stands     rush  a charge along the ground
 ##   leap    a jump onto the target          shot  something thrown or spat
+## ailment: what a hit may leave behind, see BattleAilments. Most moves have none.
 ## Each set lists its biggest move last: the signature, worth saving up for.
 ## A set need not cover every distance. Where a creature has no move it is
 ## helpless, and that is a large part of its character.
@@ -25,43 +26,50 @@ const SETS := {
 		{"id": "horn_jab", "name": "Horn Jab", "band": "close", "kind": "strike", "cost": 15, "power": 9.0, "knock": 0.9, "windup": 0.30, "look": "horn"},
 		{"id": "bull_rush", "name": "Bull Rush", "band": "mid", "kind": "rush", "cost": 26, "power": 10.0, "knock": 0.5, "windup": 0.45, "look": "horn"},
 		{"id": "shell_slam", "name": "Shell Slam", "band": "close", "kind": "strike", "cost": 28, "power": 16.0, "knock": 1.8, "windup": 0.45, "look": "slam"},
-		{"id": "crush", "name": "Crush", "band": "close", "kind": "strike", "cost": 55, "power": 42.0, "knock": 3.2, "windup": 0.70, "look": "slam"},
+		{"id": "crush", "name": "Crush", "band": "close", "kind": "strike", "cost": 55, "power": 42.0, "knock": 3.2, "windup": 0.70, "look": "slam", "ailment": "stunned"},
 	],
 	"Embercrest": [
 		{"id": "quick_nip", "name": "Quick Nip", "band": "close", "kind": "strike", "cost": 14, "power": 8.5, "knock": 0.5, "windup": 0.20, "look": "bite"},
 		{"id": "tail_whip", "name": "Tail Whip", "band": "mid", "kind": "rush", "cost": 24, "power": 11.0, "knock": 2.0, "windup": 0.35, "look": "spin"},
-		{"id": "spark_spit", "name": "Spark Spit", "band": "far", "kind": "shot", "cost": 18, "power": 8.5, "knock": 0.4, "windup": 0.40, "look": "ember"},
-		{"id": "ember_leap", "name": "Ember Leap", "band": "mid", "kind": "leap", "cost": 52, "power": 37.0, "knock": 2.6, "windup": 0.55, "look": "flame"},
+		{"id": "spark_spit", "name": "Spark Spit", "band": "far", "kind": "shot", "cost": 18, "power": 8.5, "knock": 0.4, "windup": 0.40, "look": "ember", "ailment": "burning"},
+		{"id": "ember_leap", "name": "Ember Leap", "band": "mid", "kind": "leap", "cost": 52, "power": 37.0, "knock": 2.6, "windup": 0.55, "look": "flame", "ailment": "burning"},
 	],
 	"Streamwyrm": [
-		{"id": "bubble_burst", "name": "Bubble Burst", "band": "far", "kind": "shot", "cost": 30, "power": 13.5, "knock": 2.4, "windup": 0.50, "look": "water"},
+		{"id": "bubble_burst", "name": "Bubble Burst", "band": "far", "kind": "shot", "cost": 30, "power": 13.5, "knock": 2.4, "windup": 0.50, "look": "water", "ailment": "rattled"},
 		{"id": "fin_slap", "name": "Fin Slap", "band": "mid", "kind": "rush", "cost": 20, "power": 8.5, "knock": 4.2, "windup": 0.35, "look": "spin"},
-		{"id": "water_jet", "name": "Water Jet", "band": "far", "kind": "shot", "cost": 21, "power": 9.0, "knock": 1.0, "windup": 0.40, "look": "water"},
-		{"id": "tide_wave", "name": "Tide Wave", "band": "far", "kind": "shot", "cost": 55, "power": 38.0, "knock": 3.0, "windup": 0.75, "look": "wave"},
+		{"id": "water_jet", "name": "Water Jet", "band": "far", "kind": "shot", "cost": 21, "power": 9.0, "knock": 1.0, "windup": 0.40, "look": "water", "ailment": "slowed"},
+		{"id": "tide_wave", "name": "Tide Wave", "band": "far", "kind": "shot", "cost": 55, "power": 38.0, "knock": 3.0, "windup": 0.75, "look": "wave", "ailment": "slowed"},
 	],
 	"Moss": [
 		{"id": "tusk_hook", "name": "Tusk Hook", "band": "close", "kind": "strike", "cost": 16, "power": 9.5, "knock": 1.0, "windup": 0.35, "look": "horn"},
-		{"id": "moss_roll", "name": "Moss Roll", "band": "mid", "kind": "rush", "cost": 24, "power": 9.5, "knock": 0.8, "windup": 0.45, "look": "spin"},
+		{"id": "moss_roll", "name": "Moss Roll", "band": "mid", "kind": "rush", "cost": 24, "power": 9.5, "knock": 0.8, "windup": 0.45, "look": "spin", "ailment": "rooted"},
 		{"id": "shoulder_charge", "name": "Shoulder Charge", "band": "mid", "kind": "rush", "cost": 30, "power": 15.0, "knock": 2.0, "windup": 0.55, "look": "horn"},
-		{"id": "earth_stomp", "name": "Earth Stomp", "band": "close", "kind": "strike", "cost": 55, "power": 38.0, "knock": 3.0, "windup": 0.80, "look": "slam"},
+		{"id": "earth_stomp", "name": "Earth Stomp", "band": "close", "kind": "strike", "cost": 55, "power": 38.0, "knock": 3.0, "windup": 0.80, "look": "slam", "ailment": "stunned"},
 	],
 	"Grit": [
 		{"id": "shoulder_charge", "name": "Shoulder Charge", "band": "mid", "kind": "rush", "cost": 30, "power": 15.0, "knock": 2.4, "windup": 0.55, "look": "horn"},
 		{"id": "pebble_spray", "name": "Pebble Spray", "band": "far", "kind": "shot", "cost": 18, "power": 8.0, "knock": 0.4, "windup": 0.40, "look": "rock"},
 		{"id": "hurl_boulder", "name": "Hurl Boulder", "band": "far", "kind": "shot", "cost": 28, "power": 13.0, "knock": 1.4, "windup": 0.60, "look": "rock"},
-		{"id": "landslide", "name": "Landslide", "band": "far", "kind": "shot", "cost": 55, "power": 37.0, "knock": 3.0, "windup": 0.85, "look": "rock"},
+		{"id": "landslide", "name": "Landslide", "band": "far", "kind": "shot", "cost": 55, "power": 37.0, "knock": 3.0, "windup": 0.85, "look": "rock", "ailment": "slowed"},
 	],
-	# Craglord, and any creature without moves of its own yet: dangerous anywhere.
+	# Dangerous anywhere, as the last of the Cup beasts should be.
+	"Craglord": [
+		{"id": "thunder_roar", "name": "Thunder Roar", "band": "close", "kind": "strike", "cost": 26, "power": 11.0, "knock": 2.6, "windup": 0.50, "look": "roar", "ailment": "rattled"},
+		{"id": "shoulder_charge", "name": "Shoulder Charge", "band": "mid", "kind": "rush", "cost": 28, "power": 16.0, "knock": 2.0, "windup": 0.50, "look": "horn"},
+		{"id": "hurl_boulder", "name": "Hurl Boulder", "band": "far", "kind": "shot", "cost": 24, "power": 12.0, "knock": 1.2, "windup": 0.55, "look": "rock"},
+		{"id": "earth_stomp", "name": "Earth Stomp", "band": "close", "kind": "strike", "cost": 55, "power": 40.0, "knock": 3.0, "windup": 0.75, "look": "slam", "ailment": "stunned"},
+	],
+	# Any creature without moves of its own yet.
 	"": [
 		{"id": "tusk_hook", "name": "Tusk Hook", "band": "close", "kind": "strike", "cost": 16, "power": 9.5, "knock": 1.0, "windup": 0.35, "look": "horn"},
 		{"id": "shoulder_charge", "name": "Shoulder Charge", "band": "mid", "kind": "rush", "cost": 30, "power": 15.0, "knock": 2.0, "windup": 0.55, "look": "horn"},
 		{"id": "hurl_boulder", "name": "Hurl Boulder", "band": "far", "kind": "shot", "cost": 24, "power": 8.5, "knock": 0.8, "windup": 0.60, "look": "rock"},
-		{"id": "earth_stomp", "name": "Earth Stomp", "band": "close", "kind": "strike", "cost": 55, "power": 38.0, "knock": 3.0, "windup": 0.80, "look": "slam"},
+		{"id": "earth_stomp", "name": "Earth Stomp", "band": "close", "kind": "strike", "cost": 55, "power": 38.0, "knock": 3.0, "windup": 0.80, "look": "slam", "ailment": "stunned"},
 	],
 }
 
 ## Where each kind of creature likes to fight.
-const FAVOURITE_BAND := {"Cragback": "close", "Embercrest": "mid", "Streamwyrm": "far", "Moss": "close", "Grit": "far", "": "close"}
+const FAVOURITE_BAND := {"Cragback": "close", "Embercrest": "mid", "Streamwyrm": "far", "Moss": "close", "Grit": "far", "Craglord": "close", "": "close"}
 
 
 static func set_name(monster: MonsterData) -> String:

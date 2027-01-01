@@ -21,7 +21,7 @@ G=$(ls "$LOCALAPPDATA"/Microsoft/WinGet/Packages/GodotEngine*/*console.exe)
 | `sim/` | `"$G" --headless --path . -s tests/run_sim_tests.gd` and `tests/run_long_tests.gd` | under 1 s each |
 | Fight rules | `"$G" --headless --path . -s tests/run_battle_tests.gd -- <part>` with part `rules`, `Cragback`, `Embercrest` or `Streamwyrm` | about 5 s each |
 | City | `"$G" --path . -s tests/capture_city.gd -- <folder> <part>` with part `day`, `menus`, `night` or `speed` | about 10 s each |
-| Arena | `"$G" --path . -s tests/capture_arena.gd -- <folder> <part>` with part `bramble`, `cinder`, `tidecoil`, `flow` or `speed` | about 45 s each |
+| Arena | `"$G" --path . -s tests/capture_arena.gd -- <folder> <part>` with part `bramble`, `cinder`, `tidecoil`, `ailments`, `flow` or `speed` | 15 to 45 s each |
 | Ranch look | `"$G" --path . -- --capture-dir=<folder>` | a few seconds |
 
 - The parts do not depend on each other. Start them in the background together and `wait`. Run `speed` alone, because other windows lower its FPS number.
@@ -35,6 +35,7 @@ G=$(ls "$LOCALAPPDATA"/Microsoft/WinGet/Packages/GodotEngine*/*console.exe)
 - `sim/`: the rules (`GameState`, `MonsterData`, `WeekResolver`). Plain `RefCounted` classes. No nodes, graphics or input here, ever.
   - `battle.gd`: a live fight, moved on by `step(delta)`. Orders go in through `give_order`, news comes out through `take_events`.
   - `battle_moves.gd`: every move and the fight numbers worth tuning. `battle_fighter.gd`: one creature's state.
+  - `battle_ailments.gd`: stun, slow and the rest, with chances, immunities and what each trait does about them.
   - After any change to these, read the win rates the fight tests print. Good coaching must win clearly more than none, and bad coaching clearly less.
 - `scripts/main.gd`: connects the rules, the ranch, the HUD and the city. Keep it thin.
 - `scripts/ranch_*.gd`: the 3D ranch. Positions are in `ranch_layout.gd`, shapes in `ranch_builder.gd`.
@@ -66,6 +67,12 @@ There are no model files. Everything is built in code at start-up:
 1. Add it to its species in `BattleMoves.SETS`. Keep the signature move last. A set may leave a distance empty: that is what makes a creature a close or far fighter.
 2. Pick a `look` that exists, or add one: shots are drawn in `ArenaWorld.make_shot`, other moves in `ArenaScreen._show_fighter`.
 
+### Adding an ailment
+1. Add it to `BattleAilments.ALL`, and give creatures or traits that resist it in `IMMUNE` or `SHAKES_OFF`.
+2. Make it do something in `battle.gd` (search for `ailment ==`), and add `"ailment": "<id>"` to the moves that cause it.
+3. Draw it: an icon in `UiSkin.icon` and the effect in `ArenaWorld.make_ailment`, both under the same id. Movement goes in `ArenaFighter.step`.
+4. Keep them rare. The player finds frequent ailments annoying, and the fight tests fail when there are too many.
+
 ### Adding a city place
 1. Add it to `CityLayout.PLACES`.
 2. Add a function with the same name as its id to `city_kit.gd`. Build it with its front at z = 0 and its body towards negative z.
@@ -81,6 +88,24 @@ There are no model files. Everything is built in code at start-up:
 - The city is rebuilt when a Cup week starts or ends (`night`). That takes about half a second and is hidden by the trip screen.
 - Commit the `.uid` file next to each new script or shader. If it is missing, other machines create their own and `git pull` stops.
 - `ui/fonts/*.import` may show as changed when only its line endings differ. Leave it out of commits.
+
+## What the player has asked for
+
+Keep to these unless they say otherwise. The reasons and details are in `docs/design.md`.
+
+- Everything outside menus is 3D and cel-shaded, in the ranch's style.
+- Fights are filmed from above and from the side, never from a coach's seat, and the camera always moves.
+- Creatures wander freely in a fight. Distance and energy decide which moves they can use, so "get closer" and "take space" must matter.
+- Creatures start with 4 moves, and need not have one for every distance.
+- Creatures with low Wits pick their own moves. Only sharp ones can be told which move to use.
+- Ailments are rare, and a creature's traits matter.
+
+## Working quickly
+
+- Settle the numbers headlessly first. The fight tests play hundreds of fights in seconds; filming one takes most of a minute. Film only when the rules are right.
+- Put the saved pictures together in one contact sheet and look at that, then open one or two at full size.
+- To see something rare, set it up in the capture script, as the `ailments` part does, instead of waiting for it to happen.
+- When you add a feature, add its check, its line in the tables above and any trap you fell into here.
 
 ## Working alongside other agents
 

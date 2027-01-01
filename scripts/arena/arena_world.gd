@@ -411,6 +411,62 @@ func make_shot(look: String) -> MeshInstance3D:
 	return node
 
 
+## What an ailment looks like on a creature, built around its feet.
+func make_ailment(id: String) -> Node3D:
+	var b := MeshBatch.new()
+	var kind := "glow" if id in ["stunned", "burning"] else "flat"
+	match id:
+		"slowed":
+			# Standing in a clinging puddle.
+			for i in range(7):
+				var p := _round(TAU * i / 7.0, 0.55 + 0.18 * (i % 2))
+				b.cylinder(kind, _xf(p + Vector3(0, 0.03 + i * 0.002, 0)), 0.50, 0.54, 0.05, 14, Color(0.36, 0.60, 0.74))
+			for i in range(9):
+				b.rock(kind, _xf(_round(TAU * i / 9.0, 0.95, 0.10)), Vector3.ONE * (0.07 + 0.03 * (i % 3)), Color(0.74, 0.90, 0.96), i, 0.1)
+		"rooted":
+			# Roots out of the sand, hooked in over the feet.
+			for i in range(8):
+				var a := TAU * i / 8.0
+				var last := _round(a, 1.15, -0.05)
+				for k in range(1, 5):
+					var next := _round(a + k * 0.16, 1.15 - k * 0.14, sin(k / 4.0 * PI * 0.75) * (0.75 + 0.15 * (i % 2)))
+					var along := (next - last).normalized()
+					var side := along.cross(Vector3.UP).normalized()
+					b.box(kind, Transform3D(Basis(side, along, side.cross(along)), (last + next) * 0.5), Vector3(0.17 - k * 0.025, last.distance_to(next) + 0.05, 0.17 - k * 0.025), Color(0.38, 0.27, 0.15))
+					last = next
+				b.rock(kind, _xf(last), Vector3(0.17, 0.07, 0.13), Color(0.44, 0.64, 0.26), i, 0.1)
+				b.rock(kind, _xf(_round(a + 0.3, 1.05, 0.30)), Vector3(0.14, 0.06, 0.12), Color(0.54, 0.72, 0.32), i + 9, 0.1)
+		"stunned":
+			for i in range(5):
+				var a := TAU * i / 5.0
+				var at := _round(a, 0.68, 2.0)
+				var side := Vector3(-sin(a), 0, cos(a))
+				var pts: Array[Vector3] = []
+				for k in range(10):
+					var r := 0.25 if k % 2 == 0 else 0.11
+					pts.append(at + side * sin(TAU * k / 10.0) * r + Vector3.UP * cos(TAU * k / 10.0) * r)
+				# Seen from both sides as they circle.
+				for way in [1.0, -1.0]:
+					for k in range(10):
+						b.face(kind, [at, pts[k], pts[(k + 1) % 10]], Color(1.0, 0.84, 0.32), [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], [Vector3.UP, Vector3.UP, Vector3.UP], _round(a, way))
+		"burning":
+			for i in range(9):
+				var p := _round(TAU * i / 9.0, 1.02 - 0.20 * (i % 2), 0.60 + 0.42 * (i % 3))
+				b.cylinder(kind, _xf(p), 0.01, 0.20, 0.78, 7, Color(1.0, 0.46, 0.10))
+				b.cylinder(kind, _xf(p * 1.04 + Vector3(0, -0.10, 0)), 0.01, 0.12, 0.44, 6, Color(1.0, 0.84, 0.36))
+		"rattled":
+			# Ringing in the ears: broken rings wobbling round the head.
+			for ring in range(3):
+				for i in range(14):
+					if i % 5 < 3:
+						b.rock(kind, _xf(_round(TAU * i / 14.0, 0.50 + ring * 0.18, 1.75 + ring * 0.20)), Vector3(0.08, 0.045, 0.08), Color(0.86, 0.74, 0.97).lightened(ring * 0.15), i, 0.0)
+	var node := MeshInstance3D.new()
+	node.mesh = b.commit_mesh(kind)
+	node.material_override = mats.painted(kind)
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return node
+
+
 func burst(p: Vector3, big: float) -> void:
 	# A flat star that faces the camera, then sparks.
 	var star := MeshBatch.new()

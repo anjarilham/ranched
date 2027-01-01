@@ -3,7 +3,7 @@ extends RefCounted
 ## One creature in a fight: where it is, what it is doing and what it has left.
 ## The ranch's MonsterData is only read, never changed.
 
-## free, windup, strike, recover, hurt, dodge, winded, sniff, stare, down
+## free, windup, strike, recover, hurt, dodge, winded, stunned, sniff, stare, down
 var state := "free"
 var clock := 0.0
 var length := 0.0
@@ -24,6 +24,12 @@ var to := Vector2.ZERO
 ## The order it is following: "", "closer", "space" or "save".
 var order := ""
 var order_left := 0.0
+
+## What it suffers from, "" for nothing, and the rest before the next can come.
+var ailment := ""
+var ailment_left := 0.0
+var ailment_length := 1.0
+var ailment_rest := 0.0
 
 ## Its own idea of where to be, drawn again every few seconds.
 var mood_left := 0.0
@@ -56,7 +62,9 @@ func moves_at(band: String) -> int:
 
 
 func walk_speed() -> float:
-	return 2.0 + minf(data.agility, 60) * 0.035
+	if ailment == "rooted":
+		return 0.0
+	return (2.0 + minf(data.agility, 60) * 0.035) * (BattleAilments.SLOWED_PACE if ailment == "slowed" else 1.0)
 
 
 func refill_rate() -> float:

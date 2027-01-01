@@ -4,7 +4,7 @@ extends SceneTree
 ## reach the fight. Saves pictures along the way. Needs a window. The parts are
 ## independent, so run them side by side, except speed, which wants the computer
 ## to itself:
-## godot --path . -s tests/capture_arena.gd -- <folder> <bramble|cinder|tidecoil|flow|speed>
+## godot --path . -s tests/capture_arena.gd -- <folder> <bramble|cinder|tidecoil|ailments|flow|speed>
 
 ## Creature, night, and the longest to film before skipping to the end.
 const PARTS := {
@@ -37,6 +37,8 @@ func _run() -> void:
 		await process_frame
 	if _part == "flow":
 		await _flow()
+	elif _part == "ailments":
+		await _ailments()
 	else:
 		await _film()
 	print("ARENA_%s failed=%d" % [_part.to_upper(), _failed])
@@ -103,6 +105,35 @@ func _film() -> void:
 	for i in range(50):
 		await process_frame
 	await _save("%s_result" % _part)
+
+
+## Shows every ailment on both sides, with pictures to look at.
+func _ailments() -> void:
+	_main.rng.seed = 12
+	_main._fight_in_arena()
+	var arena: ArenaScreen = _main.arena
+	await _until(func() -> bool: return arena.live)
+	var ids := BattleAilments.ALL.keys()
+	for i in range(ids.size()):
+		for who in range(2):
+			var f := arena.battle.fighters[who]
+			f.health = f.max_health
+			f.ailment = ""
+			f.ailment_rest = 0.0
+			# Bramble cannot be stunned, so nature is set aside for the picture.
+			f.data.traits.clear()
+			f.enter("free", 0.0)
+			f.pos = Vector2(-2.6 if who == 0 else 2.6, 0)
+			var id: String = ids[(i + who) % ids.size()]
+			if who == 1 and BattleAilments.is_immune(f.data, id):
+				id = "burning"
+			_expect(arena.battle.afflict(who, id), "%s shows on %s" % [id, f.data.display_name])
+		await create_timer(0.7).timeout
+		for who in range(2):
+			_expect(arena._tags[who]["box"].visible and arena._fighter(who)._ailment_node != null, "tag and effect are there")
+		await _save("ailments_%d_%s" % [i, ids[i]])
+	arena.skip()
+	await _until(func() -> bool: return arena.is_over)
 
 
 ## Presses keys the way a player would.

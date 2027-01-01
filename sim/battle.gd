@@ -57,6 +57,7 @@ func _tick(dt: float) -> void:
 	time += dt
 	voice = maxf(0.0, voice - dt)
 	for i in range(2):
+		_suffer(i, dt)
 		_update(i, dt)
 	_keep_apart()
 	for s in shots.duplicate():
@@ -73,6 +74,8 @@ func _tick(dt: float) -> void:
 ## Whether fighter i could start this move right now: right distance, enough energy.
 func can_use(i: int, move: Dictionary) -> bool:
 	var f := fighters[i]
+	if f.ailment == "rooted" and move["kind"] in ["rush", "leap"]:
+		return false
 	return not over and f.state == "free" and band() == str(move["band"]) and f.energy >= float(move["cost"])
 
 
@@ -105,7 +108,10 @@ func give_order(id: String) -> Dictionary:
 	var profile := f.data.order_obedience_profile()
 	# Plain orders are easy to grasp. Naming a move takes a sharp creature.
 	var plain := id in ORDERS
-	var understood := _rng.randf() < float(profile["clarity"]) + (0.30 if plain else 0.12)
+	var clarity := float(profile["clarity"]) + (0.30 if plain else 0.12)
+	if f.ailment == "rattled":
+		clarity = minf(clarity, 1.0) - BattleAilments.RATTLED_CLARITY
+	var understood := _rng.randf() < clarity
 	var obeyed := _rng.randf() < float(profile["loyalty"]) + 0.25
 	var did := id
 	if obeyed and not understood:
@@ -275,9 +281,9 @@ func _new_mood(f: BattleFighter) -> void:
 	f.mood_pace = 0.25 if _rng.randf() < 0.14 else _rng.randf_range(0.65, 1.1)
 	f.patient = _rng.randf() < 0.35 + minf(f.data.wits, 40) * 0.01
 	var focus := 0.45 + minf(f.data.wits, 40) * 0.01
-	if _rng.randf() > focus:
+	if f.ailment == "rattled" or _rng.randf() > focus:
 		f.mood_gap = _rng.randf_range(2.4, 9.5)
-		if f.moves_at(BattleMoves.band_of(f.mood_gap)) > 0:
+		if f.ailment == "rattled" or f.moves_at(BattleMoves.band_of(f.mood_gap)) > 0:
 			return
 	f.mood_gap = _liked_gap(f)
 
@@ -322,7 +328,7 @@ func _think(i: int, dt: float) -> void:
 		return
 	# Sharp creatures pick well, dull ones pick anything.
 	var pick: Dictionary = options[_rng.randi() % options.size()]
-	if _rng.randf() < 0.25 + minf(f.data.wits, 40) * 0.018:
+	if f.ailment != "rattled" and _rng.randf() < 0.25 + minf(f.data.wits, 40) * 0.018:
 		pick = _best(options)
 	_begin(i, pick)
 
@@ -384,7 +390,7 @@ func _resolve(i: int, move: Dictionary, on_target: bool) -> void:
 	var slip := 0.12 + minf(d.data.agility, 60) * 0.010 - minf(a.data.wits, 60) * 0.007
 	slip += 0.18 if d.order == "save" else 0.0
 	slip += 0.06 if move["kind"] == "shot" else 0.0
-	if d.state in ["winded", "sniff", "stare", "hurt", "windup", "strike"]:
+	if d.ailment == "rooted" or d.state in ["winded", "stunned", "sniff", "stare", "hurt", "windup", "strike"]:
 		slip = 0.0
 	if _rng.randf() < clampf(slip, 0.0, 0.55):
 		var side := (d.pos - a.pos).normalized().orthogonal() * (1.0 if _rng.randf() < 0.5 else -1.0)
@@ -407,6 +413,49 @@ func _resolve(i: int, move: Dictionary, on_target: bool) -> void:
 	if d.health <= 0.0:
 		d.health = 0.0
 		_end(i, "down")
+	elif move.has("ailment"):
+		if _rng.randf() < (BattleAilments.SIGNATURE_CHANCE if move == a.signature() else BattleAilments.CHANCE):
+			afflict(1 - i, str(move["ailment"]))
+
+
+# ---------------------------------------------------------------- ailments
+
+## Gives fighter i an ailment, unless its nature or a recent one forbids it.
+func afflict(i: int, id: String) -> bool:
+	var f := fighters[i]
+	if over or f.ailment != "" or f.ailment_rest > 0.0:
+		return false
+	if BattleAilments.is_immune(f.data, id):
+		_events.append({"type": "immune", "who": i, "id": id})
+		return false
+	f.ailment = id
+	f.ailment_length = BattleAilments.seconds_for(f.data, id)
+	f.ailment_left = f.ailment_length
+	if id == "stunned" and f.state != "hurt":
+		f.order = ""
+		f.enter("stunned", f.ailment_left)
+	elif id == "rattled":
+		f.mood_left = 0.0
+	_events.append({"type": "ailment", "who": i, "id": id})
+	return true
+
+
+func _suffer(i: int, dt: float) -> void:
+	var f := fighters[i]
+	f.ailment_rest = maxf(0.0, f.ailment_rest - dt)
+	if f.ailment == "":
+		return
+	# Holding back to save up also lets it recover twice as fast. A stun only
+	# starts to wear off once the creature has stopped tumbling.
+	if f.ailment != "stunned" or f.state == "stunned":
+		f.ailment_left -= dt * (2.0 if f.order == "save" else 1.0)
+	if f.ailment == "burning":
+		# It hurts, but never lands the last blow.
+		f.health = maxf(minf(f.health, 1.0), f.health - BattleAilments.BURN_PER_SECOND * dt)
+	if f.ailment_left <= 0.0:
+		_events.append({"type": "recovered", "who": i, "id": f.ailment})
+		f.ailment = ""
+		f.ailment_rest = BattleAilments.REST_SECONDS
 
 
 func _send(f: BattleFighter, state: String, by: Vector2, seconds: float) -> void:
@@ -418,6 +467,9 @@ func _send(f: BattleFighter, state: String, by: Vector2, seconds: float) -> void
 
 func _settle(i: int) -> void:
 	var f := fighters[i]
+	if f.ailment == "stunned":
+		f.enter("stunned", f.ailment_left)
+		return
 	if f.state == "hurt":
 		_break_away(f)
 	f.enter("free", 0.0)

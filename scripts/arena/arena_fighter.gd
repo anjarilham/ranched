@@ -9,6 +9,9 @@ var act := "idle"
 var facing := 0.0
 ## How far through its present action it is, from 0 to 1.
 var through := 0.0
+## What it suffers from, and how that looks.
+var ailment := ""
+var _ailment_node: Node3D
 var _clock := 0.0
 var _pose := {"lean": 0.0, "roll": 0.0, "lift": 0.0, "squash": 1.0, "nod": 0.0}
 
@@ -22,6 +25,18 @@ func setup(creature: CreatureRig, kind: String, mats: RanchMaterials) -> ArenaFi
 	rig.name_label.visible = false
 	_clock = randf() * 5.0
 	return self
+
+
+func show_ailment(id: String, world: ArenaWorld) -> void:
+	if id == ailment:
+		return
+	ailment = id
+	if _ailment_node:
+		_ailment_node.queue_free()
+		_ailment_node = null
+	if id != "":
+		_ailment_node = world.make_ailment(id)
+		add_child(_ailment_node)
 
 
 func look_towards(point: Vector3) -> void:
@@ -108,6 +123,20 @@ func step(delta: float) -> void:
 	var ease_in := minf(1.0, delta * snap)
 	for k in _pose:
 		_pose[k] = lerpf(_pose[k], want[k], ease_in)
+	if _ailment_node:
+		match ailment:
+			"stunned":
+				_ailment_node.rotation.y = t * 3.2
+			"rattled":
+				_ailment_node.rotation = Vector3(sin(t * 9.0) * 0.10, t * -2.4, cos(t * 7.0) * 0.10)
+			"burning":
+				_ailment_node.rotation.y = floorf(t * 9.0) * 0.7
+				_ailment_node.scale = Vector3(1.0, 1.0 + sin(t * 19.0) * 0.10, 1.0)
+			"slowed":
+				_ailment_node.scale = Vector3.ONE * (1.0 + sin(t * 3.0) * 0.05)
+				_ailment_node.position.y = -position.y
+			"rooted":
+				_ailment_node.position.y = -position.y
 	var body := rig.body_root
 	body.rotation = Vector3(-float(_pose["lean"]) * -1.0, lerp_angle(body.rotation.y, turn, minf(1.0, delta * 11.0)), _pose["roll"])
 	if act == "spin":
