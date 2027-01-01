@@ -7,6 +7,7 @@ var _failed: int = 0
 func _init() -> void:
 	_run_unit_tests()
 	_run_new_training_tests()
+	_run_concurrent_week_tests()
 	_run_soak_test()
 	print("SIM_TESTS_SUMMARY passed=%d failed=%d" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
@@ -150,6 +151,50 @@ func _run_new_training_tests() -> void:
 	_assert(restored.lifespan_wear_weeks == pushed.lifespan_wear_weeks, "Round-trip preserves lifespan wear")
 	_assert(restored.traits.has("Spiteful"), "Round-trip preserves unlocked traits")
 	_assert(restored.drill_xp["might"] == pushed.drill_xp["might"], "Round-trip preserves drill XP")
+
+
+func _run_concurrent_week_tests() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2468
+	var state := GameState.create_default()
+	# Start with 40 coins: Meat costs 20. Dispatching Meat for all 3 concurrently must reserve coins immediately.
+	state.select_food("meat")
+
+	var d1 := state.dispatch_week_action("might")
+	_assert(bool(d1["ok"]) and str(d1["monster_id"]) == "bramble", "Bramble dispatched immediately")
+	_assert(str(d1["food_used"]) == "meat" and state.coins == 20, "First Meat reserved 20 coins immediately")
+	_assert(state.active_monster_id == "cinder", "Focus jumps immediately to Cinder while Bramble walks")
+	_assert(state.week == 1 and state.dispatched_count_this_week() == 1, "Still Week 1 with 1 monster working")
+
+	# Re-dispatching Bramble while already walking is rejected safely.
+	var dup := state.dispatch_week_action("rest", "bramble")
+	_assert(not bool(dup["ok"]) and bool(dup.get("already_dispatched", false)), "Cannot dispatch a monster that is already working")
+
+	var d2 := state.dispatch_week_action("agility")
+	_assert(bool(d2["ok"]) and str(d2["monster_id"]) == "cinder", "Cinder dispatched concurrently while Bramble walks")
+	_assert(str(d2["food_used"]) == "meat" and state.coins == 0, "Second Meat reserved final 20 coins")
+	_assert(state.active_monster_id == "tidecoil", "Focus jumps immediately to Tidecoil")
+
+	var d3 := state.dispatch_week_action("wits")
+	_assert(bool(d3["ok"]) and str(d3["monster_id"]) == "tidecoil", "Tidecoil dispatched concurrently while Bramble & Cinder walk")
+	_assert(str(d3["food_used"]) == "plain" and bool(d3["used_fallback_food"]), "Third Meat falls back to plain cleanly when coins are 0")
+	_assert(state.dispatched_count_this_week() == 3 and state.acted_count_this_week() == 0, "All 3 monsters working concurrently")
+	_assert(state.week == 1, "Still Week 1 while all 3 are working")
+
+	# Out-of-order completion: Tidecoil finishes 1st, Bramble 2nd, Cinder 3rd.
+	var c1 := state.complete_dispatched_action("tidecoil", rng)
+	_assert(bool(c1["ok"]) and not bool(c1["week_advanced"]), "1st completion (Tidecoil) keeps Week 1")
+	_assert(state.week == 1 and state.acted_count_this_week() == 1 and state.dispatched_count_this_week() == 2, "1 done, 2 still working")
+
+	var c2 := state.complete_dispatched_action("bramble", rng)
+	_assert(bool(c2["ok"]) and not bool(c2["week_advanced"]), "2nd completion (Bramble) keeps Week 1")
+	_assert(state.week == 1 and state.acted_count_this_week() == 2 and state.dispatched_count_this_week() == 1, "2 done, 1 still working")
+
+	var c3 := state.complete_dispatched_action("cinder", rng)
+	_assert(bool(c3["ok"]) and bool(c3["week_advanced"]), "3rd completion (Cinder) advances to Week 2")
+	_assert(state.week == 2 and state.acted_count_this_week() == 0 and state.dispatched_count_this_week() == 0, "Week 2 starts cleanly with 0 acted and 0 dispatched")
+	_assert(state.active_monster_id == "bramble", "Week 2 resets selection to Bramble")
+	_assert(state.coins == 30, "All 3 training stipends (+10 each) awarded cleanly after reserved food costs")
 
 
 func _run_soak_test() -> void:

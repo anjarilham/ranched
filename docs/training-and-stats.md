@@ -2,10 +2,10 @@
 
 All tunable gameplay numbers live in `sim/training_config.gd` and `sim/species_catalog.gd`, kept completely separate from the 3D visuals and HUD.
 
-## 0. Weekly Turn Order (All 3 Monsters Act Each Week)
-- A week does **not** advance until **all 3 monsters** (Bramble, Cinder, Tidecoil) have each taken one action.
-- Each monster can act **once per week**; after a monster finishes, focus automatically moves to the next monster that still needs an order (or you can pick any remaining monster in any order).
-- Once the 3rd monster completes its action, the calendar advances to the next week and all 3 monsters become ready again.
+## 0. Weekly Turn Order (All 3 Monsters Act Concurrently Each Week)
+- A week does **not** advance until **all 3 monsters** (Bramble, Cinder, Tidecoil) have each completed one action.
+- You do **not** have to wait for one monster to finish walking or training before ordering the next: assigning an activity dispatches that monster right away, reserves its food cost, and immediately moves focus to the next unassigned monster so all 3 can walk and train around the ranch at the same time (even finishing in any order!).
+- Pressing **Enter** skips all active walks at once; once the 3rd monster completes its activity, the calendar advances to the next week and all 3 monsters become ready again.
 
 ---
 

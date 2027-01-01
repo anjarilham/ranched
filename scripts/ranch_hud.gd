@@ -39,8 +39,7 @@ var _action_btns: Dictionary = {}
 
 var _toast_timer: float = 0.0
 var _smooth_fps: float = 60.0
-var _is_busy: bool = false
-var _active_already_acted: bool = false
+var _active_unavailable: bool = false
 
 
 func _ready() -> void:
@@ -67,16 +66,15 @@ func show_toast(text: String, duration: float = 4.2) -> void:
 	_toast_timer = duration
 
 
-func set_busy(busy: bool) -> void:
-	_is_busy = busy
+func set_busy(_busy: bool) -> void:
+	# Kept for compatibility; per-monster availability drives button enablement now.
 	_sync_action_buttons_enabled()
 
 
 func _sync_action_buttons_enabled() -> void:
-	var lock := _is_busy or _active_already_acted
 	for btn in _action_btns.values():
-		(btn as Button).disabled = lock
-		(btn as Button).modulate = Color(0.62, 0.62, 0.62) if lock else Color.WHITE
+		(btn as Button).disabled = _active_unavailable
+		(btn as Button).modulate = Color(0.62, 0.62, 0.62) if _active_unavailable else Color.WHITE
 
 
 func refresh(state: GameState, view_name: String, shuffle_on: bool) -> void:
@@ -84,8 +82,11 @@ func refresh(state: GameState, view_name: String, shuffle_on: bool) -> void:
 	var rival := state.rival
 	var cup := state.next_cup()
 	var done_count := state.acted_count_this_week()
+	var working_count := state.dispatched_count_this_week()
 	var total_count := state.monster_order.size()
-	_active_already_acted = state.has_acted_this_week(state.active_monster_id)
+	var active_done := state.has_acted_this_week(state.active_monster_id)
+	var active_working := state.is_dispatched_this_week(state.active_monster_id)
+	_active_unavailable = active_done or active_working
 
 	_week_title.text = "WEEK %d (%d/%d)" % [state.week, done_count, total_count]
 	_coins_label.text = "Coins: %d" % state.coins
@@ -111,12 +112,23 @@ func refresh(state: GameState, view_name: String, shuffle_on: bool) -> void:
 		"THIS WEEK!" if w_left == 0 else ("in %d week%s" % [w_left, "" if w_left == 1 else "s"]),
 	]
 
-	if _active_already_acted:
-		var left_names := ", ".join(state.pending_monster_names())
-		_prompt_label.text = "%s is done for Week %d — choose %s" % [m.display_name, state.week, left_names]
+	var unassigned_names := state.unassigned_monster_names()
+	if unassigned_names.is_empty():
+		if working_count == total_count:
+			_prompt_label.text = "All %d monsters are working on Week %d... (Enter: skip)" % [total_count, state.week]
+		else:
+			_prompt_label.text = "%d monster%s still finishing Week %d... (Enter: skip)" % [working_count, "" if working_count == 1 else "s", state.week]
+	elif active_working:
+		var act_lbl := state.dispatched_action_label(state.active_monster_id)
+		_prompt_label.text = "%s is busy (%s) — choose %s" % [m.display_name, act_lbl, ", ".join(unassigned_names)]
+	elif active_done:
+		_prompt_label.text = "%s is done for Week %d — choose %s" % [m.display_name, state.week, ", ".join(unassigned_names)]
 	else:
-		var remaining := total_count - done_count
-		_prompt_label.text = "What should %s do this week? (%d left)" % [m.display_name, remaining]
+		var to_assign := unassigned_names.size()
+		if working_count > 0:
+			_prompt_label.text = "What should %s do? (%d working, %d left)" % [m.display_name, working_count, to_assign]
+		else:
+			_prompt_label.text = "What should %s do this week? (%d left)" % [m.display_name, to_assign]
 	_cal_now.text = "Now: month %d, week %d" % [state.current_month(), state.current_week_in_month()]
 
 	for i in range(_cal_cells.size()):
@@ -141,9 +153,15 @@ func refresh(state: GameState, view_name: String, shuffle_on: bool) -> void:
 	for key in _view_btns.keys():
 		_apply_toggle_style(_view_btns[key], key == view_name)
 	for key in _monster_btns.keys():
+		var m_key := str(key)
 		var m_btn: Button = _monster_btns[key]
-		_apply_toggle_style(m_btn, key == state.active_monster_id)
-		m_btn.modulate = Color(0.68, 0.84, 0.66) if state.has_acted_this_week(str(key)) else Color.WHITE
+		_apply_toggle_style(m_btn, m_key == state.active_monster_id)
+		if state.has_acted_this_week(m_key):
+			m_btn.modulate = Color(0.68, 0.86, 0.66)
+		elif state.is_dispatched_this_week(m_key):
+			m_btn.modulate = Color(1.0, 0.88, 0.56)
+		else:
+			m_btn.modulate = Color.WHITE
 	for key in _food_btns.keys():
 		_apply_toggle_style(_food_btns[key], key == state.selected_food)
 	_sync_action_buttons_enabled()
