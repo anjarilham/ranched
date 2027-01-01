@@ -1,47 +1,65 @@
 class_name ArenaScreen
 extends CanvasLayer
-## Acts out a fight whose result the rules have already decided: the entrance,
-## the blows, how the creature took its order, and the finish. Changes nothing
-## in the game itself.
+## Shows a live fight and takes the player's orders. The rules in sim/battle.gd
+## decide everything that happens; this plays them out, aims the camera and
+## reports back. It never changes health, energy or distance itself.
 
 ## The screen is dark and what lies behind it can be swapped: true on the way
 ## in, false on the way out.
 signal covered(arriving: bool)
 signal again_requested()
+signal finished(battle: Battle)
 
 const CREAM := Color(0.98, 0.92, 0.74)
 const TRAILS := {"cinder": [Color(1.0, 0.50, 0.12), true], "tidecoil": [Color(0.62, 0.84, 0.90), false]}
+const ORDERS := [["closer", "Q", "Get closer"], ["space", "W", "Take space"], ["attack", "E", "Attack"], ["save", "R", "Save up"]]
+const ORDER_KEYS := {KEY_Q: "closer", KEY_W: "space", KEY_E: "attack", KEY_R: "save"}
+const BAND_NAMES := {"close": "Close", "mid": "Mid", "far": "Far"}
 
 var world: ArenaWorld
 var eye: ArenaCamera
 var mine: ArenaFighter
 var foe: ArenaFighter
+var battle: Battle
 var is_over := false
+## The fight is running and orders can be given.
+var live := false
 
-var _result: Dictionary = {}
-var _names: Array[String] = ["", ""]
 var _kind := ""
-var _health: Array[float] = [1.0, 1.0]
-var _shown_health: Array[float] = [1.0, 1.0]
-var _left_over: Array[float] = [0.0, 0.0]
-var _tempo := 1.0
+var _shown: Array[float] = [1.0, 1.0]
 var _skip := false
 var _busy := false
 var _cheering := false
-var _rng := RandomNumberGenerator.new()
+## Pictures of the shots in flight, by the shot's id.
+var _shots: Dictionary = {}
+## Seconds left of: the freeze on a hit, the slow-down to think, the present shot.
+var _freeze := 0.0
+var _slow := 0.0
+var _hold := 0.0
+var _until_crane := 7.0
+var _tempo := 1.0
+var _hit_power := 1.0
 
 var _root: Control
 var _bars: Array[ProgressBar] = []
+var _energy: Array[ProgressBar] = []
 var _name_labels: Array[Label] = []
 var _title: Label
 var _call: PanelContainer
 var _call_label: Label
+var _call_time := 0.0
 var _words: Label
 var _words_time := 0.0
 var _words_at: Node3D
 var _skip_btn: Button
 var _panel: PanelContainer
 var _dark: ColorRect
+var _strip: Control
+var _orders: PanelContainer
+var _order_btns: Dictionary = {}
+var _move_btns: Array[Button] = []
+var _voice: ProgressBar
+var _hint: Label
 
 
 func _ready() -> void:
@@ -53,6 +71,7 @@ func _ready() -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_root)
 	_build_ui()
+	_build_orders()
 	_dark = ColorRect.new()
 	_dark.color = Color(0.07, 0.045, 0.03)
 	_dark.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -64,15 +83,11 @@ func is_open() -> bool:
 	return visible
 
 
-func play(result: Dictionary, monster: MonsterData, rival: MonsterData, at_night: bool) -> void:
+func play(new_battle: Battle, at_night: bool) -> void:
 	if _busy:
 		return
 	_busy = true
 	is_over = false
-	_result = result
-	_kind = monster.id
-	_names = [monster.display_name, rival.display_name]
-	_rng.randomize()
 	var fresh := not visible
 	visible = true
 	if fresh:
@@ -82,11 +97,14 @@ func play(result: Dictionary, monster: MonsterData, rival: MonsterData, at_night
 	if fresh:
 		covered.emit(true)
 	_close_panel()
-	_set_stage(rival.display_name, at_night)
+	battle = new_battle
+	_set_stage(at_night)
 	_root.visible = true
 	_fade(0.0)
-	await _fight()
-	_busy = false
+	await _open_fight()
+	_strip.visible = true
+	_orders.visible = true
+	live = true
 
 
 func skip() -> void:
@@ -109,15 +127,24 @@ func leave() -> void:
 	_busy = false
 
 
+func order(id: String) -> void:
+	if not live or not battle.can_order(id):
+		return
+	battle.give_order(id)
+	_slow = 0.0
+
+
 func _fade(to: float) -> void:
 	var tween := create_tween()
 	tween.tween_property(_dark, "modulate:a", to, 0.28)
 	await tween.finished
 
 
-func _set_stage(rival_name: String, at_night: bool) -> void:
+func _set_stage(at_night: bool) -> void:
 	if world:
 		world.queue_free()
+	_shots.clear()
+	_kind = battle.fighters[0].data.id
 	world = ArenaWorld.new()
 	add_child(world)
 	world.build(at_night)
@@ -126,7 +153,7 @@ func _set_stage(rival_name: String, at_night: bool) -> void:
 	world.add_child(mine)
 	world.add_child(foe)
 	mine.setup(CreatureRig.new(), _kind, world.mats)
-	foe.setup(RivalRig.new(), rival_name, world.mats)
+	foe.setup(RivalRig.new(), battle.fighters[1].data.display_name, world.mats)
 	world.finish()
 	mine.position = Vector3(-ArenaWorld.RING + 0.4, 0, 0)
 	foe.position = Vector3(ArenaWorld.RING - 0.4, 0, 0)
@@ -142,21 +169,22 @@ func _set_stage(rival_name: String, at_night: bool) -> void:
 	world.camera.make_current()
 
 	_skip = false
-	_tempo = 1.0
+	live = false
 	_cheering = false
-	_health = [1.0, 1.0]
-	_shown_health = [1.0, 1.0]
-	# The winner keeps more health the clearer the win was.
-	var margin := absf(float(_result["player_score"]) - float(_result["rival_score"]))
-	var kept := clampf(0.16 + margin * 0.035, 0.16, 0.72)
-	var best := 0 if bool(_result["won"]) else 1
-	_left_over[best] = kept
-	_left_over[1 - best] = 0.0
+	_tempo = 1.0
+	_freeze = 0.0
+	_slow = 0.0
+	_hold = 0.0
+	_until_crane = 7.0
+	_shown = [1.0, 1.0]
 	for i in range(2):
-		_name_labels[i].text = _names[i]
+		_name_labels[i].text = battle.fighters[i].data.display_name
+	_dress_moves()
 	_skip_btn.visible = true
-	_words.visible = false
-	_call.visible = false
+	_strip.visible = false
+	_orders.visible = false
+	_words_time = 0.0
+	_call_time = 0.0
 	_title.modulate.a = 0.0
 
 
@@ -164,7 +192,12 @@ func _process(delta: float) -> void:
 	if world == null:
 		return
 	delta = minf(delta, 0.05)
+	_freeze = maxf(0.0, _freeze - delta)
+	_slow = maxf(0.0, _slow - delta)
+	_tempo = 0.06 if _freeze > 0.0 else lerpf(_tempo, 0.38 if _slow > 0.0 else 1.0, minf(1.0, delta * 12.0))
 	var paced := delta * _tempo
+	if live:
+		_run_fight(paced, delta)
 	mine.step(paced)
 	foe.step(paced)
 	world.step_bits(paced)
@@ -172,342 +205,392 @@ func _process(delta: float) -> void:
 	if _cheering and Engine.get_process_frames() % 7 == 0:
 		world.confetti()
 		world.excitement = 1.0
-	for i in range(2):
-		_shown_health[i] = lerpf(_shown_health[i], _health[i], minf(1.0, delta * 7.0))
-		_bars[i].value = _shown_health[i] * 100.0
-	_words_time -= delta
-	_words.visible = _words_time > 0.0 and _words_at != null
-	if _words.visible:
-		var p := world.camera.unproject_position(_words_at.global_position + Vector3(0, 2.1 + (0.9 - _words_time) * 0.5, 0))
-		# Close-ups can push the spot off the top, or under the name boards.
-		var room := _root.size - _words.size
-		_words.position = (p - _words.size * 0.5).clamp(Vector2(20, 92), Vector2(room.x - 20, room.y - 110))
-		_words.modulate.a = clampf(_words_time * 4.0, 0.0, 1.0)
+	_refresh_boards(delta)
 
 
 # ---------------------------------------------------------------- the fight
 
-func _fight() -> void:
-	# The whole ring first, then down to the fighters as they meet.
+## The whole ring first, then down to the fighters as they meet.
+func _open_fight() -> void:
 	eye.cut_to("ring")
-	_show_title("%s  vs  %s" % _names)
+	_show_title("%s  vs  %s" % [_name_labels[0].text, _name_labels[1].text])
 	world.excitement = 0.9
-	await _wait(1.7)
+	await _over(1.7, func(_t: float) -> void: pass)
 	eye.cut_to("swoop")
-	_walk_on(mine, Vector3(-2.7, 0, 0), 2.5)
-	await _walk_on(foe, Vector3(2.7, 0, 0), 2.5)
+	var from := [mine.position, foe.position]
+	for f in [mine, foe]:
+		f.act = "run"
+	await _over(2.4, func(t: float) -> void:
+		mine.position = (from[0] as Vector3).lerp(_ground(0), t)
+		foe.position = (from[1] as Vector3).lerp(_ground(1), t))
 	eye.cut_to("duel")
-	await _wait(0.9)
-
-	# Trade blows. Each fighter lands at least one.
-	var first := _rng.randf() < 0.5
-	await _attack(0 if first else 1, "hit", 0.30)
-	await _regroup("crane")
-	await _attack(1 if first else 0, ["guard", "dodge"][_rng.randi() % 2], 0.0)
-	await _regroup("duel")
-	await _attack(1 if first else 0, "hit", 0.30)
-	await _regroup("crane")
-
-	await _take_order()
-	await _regroup("duel")
-	await _clash()
-	await _regroup("duel")
-	await _finish()
-	is_over = true
-	_skip_btn.visible = false
-	_open_panel()
 
 
-## Waits on the fight's own clock. Skipping makes every wait and move immediate.
 func _over(seconds: float, each: Callable) -> void:
 	var t := 0.0
 	while t < seconds and not _skip:
 		await get_tree().process_frame
-		t += minf(get_process_delta_time(), 0.05) * _tempo
+		t += minf(get_process_delta_time(), 0.05)
 		each.call(minf(t / seconds, 1.0))
 	each.call(1.0)
 
 
-func _wait(seconds: float) -> void:
-	await _over(seconds, func(_t: float) -> void: pass)
+func _run_fight(paced: float, delta: float) -> void:
+	var hushed := battle.voice > 0.0
+	if _skip:
+		while not battle.over:
+			battle.step(1.0 / 30.0)
+			battle.take_events()
+	battle.step(paced)
+	if hushed and battle.voice <= 0.0 and not battle.over:
+		# Your voice is back: a moment to look and decide.
+		_slow = 1.0
+	for e in battle.take_events():
+		_show_event(e)
+	for i in range(2):
+		_show_fighter(i)
+	_show_shots()
+	_hold -= delta
+	_until_crane -= delta
+	if _hold <= 0.0:
+		if _until_crane <= 0.0:
+			_until_crane = 11.0
+			_film("crane", null, 3.2)
+		elif eye.shot != "duel":
+			eye.cut_to("duel")
+	if battle.over:
+		live = false
+		_finish()
+
+
+func _film(shot: String, star: Node3D, seconds: float) -> void:
+	eye.cut_to(shot, star)
+	_hold = seconds
 
 
 func _fighter(i: int) -> ArenaFighter:
 	return mine if i == 0 else foe
 
 
-func _walk_on(f: ArenaFighter, to: Vector3, seconds: float) -> void:
-	var from := f.position
-	f.look_towards(to)
-	f.act = "run"
-	await _over(seconds, func(t: float) -> void: f.position = from.lerp(to, t))
-	f.act = "idle"
+func _ground(i: int) -> Vector3:
+	var p := battle.fighters[i].pos
+	return Vector3(p.x, 0, p.y)
 
 
-## Both circle back to their own sides, a little further round the ring.
-func _regroup(shot: String) -> void:
-	eye.cut_to(shot)
-	var middle := Vector3(_rng.randf_range(-1.6, 1.6), 0, _rng.randf_range(-1.8, 0.9))
-	var half := _rng.randf_range(2.2, 2.9)
-	var spots := [middle + Vector3(-half, 0, _rng.randf_range(-0.4, 0.4)), middle + Vector3(half, 0, _rng.randf_range(-0.4, 0.4))]
-	var from := [mine.position, foe.position]
-	for f in [mine, foe]:
-		f.act = "run"
-	await _over(0.95, func(t: float) -> void:
-		for i in range(2):
-			var f := _fighter(i)
-			var before := f.position
-			f.position = (from[i] as Vector3).lerp(spots[i], smoothstep(0.0, 1.0, t))
-			f.position.y = 0.0
-			if f.position.distance_to(before) > 0.004 and t < 0.75:
-				f.look_towards(f.position + (f.position - before))
+func _show_fighter(i: int) -> void:
+	var b := battle.fighters[i]
+	var f := _fighter(i)
+	var t := b.progress()
+	f.through = t
+	f.position = _ground(i)
+	f.look_towards(_ground(1 - i))
+	match b.state:
+		"free":
+			var speed := b.vel.length()
+			if b.order == "save":
+				f.act = "guard"
+			elif speed < 0.35:
+				f.act = "idle"
 			else:
-				f.look_towards(_fighter(1 - i).position))
-	for i in range(2):
-		_fighter(i).act = "idle"
-		_fighter(i).look_towards(_fighter(1 - i).position)
-	await _wait(0.45)
-
-
-## One fighter rushes the other. `outcome` is "hit", "guard" or "dodge".
-func _attack(who: int, outcome: String, share: float, power: float = 1.0) -> void:
-	var a := _fighter(who)
-	var d := _fighter(1 - who)
-	a.look_towards(d.position)
-	a.act = "brace"
-	eye.cut_to("chase", a)
-	await _wait(0.5)
-	world.dust(_ground(a), 5 if not _skip else 0, 2.4)
-	var from := a.position
-	var way := (d.position - from).normalized()
-	var to := d.position - way * 1.95
-	var aside := d.position + Vector3(0, 0, -1.9 if d.position.z > -1.0 else 1.9)
-	var d_from := d.position
-	if outcome == "dodge":
-		to = d.position + way * 1.3
-	elif outcome == "guard":
-		d.act = "guard"
-	a.act = "strike"
-	await _over(0.36, func(t: float) -> void:
-		a.position = from.lerp(to, t * t)
-		a.position.y = sin(t * PI) * _spring(who)
-		_leave_trail(who)
-		if outcome == "dodge":
-			var k := smoothstep(0.35, 0.95, t)
-			d.position = d_from.lerp(aside, k)
-			d.position.y = sin(k * PI) * 0.7)
-	a.position.y = 0.0
-	d.position.y = 0.0
-	match outcome:
-		"hit":
-			await _land(who, way, share, power)
-		"guard":
-			_say("Blocked!", d)
-			_flash(a.position.lerp(d.position, 0.55) + Vector3(0, 0.9, 0), 0.6, 0.35)
-			var back := a.position - way * 1.5
-			var start := a.position
-			a.act = "reel"
-			await _over(0.35, func(t: float) -> void: a.position = start.lerp(back, 1.0 - (1.0 - t) * (1.0 - t)))
+				f.act = "run" if speed > 2.9 else "walk"
+				if speed > 2.9 and Engine.get_process_frames() % 9 == 0:
+					world.dust(_ground(i), 1, 1.0)
+		"windup":
+			f.act = "brace"
+		"strike":
+			f.act = "spin" if b.move["look"] == "spin" else "strike"
+			if b.move["kind"] == "leap":
+				f.position.y = sin(t * PI) * 2.7
+			elif b.move["kind"] == "rush":
+				f.position.y = sin(t * PI) * 0.25
+			_leave_trail(i)
+		"hurt":
+			f.act = "reel"
+			f.position.y = sin(t * PI) * 0.40 * _hit_power
 		"dodge":
-			_say("Dodged!", d)
-			world.dust(_ground(a), 0 if _skip else 7, 2.6)
-			d.look_towards(a.position)
-			a.act = "idle"
-			eye.cut_to("duel")
-			await _wait(0.5)
-	a.act = "idle"
-	d.act = "idle"
+			f.act = "run"
+			f.position.y = sin(t * PI) * 0.75
+		"winded":
+			f.act = "pant"
+		"sniff":
+			f.act = "sniff"
+		"stare":
+			# A long flat look at you.
+			f.act = "stare"
+			f.look_towards(world.camera.global_position)
+		"down":
+			f.act = "down"
+		_:
+			f.act = "idle"
 
 
-func _land(who: int, way: Vector3, share: float, power: float) -> void:
-	var a := _fighter(who)
-	var d := _fighter(1 - who)
-	_hurt(1 - who, share)
-	_flash(a.position.lerp(d.position, 0.6) + Vector3(0, 0.95, 0), power, 0.55 + power * 0.25)
-	world.excitement = minf(1.0, 0.5 + power * 0.35)
-	eye.cut_to("impact", d)
-	d.act = "reel"
-	# The blow hangs for a moment before it throws them back.
-	if not _skip:
-		_tempo = 0.06
-		await get_tree().create_timer(0.09 + 0.05 * power).timeout
-		_tempo = 1.0
-	var from := d.position
-	var to := _inside(d.position + way * 1.7 * power)
-	await _over(0.42, func(t: float) -> void:
-		d.position = from.lerp(to, 1.0 - (1.0 - t) * (1.0 - t))
-		d.position.y = sin(t * PI) * 0.45 * power)
-	d.position.y = 0.0
-	world.dust(_ground(d), 0 if _skip else 6, 2.2)
-	await _wait(0.25)
+func _show_shots() -> void:
+	var flying := battle.shots.map(func(s: Dictionary) -> int: return s["id"])
+	for id in _shots.keys():
+		if not flying.has(id):
+			_shots[id].queue_free()
+			_shots.erase(id)
+	for s in battle.shots:
+		var look := str(s["move"]["look"])
+		if not _shots.has(s["id"]):
+			_shots[s["id"]] = world.make_shot(look)
+		var node: Node3D = _shots[s["id"]]
+		var t := clampf(float(s["age"]) / float(s["time"]), 0.0, 1.0)
+		var at: Vector2 = (s["from"] as Vector2).lerp(s["to"], t)
+		var way: Vector2 = (s["to"] as Vector2) - (s["from"] as Vector2)
+		var high := 0.0 if look == "wave" else 0.95 + sin(t * PI) * (1.9 if look == "rock" else 0.35)
+		node.position = Vector3(at.x, high, at.y)
+		node.rotation.y = atan2(way.x, way.y)
+		if look == "rock":
+			node.rotation.x = t * 9.0
+		if look != "wave":
+			node.scale = Vector3.ONE * clampf(float(s["move"]["power"]) / 11.0, 0.8, 2.6)
+		else:
+			node.scale = Vector3.ONE * smoothstep(0.0, 0.25, t) * 1.15
+		if Engine.get_process_frames() % 2 == 0:
+			match look:
+				"ember":
+					world.trail(node.position - Vector3(0, 0.6, 0), Color(1.0, 0.50, 0.12), true)
+				"water", "wave":
+					world.trail(node.position - Vector3(0, 0.5, 0), Color(0.62, 0.84, 0.90), false)
 
 
-## The heart of it: what the creature makes of your call.
-func _take_order() -> void:
-	var understood: bool = _result["understood"]
-	var obeyed: bool = _result["obeyed"]
-	_call_label.text = "You call:  “%s, strike now!”" % _names[0]
-	_call.visible = not _skip
-	eye.cut_to("close", mine)
-	mine.act = "brace" if understood else "idle"
-	await _wait(1.3)
-	if understood and obeyed:
-		_say("On it!", mine)
-		await _wait(0.35)
-		await _attack(0, "hit", 0.45, 1.3)
-	elif obeyed:
-		_say("...Charge?", mine)
-		await _wait(0.5)
-		await _charge_the_fence()
-	elif understood:
-		# A long flat look at you, and then whatever it feels like.
-		mine.act = "stare"
-		mine.look_towards(world.camera.global_position)
-		await _over(1.5, func(_t: float) -> void: mine.look_towards(world.camera.global_position))
-		_say("Hmph.", mine)
-		await _wait(0.5)
-		await _attack(0, "hit", 0.15, 0.7)
-	else:
-		mine.act = "sniff"
-		await _wait(0.7)
-		_say("Sniff, sniff", mine)
-		await _wait(1.2)
-		await _attack(1, "hit", 0.40, 1.1)
-	_call.visible = false
+func _show_event(e: Dictionary) -> void:
+	match str(e["type"]):
+		"order":
+			_show_order(e)
+		"windup":
+			var who: int = e["who"]
+			var big: bool = e["move"] == battle.fighters[who].signature()
+			_say(str(e["move"]["name"]) + ("!" if big else ""), _fighter(who), 1.0)
+			if big:
+				_film("close", _fighter(who), 0.55)
+				world.excitement = 0.8
+		"launch":
+			var who: int = e["who"]
+			world.dust(_ground(who), 5, 2.4)
+			if e["move"]["kind"] == "leap":
+				_film("leap", _fighter(who), 0.9)
+			elif e["move"]["kind"] == "rush":
+				_film("chase", _fighter(who), 0.8)
+			elif e["move"]["look"] == "wave":
+				_film("crane", null, 1.2)
+		"hit":
+			_show_hit(e)
+		"dodge":
+			_say("Dodged!", _fighter(e["who"]), 0.9)
+			world.dust(_ground(e["who"]), 6, 2.4)
+		"miss":
+			_say("Missed!", _fighter(e["who"]), 0.9)
+		"winded":
+			_say("Winded!", _fighter(e["who"]), 1.2)
 
 
-func _charge_the_fence() -> void:
-	var from := mine.position
-	var post := Vector3(from.x * 0.3 + 2.5, 0, -ArenaWorld.RING + 1.15)
-	post = post.normalized() * (ArenaWorld.RING - 1.15)
-	mine.look_towards(post)
-	mine.act = "run"
-	eye.cut_to("chase", mine)
-	foe.act = "idle"
-	await _over(1.15, func(t: float) -> void:
-		mine.position = from.lerp(post, t * t)
-		foe.look_towards(mine.position)
-		_leave_trail(0))
-	_flash(post * 1.06 + Vector3(0, 0.9, 0), 1.2, 0.8)
-	world.dust(post, 0 if _skip else 12, 3.0)
-	world.excitement = 0.8
-	_hurt(0, 0.20)
-	eye.cut_to("close", mine)
-	mine.act = "dizzy"
-	_say("Bonk!", mine)
-	var bounce := post * 0.84
-	await _over(0.4, func(t: float) -> void:
-		mine.position = post.lerp(bounce, t)
-		mine.position.y = sin(t * PI) * 0.6)
-	mine.position.y = 0.0
-	await _wait(1.4)
+func _show_hit(e: Dictionary) -> void:
+	var a := _fighter(e["who"])
+	var d := _fighter(1 - int(e["who"]))
+	var power := clampf(float(e["move"]["power"]) / 15.0, 0.5, 1.9)
+	_hit_power = power
+	var spot := _ground(1 - int(e["who"])) + (_ground(e["who"]) - _ground(1 - int(e["who"]))).normalized() * 0.85
+	world.burst(spot + Vector3(0, 0.95, 0), power)
+	world.dust(_ground(1 - int(e["who"])), int(5 + power * 5), 2.0 + power)
+	world.excitement = minf(1.0, 0.45 + power * 0.3)
+	eye.shake(0.30 + power * 0.32)
+	_freeze = 0.05 + 0.05 * power
+	if e["fence"]:
+		_say("Against the fence!", d, 1.2)
+	if power > 0.9:
+		_film("impact", d, 0.55 + power * 0.2)
+	a.look_towards(d.position)
 
 
-## Both meet in the middle and push, while the camera circles them.
-func _clash() -> void:
-	var middle := (mine.position + foe.position) * 0.5
-	var from := [mine.position, foe.position]
-	for i in range(2):
-		_fighter(i).look_towards(middle)
-		_fighter(i).act = "brace"
-	await _wait(0.4)
-	for i in range(2):
-		_fighter(i).act = "strike"
-	await _over(0.34, func(t: float) -> void:
-		mine.position = (from[0] as Vector3).lerp(middle + Vector3(-1.18, 0, 0), t * t)
-		foe.position = (from[1] as Vector3).lerp(middle + Vector3(1.18, 0, 0), t * t))
-	_flash(middle + Vector3(0, 0.95, 0), 1.1, 0.7)
-	world.excitement = 1.0
-	eye.cut_to("circle")
-	for i in range(2):
-		_fighter(i).act = "push"
-	var sway := 0.55 if bool(_result["won"]) else -0.55
-	await _over(2.8, func(t: float) -> void:
-		var shift := sin(t * TAU * 1.5) * 0.35 * (1.0 - t) + sway * t * t
-		mine.position = middle + Vector3(-1.18 + shift, 0, 0)
-		foe.position = middle + Vector3(1.18 + shift, 0, 0)
-		if _rng.randf() < 0.12 and not _skip:
-			world.dust(middle + Vector3(shift, 0, 0), 1, 1.6))
-	var stronger := 0 if bool(_result["won"]) else 1
-	await _land(stronger, Vector3(1 if stronger == 0 else -1, 0, 0), 0.35, 0.9)
+func _show_order(e: Dictionary) -> void:
+	_call_label.text = "You call:  “%s!”" % _order_name(e["given"])
+	_call_time = 1.8
+	var words := "Hmph."
+	if e["understood"] and e["obeyed"]:
+		words = "On it!"
+	elif e["obeyed"]:
+		words = "%s...?" % _order_name(e["did"])
+	elif not e["understood"]:
+		words = "Sniff, sniff"
+	_say(words, mine, 1.2)
+
+
+func _order_name(id: String) -> String:
+	for o in ORDERS:
+		if o[0] == id:
+			return o[2]
+	for m in battle.fighters[0].moves:
+		if m["id"] == id:
+			return m["name"]
+	return id
 
 
 func _finish() -> void:
-	var best := 0 if bool(_result["won"]) else 1
-	var w := _fighter(best)
-	var l := _fighter(1 - best)
-	l.act = "dizzy"
-	w.look_towards(l.position)
-	w.act = "brace"
-	eye.cut_to("close", w)
-	await _wait(0.9)
-	world.dust(_ground(w), 0 if _skip else 9, 3.0)
-	eye.cut_to("leap", w)
-	w.act = "strike"
-	var from := w.position
-	var way := (l.position - from).normalized()
-	var to := l.position - way * 1.7
-	await _over(0.95, func(t: float) -> void:
-		w.position = from.lerp(to, t)
-		w.position.y = sin(t * PI) * 3.0
-		# Time stretches at the top of the jump.
-		_tempo = 1.0 if _skip else lerpf(1.0, 0.34, smoothstep(0.22, 0.42, t) * (1.0 - smoothstep(0.62, 0.80, t)))
-		_leave_trail(best))
-	_tempo = 1.0
-	w.position.y = 0.0
-	_health[1 - best] = 0.0
-	_health[best] = _left_over[best]
-	_flash(l.position + Vector3(0, 0.9, 0), 1.9, 1.0)
-	world.dust(l.position, 0 if _skip else 18, 4.2)
-	world.excitement = 1.0
-	eye.cut_to("impact", l)
-	l.act = "down"
-	var start := l.position
-	var rest := _inside(l.position + way * 2.3)
-	await _over(0.6, func(t: float) -> void:
-		l.position = start.lerp(rest, 1.0 - (1.0 - t) * (1.0 - t))
-		l.position.y = sin(t * PI) * 0.9)
-	l.position.y = 0.0
-	await _wait(0.5)
+	var w := _fighter(battle.winner)
+	var l := _fighter(1 - battle.winner)
+	_orders.visible = false
+	_strip.visible = false
+	_skip_btn.visible = false
+	_call_time = 0.0
+	for s in _shots:
+		_shots[s].queue_free()
+	_shots.clear()
+	for i in range(2):
+		_show_fighter(i)
+		_fighter(i).position.y = 0.0
+	w.act = "idle"
+	l.act = "down" if battle.fighters[1 - battle.winner].health <= 0.0 else "pant"
+	if not _skip:
+		# The last blow lands slowly.
+		_slow = 1.1
+		_film("impact", l, 9.0)
+		await get_tree().create_timer(1.5).timeout
 	w.act = "cheer"
-	w.look_towards(w.position + Vector3(0, 0, 5))
 	_cheering = true
 	eye.cut_to("hero", w)
-	await _wait(1.4)
-
-
-func _hurt(i: int, share: float) -> void:
-	# Never below what the finish will leave them with, so the bars tell no lies.
-	_health[i] = maxf(_health[i] - share * (1.0 - _left_over[i]) * 0.9, maxf(_left_over[i], 0.10))
-
-
-func _ground(f: ArenaFighter) -> Vector3:
-	return Vector3(f.position.x, 0, f.position.z)
-
-
-func _inside(p: Vector3) -> Vector3:
-	return p.limit_length(ArenaWorld.RING - 2.4)
-
-
-## How high each creature springs when it rushes in.
-func _spring(who: int) -> float:
-	return {"cinder": 1.5, "tidecoil": 1.0}.get(_kind, 0.15) if who == 0 else 0.25
+	if _skip:
+		eye.settle()
+	# Turned to the camera, which films from the winner's own side.
+	w.look_towards(w.position + eye.near_side().rotated(Vector3.UP, -0.45 if w == mine else 0.45) * 5.0)
+	await get_tree().create_timer(0.4 if _skip else 1.3).timeout
+	is_over = true
+	_busy = false
+	finished.emit(battle)
+	_open_panel()
 
 
 func _leave_trail(who: int) -> void:
-	if _skip:
-		return
 	if who == 0 and TRAILS.has(_kind):
 		world.trail(mine.position, TRAILS[_kind][0], TRAILS[_kind][1])
 	elif Engine.get_process_frames() % 3 == 0:
-		world.dust(_ground(_fighter(who)), 1, 1.2)
+		world.dust(_ground(who), 1, 1.2)
 
 
-func _flash(p: Vector3, power: float, jolt: float) -> void:
-	if _skip:
+# ---------------------------------------------------------------- orders and meters
+
+func _build_orders() -> void:
+	# How far apart they are, and which moves that allows.
+	_strip = Control.new()
+	_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_strip.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_strip.offset_left = -170
+	_strip.offset_right = 170
+	_strip.offset_top = 18
+	_strip.offset_bottom = 72
+	_strip.draw.connect(_draw_strip)
+	_root.add_child(_strip)
+
+	_orders = PanelContainer.new()
+	_orders.add_theme_stylebox_override("panel", UiSkin.board(UiSkin.WOOD, 13))
+	_orders.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_orders.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_orders.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_orders.offset_bottom = -12
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	_orders.add_child(v)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	v.add_child(row)
+	for o in ORDERS:
+		var b := _button("%s   %s" % [o[1], o[2]], UiSkin.PICKED, true, order.bind(o[0]))
+		b.custom_minimum_size = Vector2(168, 36)
+		row.add_child(b)
+		_order_btns[o[0]] = b
+	_voice = _bar(UiSkin.GOLD, 6)
+	v.add_child(_voice)
+	row = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	v.add_child(row)
+	for i in range(4):
+		var b := _button("", UiSkin.PLAIN, false, _order_move.bind(i))
+		b.custom_minimum_size = Vector2(168, 46)
+		b.add_theme_font_size_override("font_size", 15)
+		row.add_child(b)
+		_move_btns.append(b)
+	_hint = _label("", 14, UiSkin.SOFT)
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(_hint)
+	_root.add_child(_orders)
+
+
+func _order_move(i: int) -> void:
+	order(str(battle.fighters[0].moves[i]["id"]))
+
+
+func _dress_moves() -> void:
+	var f := battle.fighters[0]
+	var knows := battle.knows_move_orders()
+	for i in range(4):
+		var m: Dictionary = f.moves[i]
+		_move_btns[i].text = "%s%s\n%s, %d energy" % ["%d   " % (i + 1) if knows else "", m["name"], BAND_NAMES[m["band"]], m["cost"]]
+	var blind := BattleMoves.BANDS.filter(func(b: String) -> bool: return f.moves_at(b) == 0)
+	var gaps := "" if blind.is_empty() else "%s has no %s moves.  " % [f.data.display_name, " or ".join(blind)]
+	_hint.text = gaps + ("%s is sharp enough to be told which move to use." % f.data.display_name if knows else "%s picks its own moves. With %d Wits you could name one." % [f.data.display_name, BattleMoves.MOVE_ORDER_WITS])
+
+
+func _refresh_boards(delta: float) -> void:
+	for i in range(2):
+		var b := battle.fighters[i]
+		_shown[i] = lerpf(_shown[i], b.health_share(), minf(1.0, delta * 7.0))
+		_bars[i].value = _shown[i] * 100.0
+		_energy[i].value = b.energy
+		_energy[i].modulate = Color(1.0, 0.55, 0.45) if b.state == "winded" else Color.WHITE
+	_strip.queue_redraw()
+	_voice.value = 100.0 * (1.0 - battle.voice / BattleMoves.VOICE_SECONDS)
+	for id in _order_btns:
+		_light(_order_btns[id], live and battle.can_order(id))
+	var knows := battle.knows_move_orders()
+	for i in range(4):
+		var m: Dictionary = battle.fighters[0].moves[i]
+		# Lit when it could be used now, whoever does the choosing.
+		_light(_move_btns[i], live and battle.can_use(0, m))
+		_move_btns[i].mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if knows else Control.CURSOR_ARROW
+	_call_time -= delta
+	_call.visible = _call_time > 0.0
+	_words_time -= delta
+	_words.visible = _words_time > 0.0 and _words_at != null
+	if _words.visible:
+		var p := world.camera.unproject_position(_words_at.global_position + Vector3(0, 2.1 + maxf(0.0, 0.9 - _words_time) * 0.5, 0))
+		# Close-ups can push the spot off the top, or under the boards.
+		var room := _root.size - _words.size
+		_words.position = (p - _words.size * 0.5).clamp(Vector2(20, 100), Vector2(room.x - 20, room.y - 200))
+		_words.modulate.a = clampf(_words_time * 4.0, 0.0, 1.0)
+
+
+func _light(b: Button, on: bool) -> void:
+	b.modulate = Color.WHITE if on else Color(0.62, 0.60, 0.58, 0.80)
+
+
+func _draw_strip() -> void:
+	if battle == null:
 		return
-	world.burst(p, power)
-	eye.shake(jolt)
+	var wide := _strip.size.x
+	var ends := [0.0, _along(BattleMoves.CLOSE_END), _along(BattleMoves.MID_END), 1.0]
+	var tones := [Color(0.70, 0.30, 0.20), Color(0.76, 0.56, 0.22), Color(0.30, 0.50, 0.62)]
+	_strip.draw_rect(Rect2(-4, -4, wide + 8, 42), Color(0.09, 0.055, 0.03))
+	_strip.draw_rect(Rect2(-2, -2, wide + 4, 38), UiSkin.BRONZE.darkened(0.2))
+	for i in range(3):
+		var here: bool = BattleMoves.BANDS[i] == battle.band()
+		var r := Rect2(ends[i] * wide, 0, (ends[i + 1] - ends[i]) * wide, 34)
+		_strip.draw_rect(r.grow_individual(0, 0, -1, 0), tones[i] if here else tones[i].darkened(0.62))
+		# One dot for each move: yours on the left in green, the rival's in red.
+		for who in range(2):
+			for n in range(battle.fighters[who].moves_at(BattleMoves.BANDS[i])):
+				var dot := Vector2(r.position.x + 9 + n * 9 if who == 0 else r.end.x - 10 - n * 9, 27)
+				_strip.draw_circle(dot, 3.6, Color(0.09, 0.055, 0.03))
+				_strip.draw_circle(dot, 2.6, Color(0.56, 0.82, 0.36) if who == 0 else Color(0.95, 0.44, 0.26))
+		_strip.draw_string(UiSkin.BOLD, r.position + Vector2(0, 19), BAND_NAMES[BattleMoves.BANDS[i]], HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 17, CREAM if here else UiSkin.SOFT.darkened(0.2))
+	var x := _along(battle.gap()) * wide
+	_strip.draw_colored_polygon(PackedVector2Array([Vector2(x - 10, 51), Vector2(x + 10, 51), Vector2(x, 35)]), Color(0.10, 0.06, 0.03))
+	_strip.draw_colored_polygon(PackedVector2Array([Vector2(x - 7, 49), Vector2(x + 7, 49), Vector2(x, 38)]), CREAM)
+
+
+## Where a distance falls on the strip, from 0 to 1.
+func _along(gap: float) -> float:
+	return clampf((gap - 1.2) / 9.3, 0.0, 1.0)
 
 
 # ---------------------------------------------------------------- boards and words
@@ -534,6 +617,22 @@ func _button(text: String, color: Color, lit: bool, pressed: Callable) -> Button
 	return b
 
 
+func _bar(color: Color, high: float) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.custom_minimum_size = Vector2(0, high)
+	# The tiny font keeps the bar from growing to fit text it never shows.
+	bar.add_theme_font_size_override("font_size", 1)
+	for part in [["background", Color(0.09, 0.06, 0.035)], ["fill", color]]:
+		var box := StyleBoxFlat.new()
+		box.bg_color = part[1]
+		box.border_color = UiSkin.BRONZE.darkened(0.25)
+		box.set_border_width_all(1)
+		bar.add_theme_stylebox_override(part[0], box)
+	return bar
+
+
 func _build_ui() -> void:
 	for i in range(2):
 		var board := PanelContainer.new()
@@ -552,18 +651,11 @@ func _build_ui() -> void:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if i == 0 else HORIZONTAL_ALIGNMENT_RIGHT
 		v.add_child(l)
 		_name_labels.append(l)
-		var bar := ProgressBar.new()
-		bar.show_percentage = false
-		bar.custom_minimum_size = Vector2(0, 15)
-		bar.fill_mode = ProgressBar.FILL_BEGIN_TO_END if i == 0 else ProgressBar.FILL_END_TO_BEGIN
-		for part in [["background", Color(0.09, 0.06, 0.035)], ["fill", Color(0.46, 0.68, 0.30) if i == 0 else Color(0.80, 0.36, 0.20)]]:
-			var box := StyleBoxFlat.new()
-			box.bg_color = part[1]
-			box.border_color = UiSkin.BRONZE.darkened(0.25)
-			box.set_border_width_all(1)
-			bar.add_theme_stylebox_override(part[0], box)
-		v.add_child(bar)
-		_bars.append(bar)
+		for meter in [[_bars, Color(0.46, 0.68, 0.30) if i == 0 else Color(0.80, 0.36, 0.20), 15], [_energy, Color(0.36, 0.60, 0.78), 9]]:
+			var bar := _bar(meter[1], meter[2])
+			bar.fill_mode = ProgressBar.FILL_BEGIN_TO_END if i == 0 else ProgressBar.FILL_END_TO_BEGIN
+			v.add_child(bar)
+			meter[0].append(bar)
 		_root.add_child(board)
 
 	_title = _label("", 54, CREAM, true)
@@ -584,7 +676,7 @@ func _build_ui() -> void:
 	_call.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_call.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_call.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_call.offset_bottom = -34
+	_call.offset_bottom = -186
 	_call_label = _label("", 24, UiSkin.INK, true)
 	_call.add_child(_call_label)
 	_root.add_child(_call)
@@ -613,13 +705,11 @@ func _show_title(text: String) -> void:
 	tween.tween_property(_title, "modulate:a", 0.0, 0.5)
 
 
-func _say(text: String, who: Node3D) -> void:
-	if _skip:
-		return
+func _say(text: String, who: Node3D, seconds: float) -> void:
 	_words.text = text
 	_words.reset_size()
 	_words_at = who
-	_words_time = 0.9
+	_words_time = seconds
 
 
 func _close_panel() -> void:
@@ -639,7 +729,7 @@ func _open_panel() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	_panel.add_child(v)
-	for line in [[str(_result["headline"]), 27, CREAM, true], ["%s: %s" % [_names[0], str(_result["order_note"])], 17, UiSkin.TEXT, false]]:
+	for line in [[str(battle.summary()["headline"]), 27, CREAM, true], [str(battle.summary()["order_note"]), 17, UiSkin.TEXT, false]]:
 		var l := _label(line[0], line[1], line[2], line[3])
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(l)
@@ -668,7 +758,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	var key := (event as InputEventKey).keycode
 	if not is_over:
-		if key in [KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE, KEY_SPACE]:
+		if ORDER_KEYS.has(key):
+			order(ORDER_KEYS[key])
+		elif live and key >= KEY_1 and key <= KEY_4:
+			_order_move(key - KEY_1)
+		elif key in [KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE, KEY_SPACE]:
 			skip()
 	elif key == KEY_ESCAPE:
 		leave()

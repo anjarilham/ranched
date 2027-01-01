@@ -67,6 +67,7 @@ func _ready() -> void:
 	add_child(arena)
 	arena.covered.connect(_on_arena_covered)
 	arena.again_requested.connect(_fight_in_arena)
+	arena.finished.connect(func(battle: Battle) -> void: state.log_practice_battle(battle))
 
 	_sync_selected_creature()
 	hud.refresh(state, camera.current_view, camera.shuffle_enabled)
@@ -225,10 +226,8 @@ func _on_practice_requested() -> void:
 	_fight_in_arena()
 
 
-## The rules decide the fight first; the arena only acts it out.
 func _fight_in_arena() -> void:
-	var result := state.run_practice_spar(rng)
-	arena.play(result, state.get_active_monster(), state.rival, state.weeks_until_next_cup() == 0)
+	arena.play(state.start_practice_battle(rng), state.weeks_until_next_cup() == 0)
 
 
 ## The screen is dark: swap what is behind it.

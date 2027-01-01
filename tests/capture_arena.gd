@@ -1,20 +1,22 @@
 extends SceneTree
-## Plays a whole practice fight in the real game, checks that the camera keeps
-## moving and keeps the fighters in view, and saves pictures along the way.
-## Needs a window. The parts are independent, so run them side by side:
-## godot --path . -s tests/capture_arena.gd -- <folder> <clean|post|stare|sniff|flow|speed>
+## Plays practice fights in the real game and checks that the camera keeps
+## moving, that both fighters stay in view, and that orders given with the keys
+## reach the fight. Saves pictures along the way. Needs a window. The parts are
+## independent, so run them side by side, except speed, which wants the computer
+## to itself:
+## godot --path . -s tests/capture_arena.gd -- <folder> <bramble|cinder|tidecoil|flow|speed>
 
+## Creature, night, and the longest to film before skipping to the end.
 const PARTS := {
-	"clean": ["bramble", true, true, true, true],
-	"post": ["cinder", false, true, false, false],
-	"stare": ["tidecoil", true, false, true, true],
-	"sniff": ["bramble", false, false, false, false],
-	"speed": ["cinder", true, true, true, true],
+	"bramble": ["bramble", false, 40.0],
+	"cinder": ["cinder", true, 40.0],
+	"tidecoil": ["tidecoil", false, 40.0],
+	"speed": ["cinder", true, 25.0],
 }
 
 var _main: Node
 var _dir := "user://arena"
-var _part := "clean"
+var _part := "bramble"
 var _failed := 0
 
 
@@ -41,61 +43,82 @@ func _run() -> void:
 	quit(0 if _failed == 0 else 1)
 
 
-## A fight with a chosen result: creature, understood, obeyed, won, night.
 func _film() -> void:
 	var p: Array = PARTS[_part]
 	_main.state.select_monster(p[0])
-	if p[4]:
+	if p[1]:
 		_main.state.week = 4
-	var result := {"understood": p[1], "obeyed": p[2], "won": p[3], "player_score": 30.0 if p[3] else 22.0, "rival_score": 26.0,
-		"headline": "Test fight", "order_note": "Test note."}
-	var began := Time.get_ticks_msec()
-	_main.arena.play(result, _main.state.get_active_monster(), _main.state.rival, p[4])
-	while _main.arena.eye == null:
+	_main.rng.seed = 12
+	_main._fight_in_arena()
+	var arena: ArenaScreen = _main.arena
+	while arena.eye == null or not arena._root.visible:
 		await process_frame
-	var arena: Node = _main.arena
 	var still := 0.0
 	var longest_still := 0.0
-	var seen := 0
-	var looked := 0
-	var flipped := 0
+	var duel := 0
+	var both := 0
+	var left := 0
+	var travelled := 0.0
 	var old: Transform3D = arena.world.camera.global_transform
+	var was: Vector3 = arena.mine.position
 	var next_picture := 0.6
 	var time := 0.0
 	var frames := 0
-	var shots := {}
+	var gaps: Array[float] = []
 	while not arena.is_over and time < 60.0:
 		await process_frame
 		var delta := root.get_process_delta_time()
 		time += delta
 		frames += 1
+		if time > p[2] and not arena._skip:
+			arena.skip()
+		_coach(arena)
 		var cam: Camera3D = arena.world.camera
 		var moved := cam.global_position.distance_to(old.origin) + cam.global_basis.z.distance_to(old.basis.z)
 		old = cam.global_transform
 		still = still + delta if moved < 0.0004 else 0.0
 		longest_still = maxf(longest_still, still)
-		shots[arena.eye.shot] = true
-		looked += 1
-		var view := Rect2(Vector2.ZERO, root.get_visible_rect().size).grow(40)
-		var a := cam.unproject_position(arena.mine.global_position + Vector3(0, 0.8, 0))
-		var b := cam.unproject_position(arena.foe.global_position + Vector3(0, 0.8, 0))
-		seen += 1 if view.has_point(a) or view.has_point(b) else 0
-		if arena.eye.shot == "duel" and a.x > b.x:
-			flipped += 1
+		if arena.live:
+			travelled += arena.mine.position.distance_to(was)
+			gaps.append(arena.battle.gap())
+			if arena.eye.shot in ["duel", "crane"]:
+				duel += 1
+				var view := Rect2(Vector2.ZERO, root.get_visible_rect().size)
+				var a := cam.unproject_position(arena.mine.global_position + Vector3(0, 0.8, 0))
+				var b := cam.unproject_position(arena.foe.global_position + Vector3(0, 0.8, 0))
+				both += 1 if view.has_point(a) and view.has_point(b) else 0
+				left += 1 if a.x < b.x else 0
+		was = arena.mine.position
 		if time >= next_picture and _part != "speed":
-			next_picture += 1.5
+			next_picture += 1.7
 			await _save("%s_%04.1f_%s" % [_part, time, arena.eye.shot])
 	_expect(arena.is_over, "the fight ends (%.1f s)" % time)
 	_expect(longest_still < 0.15, "the camera never stops (longest still %.2f s)" % longest_still)
-	_expect(seen > looked * 0.98, "a fighter is always in view (%d of %d frames)" % [seen, looked])
-	_expect(flipped < looked * 0.03, "your creature stays on the left in duels (%d frames off)" % flipped)
-	_expect(shots.has("ring") and shots.has("swoop") and shots.has("duel"), "it opens on the whole ring and moves in")
-	_expect((arena._health[1] == 0.0) == bool(p[3]) and (arena._health[0] == 0.0) != bool(p[3]), "the bars agree with the result")
+	_expect(both > duel * 0.95, "both fighters stay in view (%d of %d frames)" % [both, duel])
+	_expect(left > duel * 0.93, "your creature stays on the left (%d of %d frames)" % [left, duel])
+	_expect(travelled > 25.0 and gaps.max() - gaps.min() > 4.0, "they roam (%.0f m walked, gap %.1f to %.1f m)" % [travelled, gaps.min(), gaps.max()])
+	_expect(arena.battle.orders_given >= 3, "orders by key reach the fight (%d given, %d followed)" % [arena.battle.orders_given, arena.battle.orders_followed])
 	if _part == "speed":
 		print("ARENA_FPS %.1f" % (frames / time))
-	for i in range(60):
+	for i in range(50):
 		await process_frame
 	await _save("%s_result" % _part)
+
+
+## Presses keys the way a player would.
+func _coach(arena: ArenaScreen) -> void:
+	if not arena.live or arena.battle.voice > 0.0:
+		return
+	var f := arena.battle.fighters[0]
+	var big := f.signature()
+	if arena.battle.can_order(big["id"]):
+		_press(KEY_4)
+	elif arena.battle.can_use(0, big):
+		_press(KEY_E)
+	elif f.energy < 50.0 and f.order == "":
+		_press(KEY_R)
+	elif f.order == "":
+		_press(KEY_W if big["band"] == "far" else KEY_Q)
 
 
 ## Getting in and out, by key from the ranch and by button from the city.
@@ -103,19 +126,21 @@ func _flow() -> void:
 	_press(KEY_P)
 	await _until(func() -> bool: return _main.arena._root.visible)
 	_expect(not _main.hud.visible and not _main.ranch.visible, "the ranch is put away during a fight")
-	var week: int = _main.state.week
+	await _until(func() -> bool: return _main.arena.live)
+	var dispatched: int = _main.state.dispatched_count_this_week()
 	_press(KEY_1)
-	await create_timer(0.4).timeout
-	_expect(_main.state.week == week and not _main._is_any_busy(), "ranch keys do nothing during a fight")
+	_expect(_main.state.dispatched_count_this_week() == dispatched and not _main._is_any_busy(), "ranch keys do nothing during a fight")
+	_expect(_main.arena.battle.orders_given == 0, "Bramble is not sharp enough to be told a move")
+	_main.arena._order_btns["closer"].pressed.emit()
+	_expect(_main.arena.battle.orders_given == 1, "the order buttons work")
 	_press(KEY_ENTER)
-	await _until(func() -> bool: return _main.arena.is_over and not _main.arena._busy)
-	_expect(_main.arena._panel != null, "skipping goes straight to the result")
+	await _until(func() -> bool: return _main.arena.is_over)
+	_expect(_main.arena._panel != null and _main.arena.battle.over, "skipping goes straight to the result")
 	_press(KEY_ENTER)
 	await _until(func() -> bool: return not _main.arena.is_over)
-	_press(KEY_ESCAPE)
 	await create_timer(1.0).timeout
 	_press(KEY_ESCAPE)
-	await _until(func() -> bool: return _main.arena.is_over and not _main.arena._busy)
+	await _until(func() -> bool: return _main.arena.is_over)
 	_expect(_main.state.history.size() == 2, "fighting again is a new fight (%d in the log)" % _main.state.history.size())
 	_press(KEY_ESCAPE)
 	await _until(func() -> bool: return not _main.arena.is_open())
@@ -124,13 +149,12 @@ func _flow() -> void:
 	_main.city.open(_main.state, true)
 	await create_timer(0.5).timeout
 	_main.city.open_place("arena")
-	await create_timer(1.2).timeout
-	await _save("flow_city_menu")
+	await create_timer(0.8).timeout
 	_main.city.practice_requested.emit()
 	await _until(func() -> bool: return _main.arena._root.visible)
 	_expect(not _main.city._map.visible and not _main.hud.visible, "the city is put away during a fight")
 	_press(KEY_ENTER)
-	await _until(func() -> bool: return _main.arena.is_over and not _main.arena._busy)
+	await _until(func() -> bool: return _main.arena.is_over)
 	_press(KEY_ESCAPE)
 	await _until(func() -> bool: return not _main.arena.is_open())
 	_expect(_main.city.is_open() and _main.city._map.camera.current and not _main.hud.visible, "leaving returns to the city")

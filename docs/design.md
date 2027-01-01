@@ -38,7 +38,19 @@ Willowford is a 3D town in the same look as the ranch. Visiting is free and does
 
 ---
 
+## Fights
+Creatures roam the ring by themselves in real time, for about a minute. You shout orders, at most one every 3 seconds, and time slows briefly when your voice returns.
+- **Distance decides what:** every move works only close (under 3.5 m), at mid range or far (over 7 m). Each creature starts with 4 moves, and not every creature has a move for every distance. Bramble has nothing far, Tidecoil nothing close, Cinder something everywhere. Among the rivals, Moss has nothing far, Grit nothing close, and Craglord is dangerous anywhere.
+- **Energy decides when:** it refills over time, slower while rushing. Every move costs some, even when it misses. Running dry leaves a creature winded and open.
+- **Orders:** get closer, take space, attack (the best move possible right now), save up. Each creature's signature move is worth saving for.
+- **Wits and Bond:** Wits decide whether an order is understood, Bond whether it is followed. From 10 Wits a creature can be told exactly which move to use; below that it chooses for itself.
+- **The fence:** being knocked into it hurts more, and there is no more space to take.
+- **Stats:** Might is damage, Agility speed and dodging, Wits accuracy, Vigor health and energy, Guard less damage and knock-back, Will quicker recovery. Tired creatures start with less energy.
+- Practice fights have no prizes. Cup fights are not open yet.
+
+---
+
 ## Competitions & Future Steps
-- **Coach / Sidelines Arena (Step 6):** Creatures act on their own while you call sideline orders. **Wits (Intelligence)** governs how accurately they understand the call, and **Bond** governs how loyally they follow it under pressure (producing distinct, funny reactions when either is low).
+- **Cup fights (Step 6):** The same live fights, with prizes and a place in the Cup. **Wits (Intelligence)** governs how accurately they understand the call, and **Bond** governs how loyally they follow it under pressure (producing distinct, funny reactions when either is low).
 - **Classic Generations & Saving (Step 4):** Full aging stages, retirement legacy bonuses, new creature discovery, and save/load slots.
 - **Architecture Rule:** All simulation rules live in `sim/` (pure GDScript `RefCounted` classes with zero graphics dependencies) and are tested headlessly before every push.

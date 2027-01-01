@@ -7,6 +7,8 @@ var rig: CreatureRig
 var act := "idle"
 ## Which way it looks, as a turn around y. Eased towards, never snapped.
 var facing := 0.0
+## How far through its present action it is, from 0 to 1.
+var through := 0.0
 var _clock := 0.0
 var _pose := {"lean": 0.0, "roll": 0.0, "lift": 0.0, "squash": 1.0, "nod": 0.0}
 
@@ -46,6 +48,18 @@ func step(delta: float) -> void:
 			want["lift"] = absf(sin(t * 15.0)) * 0.20
 			want["lean"] = 0.14
 			stride = sin(t * 15.0) * 0.65
+		"walk":
+			want["lift"] = absf(sin(t * 8.0)) * 0.07
+			want["lean"] = 0.06
+			stride = sin(t * 8.0) * 0.42
+		"pant":
+			want["squash"] = 0.88 + sin(t * 10.0) * 0.06
+			want["lean"] = 0.16
+			want["nod"] = 0.55
+		"spin":
+			want["lift"] = 0.15
+			want["lean"] = 0.10
+			stride = 0.5
 		"brace":
 			want["squash"] = 0.80 + sin(t * 38.0) * 0.012
 			want["lean"] = -0.16
@@ -96,6 +110,8 @@ func step(delta: float) -> void:
 		_pose[k] = lerpf(_pose[k], want[k], ease_in)
 	var body := rig.body_root
 	body.rotation = Vector3(-float(_pose["lean"]) * -1.0, lerp_angle(body.rotation.y, turn, minf(1.0, delta * 11.0)), _pose["roll"])
+	if act == "spin":
+		body.rotation.y = facing + smoothstep(0.1, 1.0, through) * TAU
 	body.position.y = _pose["lift"]
 	var s: float = _pose["squash"]
 	body.scale = Vector3(2.0 - s, s, 2.0 - s)

@@ -15,6 +15,9 @@ var _clock := 0.0
 var _crowd: Array[Node3D] = []
 var _flames: Array[OmniLight3D] = []
 var _bits: Array[Dictionary] = []
+## Tall things at the fence, by the angle they stand at. They step out of the
+## picture when the camera looks over them.
+var _tall: Dictionary = {}
 
 
 func build(at_night: bool) -> void:
@@ -23,10 +26,11 @@ func build(at_night: bool) -> void:
 	_rng.seed = 404
 	_lay_sand()
 	_raise_stands()
-	_build_gates()
-	_build_royal_box()
 	_light_torches()
 	_batch.commit(self, mats)
+	_build_gate(0.0)
+	_build_gate(PI)
+	_build_royal_box()
 	_fill_stands()
 	_grow_surroundings()
 	_hang_flags()
@@ -76,6 +80,10 @@ func _process(delta: float) -> void:
 	for i in range(_flames.size()):
 		_flames[i].light_energy = (2.6 if night else 0.6) + sin(_clock * 8.0 + i * 2.1) * 0.25
 	_wave_flags(_clock)
+	var eye := camera.position
+	var behind := Vector2(eye.x, eye.z).length() > RING - 1.2 and eye.y < 20.0
+	for a in _tall:
+		_tall[a].visible = not (behind and absf(angle_difference(atan2(eye.z, eye.x), a)) < 0.75)
 
 
 # ---------------------------------------------------------------- the building
@@ -153,20 +161,30 @@ func _near_gate(a: float, width: float) -> bool:
 	return absf(wrapf(a, -PI, PI)) < width or absf(wrapf(a - PI, -PI, PI)) < width
 
 
+## Puts what was just built in a node of its own, so that it can be hidden.
+func _stand_alone(a: float) -> void:
+	var node := Node3D.new()
+	add_child(node)
+	_batch.commit(node, mats)
+	_batch = MeshBatch.new()
+	_tall[a] = node
+
+
 ## The fighters walk in from the left and the right.
-func _build_gates() -> void:
-	for a in [0.0, PI]:
-		var g := _inward(a, RING - 0.1)
-		_box("stone", g * _xf(Vector3(0, 1.45, -0.6)), Vector3(3.5, 2.9, 1.3), SANDSTONE)
-		_arch(g * _xf(Vector3(0, 0, 0.06)), 2.45, 2.5, "flat", TIMBER)
-		_arch(g * _xf(Vector3(0, 0, 0.09)), 2.10, 2.3, "flat", DARK.darkened(0.3))
-		for i in range(9):
-			var b := PI * i / 8.0
-			_box("stone", g * _xf(Vector3(cos(b) * 1.34, 1.22 + sin(b) * 1.34, 0.12), 0, 0, rad_to_deg(b) - 90.0), Vector3(0.44, 0.30, 0.16), _vary(SANDSTONE.lightened(0.08), 0.03))
-		for s in [-1.0, 1.0]:
-			_box("stone", g * _xf(Vector3(s * 1.75, 1.6, -0.45)), Vector3(0.55, 3.2, 1.2), SANDSTONE.lightened(0.05))
-		_box("stone", g * _xf(Vector3(0, 3.0, -0.5)), Vector3(4.2, 0.26, 1.5), SANDSTONE.lightened(0.10))
-		_batch.cylinder("plain", g * _xf(Vector3(0, 2.78, 0.20), 0, 90), 0.24, 0.24, 0.12, 14, GOLD)
+func _build_gate(a: float) -> void:
+	_batch = MeshBatch.new()
+	var g := _inward(a, RING - 0.1)
+	_box("stone", g * _xf(Vector3(0, 1.45, -0.6)), Vector3(3.5, 2.9, 1.3), SANDSTONE)
+	_arch(g * _xf(Vector3(0, 0, 0.06)), 2.45, 2.5, "flat", TIMBER)
+	_arch(g * _xf(Vector3(0, 0, 0.09)), 2.10, 2.3, "flat", DARK.darkened(0.3))
+	for i in range(9):
+		var b := PI * i / 8.0
+		_box("stone", g * _xf(Vector3(cos(b) * 1.34, 1.22 + sin(b) * 1.34, 0.12), 0, 0, rad_to_deg(b) - 90.0), Vector3(0.44, 0.30, 0.16), _vary(SANDSTONE.lightened(0.08), 0.03))
+	for s in [-1.0, 1.0]:
+		_box("stone", g * _xf(Vector3(s * 1.75, 1.6, -0.45)), Vector3(0.55, 3.2, 1.2), SANDSTONE.lightened(0.05))
+	_box("stone", g * _xf(Vector3(0, 3.0, -0.5)), Vector3(4.2, 0.26, 1.5), SANDSTONE.lightened(0.10))
+	_batch.cylinder("plain", g * _xf(Vector3(0, 2.78, 0.20), 0, 90), 0.24, 0.24, 0.12, 14, GOLD)
+	_stand_alone(a)
 
 
 ## A canopied box at the back of the ring, where the cup waits.
@@ -189,6 +207,7 @@ func _build_royal_box() -> void:
 	_batch.cylinder("plain", f * _xf(Vector3(0, 3.26, -0.2)), 0.30, 0.10, 0.42, 12, GOLD)
 	for s in [-1.0, 1.0]:
 		_batch.torus("plain", f * _xf(Vector3(s * 0.31, 3.30, -0.2)), 0.13, 0.03, 12, 5, GOLD)
+	_stand_alone(-PI * 0.5)
 
 
 func _light_torches() -> void:
@@ -362,6 +381,34 @@ func trail(p: Vector3, tint: Color, glowing: bool) -> void:
 	for i in range(2):
 		var off := Vector3(_rng.randf_range(-0.3, 0.3), _rng.randf_range(0.3, 1.1), _rng.randf_range(-0.3, 0.3))
 		_throw(_lump("glow" if glowing else "flat", tint), "glow" if glowing else "flat", p + off, off * 0.8, _rng.randf_range(0.07, 0.16), 0.5, 2.5, 1.5, true)
+
+
+## Something thrown or spat. The fight moves it.
+func make_shot(look: String) -> MeshInstance3D:
+	var kind := "glow" if look == "ember" else "flat"
+	var b := MeshBatch.new()
+	match look:
+		"wave":
+			# A curling wall of water, highest in the middle.
+			for i in range(9):
+				var x := (i - 4) * 0.52
+				var h := 1.25 - absf(x) * 0.34
+				b.rock(kind, _xf(Vector3(x, h * 0.45, -absf(x) * 0.22)), Vector3(0.42, h * 0.62, 0.50), Color(0.27, 0.52, 0.70), i + 3, 0.10)
+				b.rock(kind, _xf(Vector3(x, h * 0.98, 0.20 - absf(x) * 0.22)), Vector3(0.30, 0.17, 0.26), Color(0.90, 0.96, 0.98), i + 20, 0.16)
+		"water":
+			for i in range(4):
+				b.rock(kind, _xf(Vector3(0, 0, -i * 0.34)), Vector3.ONE * (0.30 - i * 0.055), Color(0.42, 0.70, 0.84).lightened(i * 0.12), i + 3, 0.10)
+		"ember":
+			b.rock(kind, Transform3D.IDENTITY, Vector3.ONE * 0.26, Color(1.0, 0.56, 0.14), 4, 0.15)
+			b.rock(kind, _xf(Vector3(0, 0, -0.28)), Vector3(0.16, 0.16, 0.30), Color(1.0, 0.82, 0.36), 6, 0.15)
+		_:
+			b.rock(kind, Transform3D.IDENTITY, Vector3(0.36, 0.30, 0.34), Color(0.56, 0.52, 0.46), 5, 0.22)
+			b.rock(kind, _xf(Vector3(0.38, -0.18, -0.30)), Vector3.ONE * 0.15, Color(0.50, 0.46, 0.40), 8, 0.22)
+	var node := MeshInstance3D.new()
+	node.mesh = b.commit_mesh(kind)
+	node.material_override = mats.painted(kind)
+	add_child(node)
+	return node
 
 
 func burst(p: Vector3, big: float) -> void:

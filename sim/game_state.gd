@@ -369,6 +369,18 @@ func run_practice_spar(rng: RandomNumberGenerator) -> Dictionary:
 	return result
 
 
+## A live practice fight for the active creature. Nothing is at stake in it.
+func start_practice_battle(rng: RandomNumberGenerator) -> Battle:
+	return Battle.create(get_active_monster(), rival, rng.randi())
+
+
+func log_practice_battle(battle: Battle) -> void:
+	var result := battle.summary()
+	history.push_front("Practice: %s" % str(result["headline"]))
+	if history.size() > 8:
+		history.resize(8)
+
+
 func _sync_rival_for_week() -> void:
 	var cup := next_cup()
 	rival = MonsterData.create({

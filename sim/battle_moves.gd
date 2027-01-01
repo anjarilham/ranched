@@ -1,0 +1,85 @@
+class_name BattleMoves
+extends RefCounted
+## Every move and every fight number worth tuning. Distances are in metres,
+## measured between the middles of the two creatures.
+
+const CLOSE_END := 3.5
+const MID_END := 7.0
+const BANDS: Array[String] = ["close", "mid", "far"]
+
+## Creatures this sharp can be told exactly which move to use.
+const MOVE_ORDER_WITS := 10
+const VOICE_SECONDS := 3.0
+const TIME_LIMIT := 75.0
+const WINDED_BELOW := 8.0
+
+## kind: how it reaches the other creature.
+##   strike  a blow from where it stands     rush  a charge along the ground
+##   leap    a jump onto the target          shot  something thrown or spat
+## Each set lists its biggest move last: the signature, worth saving up for.
+## A set need not cover every distance. Where a creature has no move it is
+## helpless, and that is a large part of its character.
+## Creatures are looked up by species; the beasts of the Cups by name.
+const SETS := {
+	"Cragback": [
+		{"id": "horn_jab", "name": "Horn Jab", "band": "close", "kind": "strike", "cost": 15, "power": 9.0, "knock": 0.9, "windup": 0.30, "look": "horn"},
+		{"id": "bull_rush", "name": "Bull Rush", "band": "mid", "kind": "rush", "cost": 26, "power": 10.0, "knock": 0.5, "windup": 0.45, "look": "horn"},
+		{"id": "shell_slam", "name": "Shell Slam", "band": "close", "kind": "strike", "cost": 28, "power": 16.0, "knock": 1.8, "windup": 0.45, "look": "slam"},
+		{"id": "crush", "name": "Crush", "band": "close", "kind": "strike", "cost": 55, "power": 42.0, "knock": 3.2, "windup": 0.70, "look": "slam"},
+	],
+	"Embercrest": [
+		{"id": "quick_nip", "name": "Quick Nip", "band": "close", "kind": "strike", "cost": 14, "power": 8.5, "knock": 0.5, "windup": 0.20, "look": "bite"},
+		{"id": "tail_whip", "name": "Tail Whip", "band": "mid", "kind": "rush", "cost": 24, "power": 11.0, "knock": 2.0, "windup": 0.35, "look": "spin"},
+		{"id": "spark_spit", "name": "Spark Spit", "band": "far", "kind": "shot", "cost": 18, "power": 8.5, "knock": 0.4, "windup": 0.40, "look": "ember"},
+		{"id": "ember_leap", "name": "Ember Leap", "band": "mid", "kind": "leap", "cost": 52, "power": 37.0, "knock": 2.6, "windup": 0.55, "look": "flame"},
+	],
+	"Streamwyrm": [
+		{"id": "bubble_burst", "name": "Bubble Burst", "band": "far", "kind": "shot", "cost": 30, "power": 13.5, "knock": 2.4, "windup": 0.50, "look": "water"},
+		{"id": "fin_slap", "name": "Fin Slap", "band": "mid", "kind": "rush", "cost": 20, "power": 8.5, "knock": 4.2, "windup": 0.35, "look": "spin"},
+		{"id": "water_jet", "name": "Water Jet", "band": "far", "kind": "shot", "cost": 21, "power": 9.0, "knock": 1.0, "windup": 0.40, "look": "water"},
+		{"id": "tide_wave", "name": "Tide Wave", "band": "far", "kind": "shot", "cost": 55, "power": 38.0, "knock": 3.0, "windup": 0.75, "look": "wave"},
+	],
+	"Moss": [
+		{"id": "tusk_hook", "name": "Tusk Hook", "band": "close", "kind": "strike", "cost": 16, "power": 9.5, "knock": 1.0, "windup": 0.35, "look": "horn"},
+		{"id": "moss_roll", "name": "Moss Roll", "band": "mid", "kind": "rush", "cost": 24, "power": 9.5, "knock": 0.8, "windup": 0.45, "look": "spin"},
+		{"id": "shoulder_charge", "name": "Shoulder Charge", "band": "mid", "kind": "rush", "cost": 30, "power": 15.0, "knock": 2.0, "windup": 0.55, "look": "horn"},
+		{"id": "earth_stomp", "name": "Earth Stomp", "band": "close", "kind": "strike", "cost": 55, "power": 38.0, "knock": 3.0, "windup": 0.80, "look": "slam"},
+	],
+	"Grit": [
+		{"id": "shoulder_charge", "name": "Shoulder Charge", "band": "mid", "kind": "rush", "cost": 30, "power": 15.0, "knock": 2.4, "windup": 0.55, "look": "horn"},
+		{"id": "pebble_spray", "name": "Pebble Spray", "band": "far", "kind": "shot", "cost": 18, "power": 8.0, "knock": 0.4, "windup": 0.40, "look": "rock"},
+		{"id": "hurl_boulder", "name": "Hurl Boulder", "band": "far", "kind": "shot", "cost": 28, "power": 13.0, "knock": 1.4, "windup": 0.60, "look": "rock"},
+		{"id": "landslide", "name": "Landslide", "band": "far", "kind": "shot", "cost": 55, "power": 37.0, "knock": 3.0, "windup": 0.85, "look": "rock"},
+	],
+	# Craglord, and any creature without moves of its own yet: dangerous anywhere.
+	"": [
+		{"id": "tusk_hook", "name": "Tusk Hook", "band": "close", "kind": "strike", "cost": 16, "power": 9.5, "knock": 1.0, "windup": 0.35, "look": "horn"},
+		{"id": "shoulder_charge", "name": "Shoulder Charge", "band": "mid", "kind": "rush", "cost": 30, "power": 15.0, "knock": 2.0, "windup": 0.55, "look": "horn"},
+		{"id": "hurl_boulder", "name": "Hurl Boulder", "band": "far", "kind": "shot", "cost": 24, "power": 8.5, "knock": 0.8, "windup": 0.60, "look": "rock"},
+		{"id": "earth_stomp", "name": "Earth Stomp", "band": "close", "kind": "strike", "cost": 55, "power": 38.0, "knock": 3.0, "windup": 0.80, "look": "slam"},
+	],
+}
+
+## Where each kind of creature likes to fight.
+const FAVOURITE_BAND := {"Cragback": "close", "Embercrest": "mid", "Streamwyrm": "far", "Moss": "close", "Grit": "far", "": "close"}
+
+
+static func set_name(monster: MonsterData) -> String:
+	for key in [monster.species, monster.display_name]:
+		if SETS.has(key):
+			return key
+	return ""
+
+
+static func moves_of(monster: MonsterData) -> Array:
+	return SETS[set_name(monster)]
+
+
+static func favourite_band(monster: MonsterData) -> String:
+	return FAVOURITE_BAND[set_name(monster)]
+
+
+static func band_of(gap: float) -> String:
+	if gap < CLOSE_END:
+		return "close"
+	return "mid" if gap < MID_END else "far"

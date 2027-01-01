@@ -16,7 +16,7 @@ A monster-raising game built in **Godot 4** (60 FPS on Windows).
 - **Scroll wheel**: Zoom in and out
 - **T**: Go to the city, and back
 
-**P** starts a practice fight in the Cup Arena. During a fight, **Enter** skips to the result; afterwards **Enter** fights again and **Esc** leaves.
+**P** starts a practice fight in the Cup Arena. During a fight, shout **Q** get closer, **W** take space, **E** attack or **R** save up. A creature with 10 Wits or more can also be told which move to use with **1–4**. **Enter** skips to the result; afterwards **Enter** fights again and **Esc** leaves.
 
 In the city: click a place or press **1–4** to visit it, **Esc** to close a menu or go home, drag to look around, and scroll to zoom.
 
