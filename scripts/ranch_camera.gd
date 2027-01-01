@@ -5,16 +5,16 @@ signal view_changed(view_name: String, shuffle_on: bool)
 
 const PRESETS := {
 	"whole": {
-		"target": Vector3(0.4, 0.2, 1.8),
-		"offset": Vector3(0.0, 31.5, 38.5),
+		"target": RanchLayout.CAM_TARGET,
+		"offset": RanchLayout.CAM_OFFSET,
 	},
 	"left": {
-		"target": Vector3(-8.5, 0.4, 2.2),
-		"offset": Vector3(-8.0, 14.5, 18.0),
+		"target": Vector3(-7.0, 0.4, -0.6),
+		"offset": Vector3(-8.0, 19.0, 24.0),
 	},
 	"right": {
-		"target": Vector3(11.4, 0.4, 0.2),
-		"offset": Vector3(7.5, 15.0, 18.5),
+		"target": Vector3(8.0, 0.4, -1.8),
+		"offset": Vector3(6.5, 16.0, 20.0),
 	},
 }
 
@@ -34,7 +34,7 @@ var _dragging: bool = false
 
 
 func _ready() -> void:
-	fov = 34.0
+	fov = RanchLayout.CAM_FOV
 	near = 0.3
 	far = 180.0
 	set_view("whole", true)

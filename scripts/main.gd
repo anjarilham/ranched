@@ -50,43 +50,36 @@ func _ready() -> void:
 
 func _setup_environment_and_lights() -> void:
 	var env := Environment.new()
-	var sky := Sky.new()
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.32, 0.44, 0.50)
-	sky_mat.sky_horizon_color = Color(0.56, 0.62, 0.56)
-	sky_mat.ground_bottom_color = Color(0.20, 0.26, 0.16)
-	sky_mat.ground_horizon_color = Color(0.38, 0.44, 0.30)
-	sky.sky_material = sky_mat
-
-	env.background_mode = Environment.BG_SKY
-	env.sky = sky
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.45, 0.52, 0.36)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.46, 0.51, 0.48)
-	env.ambient_light_energy = 0.34
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 0.90
+	env.ambient_light_color = Color(0.80, 0.82, 0.84)
+	env.ambient_light_energy = 0.55
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_light_color = Color(0.42, 0.49, 0.44)
-	env.fog_depth_begin = 54.0
-	env.fog_depth_end = 118.0
-	env.fog_depth_curve = 1.4
+	env.fog_light_color = Color(0.62, 0.68, 0.54)
+	env.fog_depth_begin = 62.0
+	env.fog_depth_end = 150.0
+	env.fog_depth_curve = 1.2
 	env.glow_enabled = true
-	env.glow_hdr_threshold = 1.60
-	env.glow_intensity = 0.30
-	env.glow_bloom = 0.08
+	env.glow_hdr_threshold = 1.15
+	env.glow_intensity = 0.25
+	env.glow_bloom = 0.0
 
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-43.0, -38.0, 0.0)
-	sun.light_color = Color(0.98, 0.90, 0.76)
-	sun.light_energy = 1.04
+	sun.rotation_degrees = Vector3(-48.0, 48.0, 0.0)
+	sun.light_color = Color(1.0, 0.94, 0.82)
+	sun.light_energy = 0.78
 	sun.shadow_enabled = true
 	sun.shadow_bias = 0.03
-	sun.shadow_normal_bias = 1.4
+	sun.shadow_normal_bias = 1.2
+	sun.shadow_blur = 1.2
+	sun.directional_shadow_max_distance = 110.0
 	add_child(sun)
 
 
@@ -94,7 +87,7 @@ func _spawn_creatures() -> void:
 	var starts := {
 		"bramble": [ranch.stations["bridge"], false],
 		"cinder": [ranch.stations["pond"], false],
-		"tidecoil": [ranch.stations["barn"], true],
+		"tidecoil": [ranch.stations["barn_middle"], true],
 	}
 	for m_id in state.monster_order:
 		var m_data: MonsterData = state.monsters[m_id]
@@ -147,8 +140,8 @@ func _on_action_requested(action_id: String) -> void:
 
 func _build_path(from_pos: Vector3, to_pos: Vector3) -> Array[Vector3]:
 	var pts: Array[Vector3] = []
-	var from_west := from_pos.x < 0.8
-	var to_west := to_pos.x < 0.8
+	var from_west := ranch.is_west_of_stream(from_pos)
+	var to_west := ranch.is_west_of_stream(to_pos)
 	if from_west and not to_west:
 		pts.append(ranch.bridge_west)
 		pts.append(ranch.bridge_east)

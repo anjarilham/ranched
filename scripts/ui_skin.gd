@@ -1,0 +1,156 @@
+class_name UiSkin
+extends RefCounted
+## The carved-wood look of the menus. Boards, parchment and the little icons are
+## painted here when the game starts, so there are no picture files to keep.
+
+const TEXT := Color(0.94, 0.89, 0.76)
+const GOLD := Color(0.91, 0.75, 0.43)
+const SOFT := Color(0.76, 0.66, 0.50)
+const INK := Color(0.17, 0.10, 0.05)
+const BRONZE := Color(0.62, 0.48, 0.27)
+const WOOD := Color(0.19, 0.14, 0.10)
+const PLAIN := Color(0.21, 0.15, 0.10)
+const PICKED := Color(0.44, 0.31, 0.16)
+
+static var SERIF: Font = _lining(preload("res://ui/fonts/EBGaramond12-Regular.otf"))
+# The bold cut has no upright figures, so headings are the regular cut thickened.
+static var BOLD: Font = _lining(preload("res://ui/fonts/EBGaramond12-Regular.otf"), 0.7)
+
+static var _cache: Dictionary = {}
+
+
+## EB Garamond draws old-style figures by default; stats read better upright.
+static func _lining(font: Font, embolden: float = 0.0) -> Font:
+	var variation := FontVariation.new()
+	variation.base_font = font
+	variation.variation_embolden = embolden
+	variation.opentype_features = {TextServerManager.get_primary_interface().name_to_tag("lnum"): 1}
+	return variation
+
+
+static func theme() -> Theme:
+	var t := Theme.new()
+	t.default_font = SERIF
+	t.default_font_size = 16
+	return t
+
+
+## A framed wooden board: dark edge, bronze inlay and a stud at each corner.
+static func board(color: Color, margin: int = 12, lit: bool = false, framed: bool = true) -> StyleBoxTexture:
+	var key := "board %s %s %s" % [color.to_html(), lit, framed]
+	if not _cache.has(key):
+		var size := 192 if framed else 96
+		var img := Image.create(size, size if framed else 48, false, Image.FORMAT_RGBA8)
+		var noise := FastNoiseLite.new()
+		noise.seed = 7
+		noise.frequency = 0.05
+		var w := img.get_width()
+		var h := img.get_height()
+		for y in range(h):
+			for x in range(w):
+				var grain := noise.get_noise_2d(x * 0.35, y * 3.2) * 0.16 + noise.get_noise_2d(x * 2.0, y * 2.0) * 0.06
+				var c := Color(color.r * (1.0 + grain), color.g * (1.0 + grain), color.b * (1.0 + grain))
+				var edge := mini(mini(x, w - 1 - x), mini(y, h - 1 - y))
+				var corner := mini(x, w - 1 - x) + mini(y, h - 1 - y)
+				var rim := BRONZE.lightened(0.35) if lit else BRONZE.darkened(0.15)
+				if edge < 2:
+					c = Color(0.06, 0.035, 0.015)
+				elif edge < 4:
+					c = rim if framed or lit else color.lightened(0.22)
+				elif edge < 6:
+					c = c.darkened(0.45)
+				elif framed and edge == 9:
+					c = c.lightened(0.12)
+				if framed:
+					var stud := absi(mini(x, w - 1 - x) - 9) + absi(mini(y, h - 1 - y) - 9)
+					if stud <= 5:
+						c = BRONZE.lightened(0.2) if stud <= 2 else BRONZE.darkened(0.35)
+				if corner < 5:
+					c.a = 0.0
+				img.set_pixel(x, y, c)
+		_cache[key] = ImageTexture.create_from_image(img)
+	var sb := StyleBoxTexture.new()
+	sb.texture = _cache[key]
+	sb.set_texture_margin_all(16 if framed else 8)
+	sb.set_content_margin_all(margin)
+	sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+	sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+	return sb
+
+
+## Dresses a button in wood of one colour.
+static func dress(btn: Button, color: Color, lit: bool = false, margin: int = 6) -> void:
+	var normal := board(color, margin, lit, false)
+	var hover := board(color.lightened(0.12), margin, true, false)
+	var pressed := board(color.darkened(0.15), margin, lit, false)
+	for sb in [normal, hover, pressed]:
+		sb.content_margin_left = 10
+		sb.content_margin_right = 10
+		sb.content_margin_top = 3
+		sb.content_margin_bottom = 3
+	btn.add_theme_stylebox_override("normal", normal)
+	btn.add_theme_stylebox_override("hover", hover)
+	btn.add_theme_stylebox_override("pressed", pressed)
+	btn.add_theme_stylebox_override("disabled", normal)
+	btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	var words := Color(1.0, 0.95, 0.80) if lit else TEXT
+	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		btn.add_theme_color_override(state, words)
+
+
+## Small painted picture for a button, from flat shapes on a 24 x 24 grid.
+static func icon(kind: String) -> Texture2D:
+	var key := "icon " + kind
+	if _cache.has(key):
+		return _cache[key]
+	var shapes: Array = []
+	match kind:
+		"plain":
+			shapes = [_oval(12, 14, 10, 7, Color(0.80, 0.60, 0.32)), _oval(12, 12, 8, 4.5, Color(0.93, 0.80, 0.52))]
+		"meat":
+			shapes = [_poly([16, 9, 21, 3, 23, 6, 18, 12], Color(0.93, 0.89, 0.78)), _oval(10, 14, 9, 7, Color(0.70, 0.30, 0.26)), _oval(9, 13, 4, 3, Color(0.90, 0.62, 0.55))]
+		"berries":
+			shapes = [_poly([12, 8, 19, 2, 20, 8], Color(0.40, 0.62, 0.28)), _oval(8, 13, 6, 6, Color(0.55, 0.18, 0.38)), _oval(16, 13, 6, 6, Color(0.66, 0.22, 0.34)), _oval(12, 18, 6, 5, Color(0.46, 0.16, 0.42)), _oval(7, 11, 1.6, 1.6, Color(1, 0.8, 0.85))]
+		"camera":
+			shapes = [_poly([3, 8, 8, 8, 10, 5, 15, 5, 17, 8, 21, 8, 21, 19, 3, 19], SOFT), _oval(12, 13, 4.5, 4.5, INK), _oval(12, 13, 2.2, 2.2, GOLD)]
+		"trophy":
+			shapes = [_oval(6, 8, 4, 4, INK), _oval(18, 8, 4, 4, INK), _poly([6, 3, 18, 3, 17, 11, 14, 14, 10, 14, 7, 11], INK), _poly([10, 14, 14, 14, 14, 18, 17, 21, 7, 21, 10, 18], INK)]
+		"bramble":
+			shapes = [_poly([3, 2, 9, 9, 5, 12], Color(0.90, 0.84, 0.66)), _poly([21, 2, 15, 9, 19, 12], Color(0.90, 0.84, 0.66)), _oval(12, 14, 8, 8, Color(0.66, 0.34, 0.24)), _oval(9, 13, 1.6, 1.6, GOLD), _oval(15, 13, 1.6, 1.6, GOLD)]
+		"cinder":
+			shapes = [_poly([6, 12, 5, 1, 11, 8], Color(0.85, 0.40, 0.18)), _poly([18, 12, 19, 1, 13, 8], Color(0.85, 0.40, 0.18)), _oval(12, 14, 7.5, 7.5, Color(0.92, 0.80, 0.56)), _oval(9, 13, 1.5, 1.5, INK), _oval(15, 13, 1.5, 1.5, INK)]
+		"tidecoil":
+			shapes = [_poly([1, 6, 9, 11, 3, 16], Color(0.45, 0.74, 0.76)), _poly([23, 6, 15, 11, 21, 16], Color(0.45, 0.74, 0.76)), _oval(12, 13, 7, 8, Color(0.34, 0.55, 0.78)), _oval(9, 12, 1.5, 1.5, GOLD), _oval(15, 12, 1.5, 1.5, GOLD)]
+	var img := Image.create(24, 24, false, Image.FORMAT_RGBA8)
+	for y in range(24):
+		for x in range(24):
+			var sum := Color(0, 0, 0, 0)
+			var hits := 0
+			for sy in range(3):
+				for sx in range(3):
+					var p := Vector2(x + (sx + 0.5) / 3.0, y + (sy + 0.5) / 3.0)
+					for i in range(shapes.size() - 1, -1, -1):
+						if Geometry2D.is_point_in_polygon(p, shapes[i][0]):
+							var c: Color = shapes[i][1]
+							sum += Color(c.r, c.g, c.b, 1.0)
+							hits += 1
+							break
+			if hits > 0:
+				img.set_pixel(x, y, Color(sum.r / hits, sum.g / hits, sum.b / hits, hits / 9.0))
+	_cache[key] = ImageTexture.create_from_image(img)
+	return _cache[key]
+
+
+static func _poly(coords: Array, color: Color) -> Array:
+	var pts := PackedVector2Array()
+	for i in range(0, coords.size(), 2):
+		pts.append(Vector2(coords[i], coords[i + 1]))
+	return [pts, color]
+
+
+static func _oval(x: float, y: float, rx: float, ry: float, color: Color) -> Array:
+	var pts := PackedVector2Array()
+	for i in range(20):
+		var a := TAU * i / 20.0
+		pts.append(Vector2(x + cos(a) * rx, y + sin(a) * ry))
+	return [pts, color]

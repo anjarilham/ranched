@@ -1,573 +1,830 @@
 class_name RanchBuilder
 extends Node3D
+## Builds the painted ranch: ground, stream, Rest Barn, Grazing Meadow,
+## Training Grounds and the surrounding woods. All shapes are original and made
+## in code; positions come from ranch_layout.gd.
 
 var mats: RanchMaterials
 var stations: Dictionary = {}
-var bridge_west: Vector3 = Vector3(-2.4, 0.0, 1.4)
-var bridge_east: Vector3 = Vector3(2.8, 0.0, 1.4)
+var bridge_west: Vector3
+var bridge_east: Vector3
 var braziers: Array[OmniLight3D] = []
+
+var _batch := MeshBatch.new()
+var _rng := RandomNumberGenerator.new()
+var _stream: Array[Vector3] = []
+var _labels: Array[Label3D] = []
+
+const TIMBER := Color(0.36, 0.25, 0.16)
+const BOARD := Color(0.46, 0.33, 0.21)
+const BOARD_PALE := Color(0.57, 0.43, 0.27)
+const ROOF := Color(0.40, 0.29, 0.19)
+const HAY := Color(0.87, 0.68, 0.30)
+const STONE := Color(0.66, 0.64, 0.57)
+const ROCK := Color(0.71, 0.69, 0.62)
+const IRON := Color(0.34, 0.36, 0.39)
+const SAND := Color(0.76, 0.62, 0.43)
+const CHALK := Color(0.95, 0.90, 0.74)
+const RED := Color(0.72, 0.22, 0.16)
+const BLUE := Color(0.22, 0.40, 0.66)
+const GOLD := Color(0.88, 0.66, 0.18)
+const LEAF := Color(0.46, 0.55, 0.23)
 
 
 func build_ranch(materials: RanchMaterials) -> void:
 	mats = materials
+	_rng.seed = 2027
+	_build_stream_samples()
 	_setup_stations()
-	_build_ground_and_hills()
-	_build_stream_and_bridge()
+	_build_ground()
+	_build_stream()
+	_build_bridge()
 	_build_rest_barn()
-	_build_meadow_ponds_and_fences()
-	_build_roads_and_gates()
+	_build_meadow()
 	_build_training_grounds()
-	_build_forest_bushes_and_details()
+	_build_woods()
+	_build_ground_cover()
+	_batch.commit(self, mats)
 	_build_world_labels()
 
 
 func _process(_delta: float) -> void:
 	var t := Time.get_ticks_msec() * 0.001
 	for i in range(braziers.size()):
-		var light := braziers[i]
-		light.light_energy = 1.45 + sin(t * 7.2 + float(i) * 1.9) * 0.28 + cos(t * 12.5 + float(i)) * 0.12
+		braziers[i].light_energy = 0.9 + sin(t * 7.2 + float(i) * 1.9) * 0.18 + cos(t * 12.5 + float(i)) * 0.08
+	var camera := get_viewport().get_camera_3d()
+	if camera:
+		for lbl in _labels:
+			var depth := -(camera.global_transform.affine_inverse() * lbl.global_position).z
+			lbl.pixel_size = 0.0128 * clampf(depth / RanchLayout.CAM_OFFSET.length(), 0.40, 1.3)
 
 
-func _stream_center_x(z: float) -> float:
-	return -0.6 + z * 0.25 + sin(z * 0.16) * 1.45
+func is_west_of_stream(p: Vector3) -> bool:
+	return p.x < stream_x(p.z)
+
+
+func stream_x(z: float) -> float:
+	for i in range(_stream.size() - 1):
+		var a := _stream[i]
+		var b := _stream[i + 1]
+		if z >= a.z and z <= b.z:
+			return lerpf(a.x, b.x, inverse_lerp(a.z, b.z, z))
+	return _stream[0].x if z < _stream[0].z else _stream[-1].x
+
+
+# ---------------------------------------------------------------- helpers
+
+func _at(u: float, v: float, h: float = 0.0) -> Vector3:
+	return RanchLayout.at(u, v, h)
+
+
+func _xf(pos: Vector3, yaw: float = 0.0, pitch: float = 0.0, roll: float = 0.0) -> Transform3D:
+	return Transform3D(Basis.from_euler(Vector3(deg_to_rad(pitch), deg_to_rad(yaw), deg_to_rad(roll))), pos)
+
+
+func _box(kind: String, xf: Transform3D, size: Vector3, color: Color) -> void:
+	_batch.box(kind, xf, size, color)
+
+
+## A square timber running from one point to another.
+func _beam(a: Vector3, b: Vector3, thick: float, color: Color, kind: String = "wood") -> void:
+	var z := (b - a).normalized()
+	var x := Vector3.UP.cross(z)
+	if x.length() < 0.01:
+		x = Vector3.RIGHT
+	x = x.normalized()
+	_batch.box(kind, Transform3D(Basis(x, z.cross(x), z), (a + b) * 0.5), Vector3(thick, thick, a.distance_to(b)), color)
+
+
+func _post(p: Vector3, radius: float, height: float, color: Color, segs: int = 8, kind: String = "wood") -> void:
+	_batch.cylinder(kind, _xf(p + Vector3(0, height * 0.5, 0)), radius * 0.92, radius, height, segs, color, color.lightened(0.22))
+
+
+func _rock(p: Vector3, radius: Vector3, color: Color = ROCK, kind: String = "stone") -> void:
+	_batch.rock(kind, _xf(p, _rng.randf_range(0.0, 360.0)), radius, color, _rng.randi(), 0.18)
+
+
+func _vary(c: Color, amount: float = 0.07) -> Color:
+	var d := _rng.randf_range(-amount, amount)
+	return Color(c.r + d, c.g + d, c.b + d * 0.8)
+
+
+func _path_distance(p: Vector2) -> float:
+	var best := 100.0
+	for path in RanchLayout.PATHS:
+		var pts: Array = path[1]
+		for i in range(pts.size() - 1):
+			var a := RanchLayout.xz(pts[i][0], pts[i][1])
+			var b := RanchLayout.xz(pts[i + 1][0], pts[i + 1][1])
+			var t := clampf((p - a).dot(b - a) / (b - a).length_squared(), 0.0, 1.0)
+			best = minf(best, p.distance_to(a.lerp(b, t)) - float(path[0]) * 0.5)
+	return best
+
+
+## True on open grass: not on a path, bare patch, pool or the stream.
+func _is_grass(p: Vector3, margin: float = 0.3) -> bool:
+	if absf(p.x - stream_x(p.z)) < 1.7 + margin:
+		return false
+	if _path_distance(Vector2(p.x, p.z)) < margin:
+		return false
+	var px := RanchLayout.project(p)
+	for patch in RanchLayout.DIRT_PATCHES + RanchLayout.PONDS:
+		var d := Vector2((px.x - patch[0][0]) / float(patch[1]), (px.y - patch[0][1]) / float(patch[2]))
+		if d.length() < 1.15:
+			return false
+	return true
+
+
+# ---------------------------------------------------------------- land
+
+func _build_stream_samples() -> void:
+	var pts: Array[Vector3] = []
+	for p in RanchLayout.STREAM_PIXELS:
+		pts.append(_at(p[0], p[1]))
+	for i in range(pts.size() - 1):
+		var p0 := pts[maxi(0, i - 1)]
+		var p1 := pts[i]
+		var p2 := pts[i + 1]
+		var p3 := pts[mini(pts.size() - 1, i + 2)]
+		for s in range(5):
+			_stream.append(p1.cubic_interpolate(p2, p0, p3, float(s) / 5.0))
+	_stream.append(pts[-1])
 
 
 func _setup_stations() -> void:
-	stations = {
-		"bridge": Vector3(-3.4, 0.0, 2.0),
-		"pond": Vector3(-10.2, 0.0, 4.6),
-		"barn": Vector3(-8.2, 0.0, -2.4),
-		"meadow": Vector3(-7.0, 0.0, 2.2),
-		"might": Vector3(6.8, 0.0, -5.6),
-		"agility": Vector3(14.2, 0.0, -5.8),
-		"sparring": Vector3(11.4, 0.0, -0.6),
-		"wits": Vector3(9.0, 0.0, 6.2),
-		"water_course": Vector3(17.6, 0.0, 2.5),
-	}
+	stations = {}
+	for key in RanchLayout.STATION_PIXELS:
+		var p: Array = RanchLayout.STATION_PIXELS[key]
+		stations[key] = _at(p[0], p[1])
 
 
-func _add_mesh(
-	parent: Node3D,
-	mesh: Mesh,
-	mat: Material,
-	pos: Vector3,
-	rot_deg: Vector3 = Vector3.ZERO,
-	scl: Vector3 = Vector3.ONE,
-	cast_shadow: bool = true
-) -> MeshInstance3D:
+func _build_ground() -> void:
+	var mat := mats.ground()
+	var stream_pts := PackedVector2Array()
+	for i in range(0, _stream.size(), 2):
+		if stream_pts.size() < 64:
+			stream_pts.append(Vector2(_stream[i].x, _stream[i].z))
+	mat.set_shader_parameter("stream_pts", stream_pts)
+	mat.set_shader_parameter("stream_count", stream_pts.size())
+
+	var segs: Array[Vector4] = []
+	var widths := PackedFloat32Array()
+	for path in RanchLayout.PATHS:
+		var pts: Array = path[1]
+		for i in range(pts.size() - 1):
+			var a := RanchLayout.xz(pts[i][0], pts[i][1])
+			var b := RanchLayout.xz(pts[i + 1][0], pts[i + 1][1])
+			segs.append(Vector4(a.x, a.y, b.x, b.y))
+			widths.append(path[0])
+	mat.set_shader_parameter("path_seg", segs)
+	mat.set_shader_parameter("path_width", widths)
+	mat.set_shader_parameter("path_count", segs.size())
+
+	var patches: Array[Vector4] = []
+	for patch in RanchLayout.DIRT_PATCHES:
+		var u := float(patch[0][0])
+		var v := float(patch[0][1])
+		var c := _at(u, v)
+		var rx := (_at(u + patch[1], v).x - _at(u - patch[1], v).x) * 0.5
+		var rz := (_at(u, v + patch[2]).z - _at(u, v - patch[2]).z) * 0.5
+		patches.append(Vector4(c.x, c.z, rx, rz))
+	mat.set_shader_parameter("dirt_patch", patches)
+	mat.set_shader_parameter("dirt_count", patches.size())
+
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(190.0, 150.0)
 	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
+	mi.mesh = plane
 	mi.material_override = mat
-	mi.position = pos
-	mi.rotation_degrees = rot_deg
-	mi.scale = scl
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(mi)
-	return mi
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
 
 
-func _box(size: Vector3) -> BoxMesh:
-	var b := BoxMesh.new()
-	b.size = size
-	return b
+func _build_stream() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var along := 0.0
+	var prev: Array = []
+	for i in range(_stream.size()):
+		var p := _stream[i]
+		var dir := (_stream[mini(_stream.size() - 1, i + 1)] - _stream[maxi(0, i - 1)]).normalized()
+		var side := dir.cross(Vector3.UP).normalized() * (1.10 + sin(float(i) * 0.7) * 0.09)
+		if i > 0:
+			along += p.distance_to(_stream[i - 1])
+		var here := [p - side + Vector3(0, 0.035, 0), p + side + Vector3(0, 0.035, 0), along]
+		if not prev.is_empty():
+			var quad := [
+				[prev[0], Vector2(0, prev[2])], [prev[1], Vector2(1, prev[2])], [here[1], Vector2(1, here[2])],
+				[prev[0], Vector2(0, prev[2])], [here[1], Vector2(1, here[2])], [here[0], Vector2(0, here[2])],
+			]
+			for vert in quad:
+				st.set_uv(vert[1])
+				st.set_normal(Vector3.UP)
+				st.add_vertex(vert[0])
+		prev = here
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mats.water("stream_water", 0.55)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+	# Stones along both banks.
+	for i in range(2, _stream.size() - 1, 2):
+		var p := _stream[i]
+		if p.distance_to(_at(690, 332)) < 3.0:
+			continue
+		var dir := (_stream[i + 1] - _stream[i - 1]).normalized()
+		var side := dir.cross(Vector3.UP).normalized() * (-1.0 if _rng.randf() < 0.5 else 1.0)
+		if _rng.randf() < 0.7:
+			var r := _rng.randf_range(0.14, 0.34)
+			_rock(p + side * _rng.randf_range(1.12, 1.4) + Vector3(0, r * 0.3, 0), Vector3(r * 1.2, r * 0.7, r))
 
 
-func _cyl(top_r: float, bot_r: float, height: float, segs: int = 12) -> CylinderMesh:
-	var c := CylinderMesh.new()
-	c.top_radius = top_r
-	c.bottom_radius = bot_r
-	c.height = height
-	c.radial_segments = segs
-	return c
+## A filled blob, used for the pools: a water skin over a slightly wider earth lip.
+func _pool(outline: PackedVector3Array, key: String) -> void:
+	var centre := Vector3.ZERO
+	for p in outline:
+		centre += p
+	centre /= float(outline.size())
+	var water := SurfaceTool.new()
+	water.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(outline.size()):
+		var a := outline[i]
+		var b := outline[(i + 1) % outline.size()]
+		for vert in [[centre, 0.0], [a, 1.0], [b, 1.0]]:
+			var p: Vector3 = vert[0]
+			water.set_uv(Vector2(vert[1], 0.0))
+			water.set_uv2(Vector2(p.x, p.z))
+			water.set_normal(Vector3.UP)
+			water.add_vertex(p + Vector3(0, 0.05, 0))
+		var out_a := centre + (a - centre) * 1.13
+		var out_b := centre + (b - centre) * 1.13
+		var lip := Vector3(0, 0.035, 0)
+		_batch.face("flat", [a + lip, b + lip, out_b + lip, out_a + lip], _vary(Color(0.46, 0.37, 0.24), 0.03),
+			[Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN], [Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP], Vector3.UP)
+	var mi := MeshInstance3D.new()
+	mi.mesh = water.commit()
+	mi.material_override = mats.water(key, 0.25, true)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
 
 
-func _sphere(radius: float, segs: int = 12) -> SphereMesh:
-	var s := SphereMesh.new()
-	s.radius = radius
-	s.height = radius * 2.0
-	s.radial_segments = segs
-	s.rings = maxi(6, segs / 2)
-	return s
+func _build_bridge() -> void:
+	var v := 332.0
+	var centre := _at(690, v)
+	centre.x = stream_x(centre.z)
+	var flow := Vector3(stream_x(centre.z + 1.0) - stream_x(centre.z - 1.0), 0, 2.0).normalized()
+	var across := flow.cross(Vector3.UP).normalized()
+	if across.x < 0.0:
+		across = -across
+	bridge_west = centre - across * 2.4
+	bridge_east = centre + across * 2.4
+	var yaw := rad_to_deg(atan2(-across.z, across.x))
+	var base := _xf(centre, yaw)
+	for i in range(11):
+		var x := lerpf(-1.75, 1.75, float(i) / 10.0)
+		var arch := 0.20 + cos(x * 0.8) * 0.14
+		_box("wood", base * _xf(Vector3(x, arch, 0), 0, 0, -sin(x * 0.8) * 7.0), Vector3(0.32, 0.12, 2.0), _vary(BOARD_PALE))
+	for z in [-1.02, 1.02]:
+		for x in [-1.8, -0.6, 0.6, 1.8]:
+			var h: float = 0.75 + cos(x * 0.8) * 0.12
+			_box("wood", base * _xf(Vector3(x, h * 0.5 + 0.1, z)), Vector3(0.17, h, 0.17), TIMBER)
+		_beam(base * Vector3(-1.9, 0.72, z), base * Vector3(0, 1.0, z), 0.11, BOARD)
+		_beam(base * Vector3(0, 1.0, z), base * Vector3(1.9, 0.72, z), 0.11, BOARD)
+		_beam(base * Vector3(-1.9, 0.26, z), base * Vector3(1.9, 0.26, z), 0.16, TIMBER)
 
 
-func _build_ground_and_hills() -> void:
-	# Vast analytic painted ground with winding roads, training plateau, and curved riverbed.
-	var ground_mat := mats.ground()
-	_add_mesh(self, _box(Vector3(124.0, 1.0, 98.0)), ground_mat, Vector3(0.0, -0.5, 0.0), Vector3.ZERO, Vector3.ONE, false)
+# ---------------------------------------------------------------- rest barn
 
-	# Soft rolling grassy valley hills along the distant far edges for depth.
-	var hill_mat := mats.cel("hill_grass", Color(0.26, 0.34, 0.19), 0.0, 0.08, 0.20)
-	var hills: Array[Array] = [
-		[Vector3(-34.0, -0.6, -24.0), Vector3(16.0, 3.8, 12.0)],
-		[Vector3(-14.0, -0.8, -28.0), Vector3(15.0, 3.5, 11.0)],
-		[Vector3(10.0, -0.7, -27.0), Vector3(16.0, 4.0, 12.0)],
-		[Vector3(34.0, -0.6, -20.0), Vector3(14.0, 3.6, 12.0)],
-		[Vector3(-38.0, -0.8, 2.0), Vector3(12.0, 3.2, 16.0)],
-		[Vector3(38.0, -0.8, 6.0), Vector3(12.0, 3.2, 16.0)],
-	]
-	for h in hills:
-		_add_mesh(self, _sphere(1.0, 12), hill_mat, h[0], Vector3.ZERO, h[1], false)
-
-
-func _build_stream_and_bridge() -> void:
-	var water_mat := mats.water("stream_water", 0.72)
-	var rock_mat := mats.cel("river_rock", Color(0.41, 0.43, 0.42), 0.036, 0.09, 0.30)
-	var rock_dark := mats.cel("river_rock_dark", Color(0.32, 0.34, 0.34), 0.036, 0.09, 0.30)
-	var wood_mat := mats.cel("bridge_wood", Color(0.41, 0.29, 0.19), 0.028, 0.08, 0.28)
-	var wood_dark := mats.cel("wood_dark", Color(0.25, 0.18, 0.12), 0.028, 0.07, 0.28)
-	var bush_mat := mats.cel("river_bush", Color(0.22, 0.34, 0.17), 0.028, 0.07, 0.25)
-
-	# Smooth curved stream running all the way through the valley (-36 to +36 in Z).
-	var segments := 30
-	for i in range(segments):
-		var t0 := float(i) / float(segments)
-		var t1 := float(i + 1) / float(segments)
-		var z0 := lerpf(-36.0, 36.0, t0)
-		var z1 := lerpf(-36.0, 36.0, t1)
-		var p0 := Vector3(_stream_center_x(z0), 0.0, z0)
-		var p1 := Vector3(_stream_center_x(z1), 0.0, z1)
-		var mid := (p0 + p1) * 0.5
-		var diff := p1 - p0
-		var seg_len := diff.length() + 0.55
-		var yaw := rad_to_deg(atan2(diff.x, diff.z))
-
-		_add_mesh(self, _box(Vector3(2.35, 0.06, seg_len)), water_mat, Vector3(mid.x, 0.04, mid.z), Vector3(0.0, yaw, 0.0), Vector3.ONE, false)
-
-		# Riverbank mossy stones & small reed bushes tightly hugging the stream.
-		if absf(mid.z - 1.4) > 2.3:
-			var side := -1.0 if (i % 2 == 0) else 1.0
-			var rmat := rock_mat if (i % 3 != 0) else rock_dark
-			var rpos := Vector3(mid.x + side * 1.48, 0.20, mid.z)
-			_add_mesh(self, _sphere(0.38, 8), rmat, rpos, Vector3(0.0, float(i * 41), 0.0), Vector3(1.25, 0.62, 0.95))
-			if i % 3 == 0:
-				_add_mesh(self, _sphere(0.26, 7), rock_dark, Vector3(mid.x - side * 1.42, 0.14, mid.z + 0.5), Vector3.ZERO, Vector3(1.1, 0.55, 1.0))
-			if i % 4 == 1:
-				_add_mesh(self, _sphere(0.42, 7), bush_mat, Vector3(mid.x + side * 2.05, 0.28, mid.z - 0.3), Vector3.ZERO, Vector3(1.15, 0.78, 1.1))
-
-	# Weathered timber-and-stone footbridge at z = 1.4
-	var bx := _stream_center_x(1.4)
-	var bridge := Node3D.new()
-	bridge.position = Vector3(bx, 0.0, 1.4)
-	bridge.rotation_degrees = Vector3(0.0, -11.0, 0.0)
-	add_child(bridge)
-
-	# Stone abutments at bridge ends
-	_add_mesh(bridge, _box(Vector3(0.65, 0.42, 2.75)), rock_dark, Vector3(-2.15, 0.18, 0.0))
-	_add_mesh(bridge, _box(Vector3(0.65, 0.42, 2.75)), rock_dark, Vector3(2.15, 0.18, 0.0))
-
-	# Timber stringers & deck planks
-	_add_mesh(bridge, _box(Vector3(4.3, 0.20, 0.28)), wood_dark, Vector3(0.0, 0.24, -1.05))
-	_add_mesh(bridge, _box(Vector3(4.3, 0.20, 0.28)), wood_dark, Vector3(0.0, 0.24, 1.05))
-	for p in range(9):
-		var px := lerpf(-1.82, 1.82, float(p) / 8.0)
-		var arch_y := 0.34 + cos(float(p - 4) * 0.32) * 0.07
-		_add_mesh(bridge, _box(Vector3(0.39, 0.13, 2.55)), wood_mat, Vector3(px, arch_y, 0.0))
-
-	# Bridge railings & corner posts
-	for z_side in [-1.18, 1.18]:
-		for px in [-1.88, 0.0, 1.88]:
-			_add_mesh(bridge, _box(Vector3(0.18, 0.98, 0.18)), wood_dark, Vector3(px, 0.72, z_side))
-		_add_mesh(bridge, _box(Vector3(3.95, 0.13, 0.13)), wood_mat, Vector3(0.0, 1.08, z_side))
-		_add_mesh(bridge, _box(Vector3(3.95, 0.10, 0.10)), wood_mat, Vector3(0.0, 0.70, z_side))
+## Height of the barn's front gable at a distance x from its middle.
+func _gable_height(x: float) -> float:
+	var ax := absf(x)
+	if ax > 3.0:
+		return lerpf(4.70, 3.70, (ax - 3.0) / 1.1)
+	return lerpf(5.40, 4.70, ax / 3.0)
 
 
 func _build_rest_barn() -> void:
-	var barn := Node3D.new()
-	barn.position = Vector3(-8.2, 0.0, -3.4)
-	barn.rotation_degrees = Vector3(0.0, 18.0, 0.0)
-	add_child(barn)
+	var barn := _xf(_at(512, 300), 14.0)
+	# Resting creatures take the west stall; the middle one has its regular sleeper.
+	stations["barn"] = barn * Vector3(-2.75, 0.0, 1.85)
+	stations["barn_middle"] = barn * Vector3(0.0, 0.0, 1.85)
 
-	var timber := mats.cel("barn_timber", Color(0.32, 0.23, 0.15), 0.036, 0.08, 0.30)
-	var wall_wood := mats.cel("barn_wall", Color(0.45, 0.34, 0.22), 0.034, 0.09, 0.28)
-	var roof_mat := mats.cel("barn_roof", Color(0.34, 0.28, 0.21), 0.036, 0.09, 0.30)
-	var straw_mat := mats.cel("straw", Color(0.72, 0.60, 0.29), 0.026, 0.09, 0.22)
-	var stone_base := mats.cel("barn_stone", Color(0.43, 0.43, 0.40), 0.032, 0.09, 0.28)
+	# Straw-littered floor, back wall and side walls.
+	_box("straw", barn * _xf(Vector3(0, 0.03, 0.35)), Vector3(8.1, 0.06, 5.5), Color(0.55, 0.42, 0.25))
+	_box("planks", barn * _xf(Vector3(0, 1.45, -2.55)), Vector3(8.2, 2.9, 0.18), Color(0.34, 0.24, 0.16))
+	for side in [-1.0, 1.0]:
+		var x: float = 4.08 * side
+		_box("planks", barn * _xf(Vector3(x, 1.65, -0.9)), Vector3(0.18, 3.3, 3.4), BOARD.darkened(0.08))
+		# Low open fence running forward from each side wall.
+		for z in [1.6, 2.4, 3.1]:
+			_box("stone", barn * _xf(Vector3(x, 0.55, z)), Vector3(0.24, 1.1, 0.24), Color(0.68, 0.62, 0.50))
+		for y in [0.45, 0.85]:
+			_box("wood", barn * _xf(Vector3(x, y, 1.9)), Vector3(0.11, 0.13, 2.5), BOARD)
 
-	# Low stone foundation curb + warm dirt floor
-	_add_mesh(barn, _box(Vector3(7.9, 0.24, 5.1)), stone_base, Vector3(0.0, 0.10, 0.0), Vector3.ZERO, Vector3.ONE, false)
+	# Stall dividers.
+	for x in [-1.38, 1.38]:
+		for y in [0.38, 0.76]:
+			_box("wood", barn * _xf(Vector3(x, y, 0.35)), Vector3(0.12, 0.15, 4.2), BOARD)
+		_box("wood", barn * _xf(Vector3(x, 0.5, 2.45)), Vector3(0.22, 1.0, 0.22), TIMBER)
 
-	# Back & side timber walls (open front bays like the reference image)
-	_add_mesh(barn, _box(Vector3(7.4, 2.75, 0.26)), wall_wood, Vector3(0.0, 1.52, -2.25))
-	_add_mesh(barn, _box(Vector3(0.26, 2.75, 4.5)), wall_wood, Vector3(-3.6, 1.52, 0.0))
-	_add_mesh(barn, _box(Vector3(0.26, 2.75, 4.5)), wall_wood, Vector3(3.6, 1.52, 0.0))
+	# Front posts with knee braces, and the beam they carry.
+	for x in [-4.05, -1.38, 1.38, 4.05]:
+		_box("wood", barn * _xf(Vector3(x, 1.08, 0.75)), Vector3(0.24, 2.16, 0.24), TIMBER)
+		for side in [-1.0, 1.0]:
+			if absf(x + side * 0.6) < 4.1:
+				_beam(barn * Vector3(x, 1.45, 0.75), barn * Vector3(x + side * 0.55, 2.04, 0.75), 0.13, TIMBER)
+	_box("wood", barn * _xf(Vector3(0, 2.14, 0.75)), Vector3(8.4, 0.22, 0.22), TIMBER)
 
-	# Front posts, arched stall beams & stall dividers
-	for x_pos in [-3.6, -1.2, 1.2, 3.6]:
-		_add_mesh(barn, _box(Vector3(0.30, 2.85, 0.30)), timber, Vector3(x_pos, 1.54, 2.15))
-	_add_mesh(barn, _box(Vector3(0.18, 1.25, 2.8)), timber, Vector3(-1.2, 0.78, -0.75))
-	_add_mesh(barn, _box(Vector3(0.18, 1.25, 2.8)), timber, Vector3(1.2, 0.78, -0.75))
-	_add_mesh(barn, _box(Vector3(7.6, 0.32, 0.32)), timber, Vector3(0.0, 2.85, 2.15))
-	# Angled wooden knee braces along front fascia
-	for bx in [-2.9, -1.9, -0.5, 0.5, 1.9, 2.9]:
-		var sgn := -1.0 if (bx < -2.4 or (bx > -1.0 and bx < 0.0) or (bx > 1.3 and bx < 2.4)) else 1.0
-		_add_mesh(barn, _box(Vector3(0.14, 0.72, 0.16)), timber, Vector3(bx, 2.52, 2.12), Vector3(0.0, 0.0, sgn * 38.0))
+	# Lean-to porch roof made of single boards running down the slope.
+	var high := Vector3(0, 2.92, -0.62)
+	var low := Vector3(0, 2.18, 1.05)
+	var slope := (low - high).normalized()
+	var tilt := rad_to_deg(atan2(-slope.y, slope.z))
+	var x := -4.42
+	while x < 4.42:
+		var drop := _rng.randf_range(-0.06, 0.08)
+		var mid := high.lerp(low, 0.5) + Vector3(x + 0.2, 0, 0) + slope * drop
+		_box("mossboard", barn * _xf(mid, 0, tilt), Vector3(0.38, 0.11, high.distance_to(low)), _vary(Color(0.46, 0.35, 0.22), 0.06))
+		x += 0.40
+	_box("wood", barn * _xf(low + Vector3(0, -0.09, 0)), Vector3(8.9, 0.14, 0.14), TIMBER)
+	# Boarded gable above the porch.
+	var bx := -3.96
+	while bx < 4.0:
+		var top := _gable_height(bx) - 0.06
+		_box("wood", barn * _xf(Vector3(bx, (2.6 + top) * 0.5, -0.72)), Vector3(0.33, top - 2.6, 0.16), _vary(Color(0.42, 0.29, 0.18), 0.05))
+		bx += 0.36
+	# Hay loft window.
+	_box("flat", barn * _xf(Vector3(0, 3.92, -0.62)), Vector3(1.5, 0.95, 0.05), Color(0.16, 0.10, 0.06))
+	_batch.rock("straw", barn * _xf(Vector3(0, 3.75, -0.56)), Vector3(0.72, 0.42, 0.28), HAY, 11, 0.28)
+	for side in [-0.82, 0.82]:
+		_box("wood", barn * _xf(Vector3(side, 3.92, -0.58)), Vector3(0.14, 1.1, 0.14), TIMBER)
+	for y in [3.40, 4.44]:
+		_box("wood", barn * _xf(Vector3(0, y, -0.58)), Vector3(1.8, 0.13, 0.15), TIMBER)
+	_box("wood", barn * _xf(Vector3(0, 3.08, -0.6)), Vector3(8.2, 0.16, 0.14), TIMBER)
 
-	# Gambrel / arched double-slope roof (closer to the iconic reference barn!)
-	_add_mesh(barn, _box(Vector3(8.4, 0.22, 2.05)), roof_mat, Vector3(0.0, 3.25, -1.85), Vector3(-44.0, 0.0, 0.0))
-	_add_mesh(barn, _box(Vector3(8.4, 0.22, 2.05)), roof_mat, Vector3(0.0, 3.25, 1.85), Vector3(44.0, 0.0, 0.0))
-	_add_mesh(barn, _box(Vector3(8.4, 0.22, 1.85)), roof_mat, Vector3(0.0, 4.18, -0.68), Vector3(-18.0, 0.0, 0.0))
-	_add_mesh(barn, _box(Vector3(8.4, 0.22, 1.85)), roof_mat, Vector3(0.0, 4.18, 0.68), Vector3(18.0, 0.0, 0.0))
-	_add_mesh(barn, _box(Vector3(8.6, 0.28, 0.30)), timber, Vector3(0.0, 4.52, 0.0))
-	# Side gable fill panels
-	for side_x in [-3.6, 3.6]:
-		_add_mesh(barn, _box(Vector3(0.24, 1.45, 3.0)), wall_wood, Vector3(side_x, 3.55, 0.0))
+	# Shingled gambrel roof.
+	var profile: Array[Vector2] = [Vector2(-4.65, 3.42), Vector2(-3.1, 4.88), Vector2(0, 5.62), Vector2(3.1, 4.88), Vector2(4.65, 3.42)]
+	for i in range(profile.size() - 1):
+		var a := profile[i]
+		var b := profile[i + 1]
+		var dir := Vector3(b.x - a.x, b.y - a.y, 0).normalized()
+		var ridge := Vector3(0, 0, 1)
+		var basis := Basis(ridge, dir.cross(ridge), dir)
+		var mid := Vector3((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, -1.90)
+		_batch.box("shingle", barn * Transform3D(basis, mid), Vector3(2.9, 0.17, a.distance_to(b) + 0.08), _vary(ROOF, 0.03))
+		# Barge board along the front edge.
+		_beam(barn * Vector3(a.x, a.y - 0.04, -0.44), barn * Vector3(b.x, b.y - 0.04, -0.44), 0.17, TIMBER.darkened(0.1))
+	for p in [profile[1], profile[2], profile[3]]:
+		_beam(barn * Vector3(p.x, p.y + 0.10, -3.34), barn * Vector3(p.x, p.y + 0.10, -0.42), 0.15, TIMBER)
+	# Back gable.
+	bx = -3.96
+	while bx < 4.0:
+		var top := _gable_height(bx) - 0.06
+		_box("wood", barn * _xf(Vector3(bx, (2.85 + top) * 0.5, -2.6)), Vector3(0.34, top - 2.85, 0.14), BOARD.darkened(0.12))
+		bx += 0.36
 
-	# Cozy golden straw piles & hay bales inside the 3 stalls
-	for sx in [-2.4, 0.0, 2.4]:
-		_add_mesh(barn, _cyl(1.02, 1.24, 0.28, 10), straw_mat, Vector3(sx, 0.28, -0.35), Vector3.ZERO, Vector3(1.02, 1.0, 1.28))
-	_add_mesh(barn, _box(Vector3(1.0, 0.64, 0.72)), straw_mat, Vector3(-2.55, 0.50, -1.45), Vector3(0.0, 12.0, 0.0))
-	_add_mesh(barn, _box(Vector3(0.95, 0.60, 0.68)), straw_mat, Vector3(2.50, 0.48, -1.40), Vector3(0.0, -18.0, 0.0))
+	# Straw beds, one to a stall, out in front of the porch where they show.
+	for sx in [-2.75, 0.0, 2.75]:
+		_batch.rock("straw", barn * _xf(Vector3(sx, 0.10, 1.75), _rng.randf_range(0, 360)), Vector3(1.08, 0.36, 0.92), HAY, _rng.randi(), 0.16)
+		_batch.rock("straw", barn * _xf(Vector3(sx - 0.15, 0.30, 1.6)), Vector3(0.6, 0.3, 0.52), HAY.lightened(0.08), _rng.randi(), 0.24)
+		for i in range(34):
+			var spot := Vector3(sx + _rng.randf_range(-1.25, 1.25), 0.09, 1.75 + _rng.randf_range(-1.1, 1.35))
+			_box("flat", barn * _xf(spot, _rng.randf_range(0, 180)), Vector3(0.34, 0.015, 0.035), _vary(HAY, 0.12))
+	_batch.rock("straw", barn * _xf(Vector3(-2.9, 0.35, -0.4)), Vector3(0.8, 0.5, 0.65), HAY.darkened(0.12), 5, 0.2)
+	_box("straw", barn * _xf(Vector3(3.1, 0.34, -0.9), -18), Vector3(1.05, 0.62, 0.72), HAY.darkened(0.08))
 
-	# Hanging warm lantern inside barn
-	var lantern_mat := mats.cel("barn_lantern", Color(0.98, 0.78, 0.32), 0.015, 0.0, 0.0, Color(1.0, 0.68, 0.22), 2.1)
-	_add_mesh(barn, _box(Vector3(0.22, 0.32, 0.22)), lantern_mat, Vector3(0.0, 2.42, 1.72))
-	var barn_light := OmniLight3D.new()
-	barn_light.position = Vector3(0.0, 2.25, 1.1)
-	barn_light.light_color = Color(1.0, 0.78, 0.44)
-	barn_light.light_energy = 1.05
-	barn_light.omni_range = 6.8
-	barn.add_child(barn_light)
-
-
-func _build_meadow_ponds_and_fences() -> void:
-	var water_mat := mats.water("pond_water", 0.30)
-	var pond_rim := mats.cel("pond_rim", Color(0.41, 0.40, 0.34), 0.028, 0.09, 0.26)
-	var lily_mat := mats.cel("lily_pad", Color(0.22, 0.42, 0.20), 0.018, 0.05, 0.20)
-	var flower_mat := mats.cel("lily_flower", Color(0.90, 0.84, 0.72), 0.012, 0.02, 0.08)
-	var fence_mat := mats.cel("fence_wood", Color(0.38, 0.28, 0.18), 0.028, 0.07, 0.28)
-	var rock_mat := mats.cel("pond_rock", Color(0.44, 0.45, 0.43), 0.032, 0.09, 0.28)
-
-	# Two Grazing Meadow lily ponds matching the reference ranch layout.
-	var ponds := [
-		{"pos": Vector3(-6.4, 0.03, 5.4), "rx": 2.45, "rz": 1.80},
-		{"pos": Vector3(-13.2, 0.03, 9.2), "rx": 3.15, "rz": 2.30},
-	]
-	for pd in ponds:
-		var p: Vector3 = pd["pos"]
-		var rx: float = pd["rx"]
-		var rz: float = pd["rz"]
-		_add_mesh(self, _cyl(1.09, 1.15, 0.06, 18), pond_rim, p, Vector3.ZERO, Vector3(rx, 1.0, rz), false)
-		_add_mesh(self, _cyl(0.99, 0.99, 0.09, 18), water_mat, p + Vector3(0.0, 0.03, 0.0), Vector3.ZERO, Vector3(rx, 1.0, rz), false)
-		for l in range(5):
-			var ang := float(l) * 1.32 + 0.3
-			var lp := p + Vector3(cos(ang) * rx * 0.48, 0.10, sin(ang) * rz * 0.48)
-			_add_mesh(self, _cyl(0.30, 0.30, 0.04, 8), lily_mat, lp, Vector3.ZERO, Vector3.ONE, false)
-			if l == 0 or l == 3:
-				_add_mesh(self, _sphere(0.10, 6), flower_mat, lp + Vector3(0.0, 0.06, 0.0), Vector3.ZERO, Vector3.ONE, false)
-		# Pond edge stones
-		for r in range(3):
-			var ra := float(r) * 2.1 + 0.8
-			_add_mesh(self, _sphere(0.34, 7), rock_mat, p + Vector3(cos(ra) * rx * 1.02, 0.18, sin(ra) * rz * 1.02), Vector3.ZERO, Vector3(1.2, 0.58, 0.95))
-
-	# Wooden split-rail fences enclosing the Grazing Meadow, with an opening at the southwest road gate!
-	_build_fence_line(Vector3(-12.2, 0.0, -2.5), Vector3(-17.8, 0.0, -1.2), 3, fence_mat)
-	_build_fence_line(Vector3(-17.8, 0.0, -1.2), Vector3(-17.8, 0.0, 9.2), 5, fence_mat)
-	# (Gap between (-17.8, 9.2) and (-14.5, 13.8) for the Southwest Ranch Entrance Gate!)
-	_build_fence_line(Vector3(-14.2, 0.0, 14.0), Vector3(1.8, 0.0, 14.0), 8, fence_mat)
-	_build_fence_line(Vector3(1.8, 0.0, 14.0), Vector3(-1.1, 0.0, 3.6), 5, fence_mat)
-	_build_fence_line(Vector3(-2.0, 0.0, -0.7), Vector3(-3.8, 0.0, -6.2), 3, fence_mat)
-
-
-func _build_fence_line(a: Vector3, b: Vector3, segments: int, mat: Material) -> void:
-	var diff := b - a
-	var yaw := rad_to_deg(atan2(diff.x, diff.z))
-	var seg_len := diff.length() / float(segments)
-	for i in range(segments + 1):
-		var t := float(i) / float(segments)
-		var post_p := a.lerp(b, t)
-		_add_mesh(self, _box(Vector3(0.16, 0.96, 0.16)), mat, post_p + Vector3(0.0, 0.48, 0.0), Vector3(0.0, yaw, 0.0))
-		if i < segments:
-			var next_p := a.lerp(b, float(i + 1) / float(segments))
-			var mid := (post_p + next_p) * 0.5
-			_add_mesh(self, _box(Vector3(0.09, 0.11, seg_len)), mat, mid + Vector3(0.0, 0.74, 0.0), Vector3(0.0, yaw, 0.0))
-			_add_mesh(self, _box(Vector3(0.09, 0.11, seg_len)), mat, mid + Vector3(0.0, 0.38, 0.0), Vector3(0.0, yaw, 0.0))
-
-
-func _build_roads_and_gates() -> void:
-	var timber := mats.cel("gate_timber", Color(0.32, 0.23, 0.15), 0.032, 0.08, 0.28)
-	var plank := mats.cel("gate_plank", Color(0.46, 0.35, 0.22), 0.028, 0.08, 0.26)
-	var stone := mats.cel("road_stone", Color(0.44, 0.45, 0.42), 0.032, 0.09, 0.28)
-	var iron := mats.cel("road_iron", Color(0.24, 0.25, 0.27), 0.024, 0.06, 0.26)
-	var lantern_mat := mats.cel("road_lantern", Color(0.98, 0.76, 0.30), 0.014, 0.0, 0.0, Color(1.0, 0.65, 0.20), 2.2)
-
-	# 1. Southwest Ranch Entrance Gate Arch (where the main wagon road enters the meadow).
-	var gate := Node3D.new()
-	gate.position = Vector3(-16.1, 0.0, 11.7)
-	gate.rotation_degrees = Vector3(0.0, -48.0, 0.0)
-	add_child(gate)
-	_add_mesh(gate, _box(Vector3(0.34, 3.3, 0.34)), timber, Vector3(-1.85, 1.65, 0.0))
-	_add_mesh(gate, _box(Vector3(0.34, 3.3, 0.34)), timber, Vector3(1.85, 1.65, 0.0))
-	_add_mesh(gate, _box(Vector3(4.5, 0.34, 0.38)), timber, Vector3(0.0, 3.22, 0.0))
-	_add_mesh(gate, _box(Vector3(2.4, 0.56, 0.14)), plank, Vector3(0.0, 2.82, 0.08))
-	_add_mesh(gate, _box(Vector3(0.22, 0.30, 0.22)), lantern_mat, Vector3(-1.35, 2.72, 0.18))
-	var gate_light := OmniLight3D.new()
-	gate_light.position = Vector3(-1.35, 2.6, 0.25)
-	gate_light.light_color = Color(1.0, 0.75, 0.38)
-	gate_light.light_energy = 1.0
-	gate_light.omni_range = 5.5
-	gate.add_child(gate_light)
-
-	# Wooden supply cart & barrels parked near the southwest entrance road
-	var cart := Node3D.new()
-	cart.position = Vector3(-20.4, 0.0, 14.4)
-	cart.rotation_degrees = Vector3(0.0, 28.0, 0.0)
-	add_child(cart)
-	_add_mesh(cart, _box(Vector3(2.0, 0.55, 1.25)), plank, Vector3(0.0, 0.72, 0.0))
-	_add_mesh(cart, _cyl(0.42, 0.42, 0.14, 12), timber, Vector3(-0.55, 0.42, 0.70), Vector3(90.0, 0.0, 0.0))
-	_add_mesh(cart, _cyl(0.42, 0.42, 0.14, 12), timber, Vector3(-0.55, 0.42, -0.70), Vector3(90.0, 0.0, 0.0))
-	_add_mesh(cart, _box(Vector3(1.1, 0.12, 0.12)), timber, Vector3(1.35, 0.52, -0.35))
-	_add_mesh(cart, _box(Vector3(1.1, 0.12, 0.12)), timber, Vector3(1.35, 0.52, 0.35))
-	_add_mesh(cart, _cyl(0.32, 0.34, 0.72, 10), timber, Vector3(-0.35, 1.15, 0.0))
-	_add_mesh(cart, _cyl(0.28, 0.30, 0.64, 10), plank, Vector3(0.38, 1.12, 0.12))
-
-	# 2. Roadside Wooden Signposts along the Southwest, Northeast, and Southeast roads
-	var signs: Array[Array] = [
-		[Vector3(-23.0, 0.0, 19.2), 25.0],
-		[Vector3(21.4, 0.0, -10.8), -32.0],
-		[Vector3(19.8, 0.0, 12.2), 40.0],
-	]
-	for sp in signs:
-		var snode := Node3D.new()
-		snode.position = sp[0]
-		snode.rotation_degrees = Vector3(0.0, float(sp[1]), 0.0)
-		add_child(snode)
-		_add_mesh(snode, _box(Vector3(0.18, 2.0, 0.18)), timber, Vector3(0.0, 1.0, 0.0))
-		_add_mesh(snode, _box(Vector3(1.25, 0.34, 0.10)), plank, Vector3(0.35, 1.68, 0.08))
-		_add_mesh(snode, _box(Vector3(1.05, 0.28, 0.10)), plank, Vector3(-0.25, 1.26, -0.08))
-
-	# 3. Road border fence rail segments & mossy mile-marker stones along the incoming roads
-	_build_fence_line(Vector3(-27.5, 0.0, 17.5), Vector3(-21.2, 0.0, 14.8), 3, timber)
-	_build_fence_line(Vector3(19.5, 0.0, -14.2), Vector3(25.0, 0.0, -19.5), 3, timber)
-
-	var milestones: Array[Vector3] = [
-		Vector3(-29.0, 0.32, 21.8), Vector3(-25.2, 0.30, 16.5),
-		Vector3(25.5, 0.32, -14.5), Vector3(20.5, 0.28, -7.2),
-		Vector3(17.5, 0.30, 13.8), Vector3(25.0, 0.34, 17.2),
-	]
-	for ms in milestones:
-		_add_mesh(self, _cyl(0.22, 0.30, 0.72, 7), stone, ms)
-		_add_mesh(self, _box(Vector3(0.16, 0.08, 0.16)), iron, ms + Vector3(0.0, 0.38, 0.0))
-
-
-func _build_training_grounds() -> void:
-	var stone := mats.cel("train_stone", Color(0.47, 0.48, 0.45), 0.036, 0.09, 0.30)
-	var stone_dark := mats.cel("train_stone_dark", Color(0.36, 0.38, 0.37), 0.036, 0.09, 0.30)
-	var iron := mats.cel("iron", Color(0.24, 0.25, 0.28), 0.028, 0.07, 0.28)
-	var wood := mats.cel("train_wood", Color(0.45, 0.32, 0.20), 0.028, 0.08, 0.26)
-	var red_flag := mats.cel("red_flag", Color(0.68, 0.21, 0.18), 0.024, 0.05, 0.22)
-	var blue_flag := mats.cel("blue_flag", Color(0.22, 0.34, 0.58), 0.024, 0.05, 0.22)
-	var gold_flag := mats.cel("gold_flag", Color(0.76, 0.58, 0.22), 0.024, 0.05, 0.22)
-	var ring_sand := mats.cel("ring_sand", Color(0.58, 0.50, 0.37), 0.0, 0.07, 0.18)
-	var chalk := mats.cel("ring_chalk", Color(0.82, 0.78, 0.68), 0.0, 0.02, 0.05)
-
-	# 1. MIGHT STATION: Heavy mossy boulders, barbell rack, and red/gold pennants.
-	var might_pos := Vector3(6.6, 0.0, -5.6)
-	_add_mesh(self, _sphere(0.90, 9), stone, might_pos + Vector3(-1.3, 0.62, 0.8), Vector3.ZERO, Vector3(1.18, 0.85, 1.0))
-	_add_mesh(self, _sphere(0.62, 8), stone_dark, might_pos + Vector3(-0.2, 0.44, -0.8), Vector3.ZERO, Vector3(1.0, 0.82, 1.12))
-	# Stone barbell
-	_add_mesh(self, _cyl(0.08, 0.08, 2.3, 8), iron, might_pos + Vector3(1.3, 0.44, 0.3), Vector3(0.0, 22.0, 90.0))
-	_add_mesh(self, _cyl(0.44, 0.44, 0.34, 10), stone_dark, might_pos + Vector3(0.40, 0.44, 0.66), Vector3(0.0, 22.0, 90.0))
-	_add_mesh(self, _cyl(0.44, 0.44, 0.34, 10), stone_dark, might_pos + Vector3(2.20, 0.44, -0.06), Vector3(0.0, 22.0, 90.0))
-	# Timber rack frame
-	_add_mesh(self, _box(Vector3(0.18, 1.35, 0.18)), wood, might_pos + Vector3(0.7, 0.68, -1.2))
-	_add_mesh(self, _box(Vector3(0.18, 1.35, 0.18)), wood, might_pos + Vector3(2.1, 0.68, -1.2))
-	_add_mesh(self, _box(Vector3(1.75, 0.18, 0.18)), wood, might_pos + Vector3(1.4, 1.25, -1.2))
-	_add_flag(might_pos + Vector3(-2.3, 0.0, 1.8), red_flag, wood)
-	_add_flag(might_pos + Vector3(2.5, 0.0, -1.4), gold_flag, wood)
-
-	# 2. AGILITY STATION: Wooden hurdles, 3 timber jump hoops, weave poles.
-	var agil_pos := Vector3(14.0, 0.0, -6.0)
-	for h in range(3):
-		var hp := agil_pos + Vector3(float(h) * 1.45 - 1.8, 0.0, float(h) * 0.42 - 0.5)
-		_add_mesh(self, _box(Vector3(0.14, 1.22, 0.14)), wood, hp + Vector3(0.0, 0.60, -0.78))
-		_add_mesh(self, _box(Vector3(0.14, 1.22, 0.14)), wood, hp + Vector3(0.0, 0.60, 0.78))
-		_add_mesh(self, _box(Vector3(0.12, 0.14, 1.72)), red_flag if h % 2 == 0 else wood, hp + Vector3(0.0, 1.0, 0.0))
-	for j in range(3):
-		var torus := TorusMesh.new()
-		torus.inner_radius = 0.74
-		torus.outer_radius = 0.92
-		torus.rings = 14
-		torus.ring_segments = 8
-		var jp := agil_pos + Vector3(1.2 + float(j) * 1.45, 1.28, 1.25 - float(j) * 0.72)
-		_add_mesh(self, torus, wood, jp, Vector3(0.0, 34.0, 90.0))
-		_add_mesh(self, _box(Vector3(0.16, 0.66, 0.16)), wood, Vector3(jp.x, 0.33, jp.z))
-
-	# 3. SPARRING RING: Raised dusty sandy circle with compass/star mark + wooden practice frame.
-	var ring_pos := Vector3(11.4, 0.0, -0.6)
-	_add_mesh(self, _cyl(3.75, 3.95, 0.16, 26), stone_dark, ring_pos + Vector3(0.0, 0.06, 0.0), Vector3.ZERO, Vector3.ONE, false)
-	_add_mesh(self, _cyl(3.45, 3.50, 0.18, 26), ring_sand, ring_pos + Vector3(0.0, 0.08, 0.0), Vector3.ZERO, Vector3.ONE, false)
-	for a in range(4):
-		_add_mesh(self, _box(Vector3(0.08, 0.02, 3.25)), chalk, ring_pos + Vector3(0.0, 0.18, 0.0), Vector3(0.0, float(a * 45), 0.0), Vector3.ONE, false)
-	# Wooden sparring rack / post beside the ring
-	_add_mesh(self, _box(Vector3(0.20, 1.85, 0.20)), wood, ring_pos + Vector3(-3.8, 0.92, -0.4))
-	_add_mesh(self, _box(Vector3(1.25, 0.16, 0.16)), wood, ring_pos + Vector3(-3.3, 1.55, -0.4))
-	_add_flag(ring_pos + Vector3(-3.5, 0.0, -2.2), gold_flag, wood)
-	_add_flag(ring_pos + Vector3(3.6, 0.0, -2.0), blue_flag, wood)
-
-	# 4. WITS / CUNNING MAZE: Individual weathered grey stone blocks + warm campfires + flags!
-	var wits_pos := Vector3(9.0, 0.0, 6.2)
-	_build_stone_wall_blocks(wits_pos + Vector3(-3.0, 0.0, -2.4), wits_pos + Vector3(3.0, 0.0, -2.4), 7, stone, stone_dark)
-	_build_stone_wall_blocks(wits_pos + Vector3(-3.0, 0.0, -2.4), wits_pos + Vector3(-3.0, 0.0, 2.4), 6, stone, stone_dark)
-	_build_stone_wall_blocks(wits_pos + Vector3(3.0, 0.0, -2.4), wits_pos + Vector3(3.0, 0.0, 2.4), 6, stone, stone_dark)
-	_build_stone_wall_blocks(wits_pos + Vector3(-3.0, 0.0, 2.4), wits_pos + Vector3(-0.6, 0.0, 2.4), 3, stone, stone_dark)
-	_build_stone_wall_blocks(wits_pos + Vector3(1.0, 0.0, 2.4), wits_pos + Vector3(3.0, 0.0, 2.4), 3, stone, stone_dark)
-	# Inner puzzle walls
-	_build_stone_wall_blocks(wits_pos + Vector3(-1.8, 0.0, -0.6), wits_pos + Vector3(0.6, 0.0, -0.6), 3, stone, stone_dark)
-	_build_stone_wall_blocks(wits_pos + Vector3(1.1, 0.0, -0.4), wits_pos + Vector3(1.1, 0.0, 1.5), 3, stone, stone_dark)
-
-	var brazier_offsets: Array[Vector3] = [
-		Vector3(-2.6, 0.0, -2.0),
-		Vector3(2.6, 0.0, -2.0),
-		Vector3(-2.6, 0.0, 2.0),
-		Vector3(2.6, 0.0, 2.0),
-	]
-	for bo in brazier_offsets:
-		_add_brazier(wits_pos + bo, iron)
-	_add_flag(wits_pos + Vector3(-3.7, 0.0, 2.7), blue_flag, wood)
-	_add_flag(wits_pos + Vector3(3.7, 0.0, -2.7), red_flag, wood)
-
-	# 5. WATER COURSE: Organic dark-stone-rimmed shallow pool with stepping stones.
-	var wc_pos := Vector3(17.6, 0.0, 2.5)
-	var water_mat := mats.water("water_course_water", 0.48)
-	_add_mesh(self, _cyl(2.85, 3.05, 0.08, 18), stone_dark, wc_pos + Vector3(0.0, 0.04, 0.0), Vector3.ZERO, Vector3(1.26, 1.0, 0.92), false)
-	_add_mesh(self, _cyl(2.58, 2.62, 0.11, 18), water_mat, wc_pos + Vector3(0.0, 0.06, 0.0), Vector3.ZERO, Vector3(1.22, 1.0, 0.88), false)
-	var step_offsets: Array[Vector3] = [
-		Vector3(-2.1, 0.15, 0.45),
-		Vector3(-1.1, 0.15, -0.42),
-		Vector3(-0.1, 0.15, 0.36),
-		Vector3(0.95, 0.15, -0.35),
-		Vector3(2.0, 0.15, 0.30),
-		Vector3(0.45, 0.15, 0.95),
-	]
-	for so in step_offsets:
-		_add_mesh(self, _cyl(0.46, 0.52, 0.24, 10), stone, wc_pos + so)
-
-
-func _build_stone_wall_blocks(a: Vector3, b: Vector3, count: int, stone_a: Material, stone_b: Material) -> void:
-	var diff := b - a
-	var yaw := rad_to_deg(atan2(diff.x, diff.z))
-	var block_len := diff.length() / float(count)
-	for i in range(count):
-		var t := (float(i) + 0.5) / float(count)
-		var p := a.lerp(b, t)
-		var h := 0.78 + float((i * 7) % 3) * 0.07
-		var mat := stone_a if (i % 2 == 0) else stone_b
-		_add_mesh(self, _box(Vector3(0.52, h, block_len * 0.92)), mat, p + Vector3(0.0, h * 0.5, 0.0), Vector3(0.0, yaw, 0.0))
-
-
-func _add_flag(pos: Vector3, flag_mat: Material, pole_mat: Material) -> void:
-	_add_mesh(self, _cyl(0.06, 0.08, 2.5, 6), pole_mat, pos + Vector3(0.0, 1.25, 0.0))
-	_add_mesh(self, _box(Vector3(0.78, 0.48, 0.06)), flag_mat, pos + Vector3(0.42, 2.15, 0.0))
-
-
-func _add_brazier(pos: Vector3, iron_mat: Material) -> void:
-	var fire_mat := mats.cel("brazier_fire", Color(0.98, 0.56, 0.14), 0.014, 0.0, 0.0, Color(1.0, 0.48, 0.10), 2.5)
-	_add_mesh(self, _cyl(0.34, 0.24, 0.42, 8), iron_mat, pos + Vector3(0.0, 0.98, 0.0))
-	_add_mesh(self, _cyl(0.03, 0.24, 0.54, 6), fire_mat, pos + Vector3(0.0, 1.42, 0.0), Vector3.ZERO, Vector3.ONE, false)
+	# Lantern by the middle stall.
+	_box("glow", barn * _xf(Vector3(1.38, 1.72, 0.95)), Vector3(0.18, 0.26, 0.18), Color(1.0, 0.76, 0.34))
+	_box("flat", barn * _xf(Vector3(1.38, 1.90, 0.95)), Vector3(0.26, 0.08, 0.26), IRON)
 	var light := OmniLight3D.new()
-	light.position = pos + Vector3(0.0, 1.85, 0.0)
-	light.light_color = Color(1.0, 0.62, 0.25)
-	light.light_energy = 1.45
-	light.omni_range = 5.4
+	light.position = barn * Vector3(0, 1.7, 0.4)
+	light.light_color = Color(1.0, 0.78, 0.44)
+	light.light_energy = 0.9
+	light.omni_range = 5.0
+	add_child(light)
+
+
+# ---------------------------------------------------------------- meadow
+
+func _fence(points: Array) -> void:
+	for i in range(points.size() - 1):
+		var a := _at(points[i][0], points[i][1])
+		var b := _at(points[i + 1][0], points[i + 1][1])
+		var count := maxi(1, int(round(a.distance_to(b) / 1.25)))
+		for s in range(count):
+			var p := a.lerp(b, float(s) / float(count))
+			var q := a.lerp(b, float(s + 1) / float(count))
+			_post(p, 0.11, 0.80, _vary(TIMBER, 0.04), 6)
+			for y in [0.34, 0.62]:
+				_beam(p + Vector3(0, y + _rng.randf_range(-0.04, 0.04), 0), q + Vector3(0, y + _rng.randf_range(-0.04, 0.04), 0), 0.085, _vary(BOARD, 0.04))
+		_post(b, 0.11, 0.80, TIMBER, 6)
+
+
+func _ellipse_outline(u: float, v: float, rx: float, ry: float, count: int) -> PackedVector3Array:
+	var pts := PackedVector3Array()
+	for i in range(count):
+		var a := TAU * float(i) / float(count)
+		var k := 1.0 + _rng.randf_range(-0.10, 0.08)
+		pts.append(_at(u + cos(a) * rx * k, v + sin(a) * ry * k))
+	return pts
+
+
+func _lily(p: Vector3) -> void:
+	_batch.cylinder("soft", _xf(p + Vector3(0, 0.075, 0), _rng.randf_range(0, 360)), 0.21, 0.21, 0.03, 7, _vary(Color(0.44, 0.58, 0.24), 0.05))
+
+
+func _build_meadow() -> void:
+	for i in range(2):
+		var pond: Array = RanchLayout.PONDS[i]
+		var u := float(pond[0][0])
+		var v := float(pond[0][1])
+		var ru := float(pond[1])
+		var rv := float(pond[2])
+		_pool(_ellipse_outline(u, v, ru, rv, 26), "pond_water")
+		for l in range(5):
+			var a := float(l) * 1.4 + 0.5
+			_lily(_at(u + cos(a) * ru * 0.5, v + sin(a) * rv * 0.45))
+		for a in [3.7, 4.1, 0.4]:
+			_rock(_at(u + cos(a) * ru * 1.08, v + sin(a) * rv * 1.08) + Vector3(0, 0.1, 0), Vector3(0.34, 0.22, 0.28))
+
+	_fence([[258, 322], [330, 300], [398, 282]])
+	_fence([[258, 322], [260, 354]])
+	_fence([[272, 402], [300, 480], [344, 590], [420, 598], [540, 604], [700, 606], [826, 600]])
+	_fence([[668, 356], [704, 392], [752, 444], [788, 500], [810, 556], [826, 600]])
+	_fence([[604, 296], [648, 306], [668, 316]])
+
+	# Little rounded orchard trees.
+	for t in [[300, 392, 1.0], [327, 494, 0.95], [470, 392, 0.9], [634, 322, 0.8], [318, 312, 0.9], [668, 508, 0.85]]:
+		_round_tree(_at(t[0], t[1]), t[2])
+	for r in [[370, 392, 0.40], [388, 398, 0.26], [690, 470, 0.22], [292, 560, 0.3]]:
+		_rock(_at(r[0], r[1]) + Vector3(0, r[2] * 0.4, 0), Vector3(r[2] * 1.3, r[2] * 0.8, r[2]))
+
+
+func _round_tree(p: Vector3, size: float) -> void:
+	_post(p, 0.13 * size, 0.75 * size, TIMBER, 6)
+	var green := _vary(LEAF, 0.05)
+	for part in [[Vector3(0, 1.15, 0), 0.62], [Vector3(-0.36, 0.92, 0.1), 0.42], [Vector3(0.38, 0.96, -0.05), 0.44], [Vector3(0.05, 1.50, 0.05), 0.40]]:
+		var r: float = part[1] * size
+		_batch.rock("leaves", _xf(p + part[0] * size, _rng.randf_range(0, 360)), Vector3(r, r * 0.88, r), _vary(green, 0.03), _rng.randi(), 0.14)
+
+
+# ---------------------------------------------------------------- training grounds
+
+func _banner(p: Vector3, cloth: Color) -> void:
+	_post(p, 0.08, 2.1, TIMBER, 6)
+	_box("wood", _xf(p + Vector3(0.28, 1.98, 0)), Vector3(0.70, 0.08, 0.08), TIMBER)
+	_box("plain", _xf(p + Vector3(0.36, 1.60, 0.02)), Vector3(0.56, 0.68, 0.05), cloth)
+	_box("plain", _xf(p + Vector3(0.36, 1.26, 0.02), 0, 0, 45), Vector3(0.39, 0.39, 0.045), cloth)
+	_box("flat", _xf(p + Vector3(0.36, 1.62, 0.06), 0, 0, 45), Vector3(0.18, 0.18, 0.02), cloth.lightened(0.45))
+	_batch.rock("plain", _xf(p + Vector3(0, 2.16, 0)), Vector3(0.11, 0.13, 0.11), GOLD, 3, 0.05)
+
+
+func _dummy(p: Vector3) -> void:
+	_post(p, 0.14, 0.5, TIMBER)
+	_batch.cylinder("plain", _xf(p + Vector3(0, 0.85, 0)), 0.22, 0.28, 0.80, 9, _vary(Color(0.66, 0.45, 0.22), 0.05))
+	_batch.rock("plain", _xf(p + Vector3(0, 1.40, 0)), Vector3(0.21, 0.23, 0.21), Color(0.72, 0.54, 0.30), 9, 0.08)
+	for y in [0.62, 1.05]:
+		_batch.cylinder("plain", _xf(p + Vector3(0, y, 0)), 0.285, 0.285, 0.09, 9, Color(0.32, 0.20, 0.12))
+	_box("wood", _xf(p + Vector3(0, 0.98, 0)), Vector3(0.92, 0.11, 0.11), BOARD)
+
+
+func _barbell(p: Vector3, yaw: float) -> void:
+	var base := _xf(p + Vector3(0, 0.40, 0), yaw)
+	_batch.cylinder("plain", base * _xf(Vector3.ZERO, 0, 0, 90), 0.075, 0.075, 1.55, 7, IRON.lightened(0.2))
+	for x in [-0.72, 0.72]:
+		_batch.cylinder("stone", base * _xf(Vector3(x, 0, 0), 0, 0, 90), 0.40, 0.40, 0.24, 12, IRON, IRON.lightened(0.12))
+		_batch.cylinder("plain", base * _xf(Vector3(x * 1.18, 0, 0), 0, 0, 90), 0.15, 0.15, 0.12, 8, IRON.lightened(0.25))
+
+
+func _hoop(p: Vector3, radius: float, yaw: float) -> void:
+	var centre := p + Vector3(0, radius + 0.35, 0)
+	_batch.torus("wood", _xf(centre, yaw), radius, 0.10, 20, 6, Color(0.50, 0.33, 0.18))
+	_batch.torus("flat", _xf(centre, yaw), radius, 0.035, 20, 5, Color(0.30, 0.19, 0.11))
+	_post(p, 0.11, 0.45, TIMBER, 6)
+	_box("wood", _xf(p + Vector3(0, 0.07, 0), yaw), Vector3(0.75, 0.14, 0.34), BOARD)
+
+
+func _brazier(p: Vector3, flame: Color, light_color: Color) -> void:
+	_batch.cylinder("stone", _xf(p + Vector3(0, 0.17, 0)), 0.24, 0.40, 0.34, 8, Color(0.45, 0.31, 0.22))
+	_batch.cylinder("stone", _xf(p + Vector3(0, 0.42, 0)), 0.34, 0.24, 0.18, 8, IRON)
+	_batch.cylinder("glow", _xf(p + Vector3(0, 0.86, 0), 0, 0, 3), 0.01, 0.24, 0.72, 7, flame)
+	_batch.cylinder("glow", _xf(p + Vector3(0.11, 0.70, 0.05), 0, 0, -14), 0.01, 0.13, 0.44, 6, flame.lightened(0.3))
+	var light := OmniLight3D.new()
+	light.position = p + Vector3(0, 1.3, 0)
+	light.light_color = light_color
+	light.light_energy = 0.9
+	light.omni_range = 3.6
 	add_child(light)
 	braziers.append(light)
 
 
-func _build_forest_bushes_and_details() -> void:
-	var trunk := mats.cel("pine_trunk", Color(0.28, 0.20, 0.13), 0.026, 0.07, 0.28)
-	var pine_a := mats.cel("pine_a", Color(0.18, 0.32, 0.18), 0.034, 0.08, 0.28)
-	var pine_b := mats.cel("pine_b", Color(0.23, 0.38, 0.20), 0.034, 0.08, 0.26)
-	var pine_c := mats.cel("pine_c", Color(0.16, 0.27, 0.17), 0.034, 0.08, 0.30)
-	var bush_mat := mats.cel("bush", Color(0.24, 0.37, 0.18), 0.028, 0.08, 0.26)
-	var rock := mats.cel("boulder", Color(0.42, 0.44, 0.41), 0.036, 0.09, 0.30)
-	var flower_w := mats.cel("flower_white", Color(0.88, 0.87, 0.78), 0.0, 0.0, 0.05)
-	var flower_y := mats.cel("flower_yellow", Color(0.85, 0.72, 0.24), 0.0, 0.0, 0.05)
+## The pixel positions of the maze were measured on an enlarged crop of the concept.
+func _maze_point(x: float, y: float) -> Vector3:
+	return _at(640.0 + x / 3.0, 150.0 + y / 3.0)
 
-	# Rich surrounding pine forest framing the expanded ranch and incoming roads (60+ trees).
-	var tree_spots: Array[Vector3] = [
-		# Northwest dense woods
-		Vector3(-24.0, 0.0, -14.0), Vector3(-20.2, 0.0, -12.2), Vector3(-16.5, 0.0, -14.5),
-		Vector3(-12.5, 0.0, -13.2), Vector3(-8.5, 0.0, -15.0), Vector3(-28.5, 0.0, -11.0),
-		Vector3(-26.0, 0.0, -6.0), Vector3(-22.5, 0.0, -5.2), Vector3(-20.8, 0.0, -1.5),
-		Vector3(-27.0, 0.0, 1.5), Vector3(-23.2, 0.0, 5.0), Vector3(-28.5, 0.0, 8.2),
-		# Southwest woods framing the main entrance road
-		Vector3(-26.0, 0.0, 12.2), Vector3(-31.0, 0.0, 15.2), Vector3(-20.5, 0.0, 21.5),
-		Vector3(-16.0, 0.0, 19.2), Vector3(-11.2, 0.0, 18.0), Vector3(-5.8, 0.0, 19.5),
-		Vector3(-1.5, 0.0, 21.2), Vector3(-26.8, 0.0, 25.5),
-		# Northern valley ridge behind the stream and training grounds
-		Vector3(-4.2, 0.0, -17.5), Vector3(2.8, 0.0, -14.8), Vector3(6.8, 0.0, -16.2),
-		Vector3(11.5, 0.0, -14.5), Vector3(16.0, 0.0, -15.8), Vector3(19.5, 0.0, -18.5),
-		Vector3(8.5, 0.0, -21.0), Vector3(-15.0, 0.0, -20.0), Vector3(2.0, 0.0, -22.0),
-		# Northeast & East woods framing the country road
-		Vector3(26.5, 0.0, -12.0), Vector3(29.0, 0.0, -17.0), Vector3(24.5, 0.0, -6.5),
-		Vector3(27.5, 0.0, -2.5), Vector3(24.0, 0.0, 1.5), Vector3(27.2, 0.0, 6.2),
-		Vector3(23.5, 0.0, 9.2), Vector3(28.5, 0.0, 12.5), Vector3(31.5, 0.0, 2.5),
-		# Southeast woods framing the tournament trail
-		Vector3(13.0, 0.0, 15.5), Vector3(17.5, 0.0, 19.2), Vector3(8.8, 0.0, 18.8),
-		Vector3(24.5, 0.0, 22.8), Vector3(29.5, 0.0, 19.5),
-	]
-	var foliage_mats: Array[Material] = [pine_a, pine_b, pine_c]
-	for i in range(tree_spots.size()):
-		var tp: Vector3 = tree_spots[i]
-		var s := 0.80 + float(i % 5) * 0.16
-		var foliage: Material = foliage_mats[i % 3]
-		_add_mesh(self, _cyl(0.20 * s, 0.28 * s, 1.3 * s, 7), trunk, tp + Vector3(0.0, 0.62 * s, 0.0))
-		_add_mesh(self, _cyl(0.10 * s, 1.48 * s, 1.85 * s, 8), foliage, tp + Vector3(0.0, 1.92 * s, 0.0))
-		_add_mesh(self, _cyl(0.07 * s, 1.18 * s, 1.65 * s, 8), foliage, tp + Vector3(0.0, 3.0 * s, 0.0))
-		_add_mesh(self, _cyl(0.02, 0.82 * s, 1.40 * s, 8), foliage, tp + Vector3(0.0, 3.95 * s, 0.0))
 
-	# Leafy bushes & weathered boulders scattered naturally around roads, fences, and meadow.
-	var bush_spots: Array[Vector3] = [
-		Vector3(-14.5, 0.28, -4.2), Vector3(-16.8, 0.30, 4.5), Vector3(-10.8, 0.26, 13.5),
-		Vector3(-4.2, 0.26, 13.8), Vector3(3.5, 0.30, -9.8), Vector3(18.5, 0.30, -9.2),
-		Vector3(21.5, 0.28, -2.0), Vector3(15.2, 0.28, 10.2), Vector3(-22.2, 0.30, 11.2),
-		Vector3(22.8, 0.30, 13.8),
-	]
-	for bp in bush_spots:
-		_add_mesh(self, _sphere(0.62, 8), bush_mat, bp, Vector3.ZERO, Vector3(1.25, 0.78, 1.1))
+func _maze_wall(points: Array) -> void:
+	for i in range(points.size() - 1):
+		var a := _maze_point(points[i][0], points[i][1])
+		var b := _maze_point(points[i + 1][0], points[i + 1][1])
+		var count := maxi(1, int(round(a.distance_to(b) / 0.50)))
+		var yaw := rad_to_deg(atan2(b.x - a.x, b.z - a.z))
+		for s in range(count + 1):
+			var p := a.lerp(b, float(s) / float(count))
+			var h := _rng.randf_range(0.40, 0.50)
+			_box("stone", _xf(p + Vector3(0, h * 0.5, 0), yaw + _rng.randf_range(-6, 6)), Vector3(0.40, h, 0.43), _vary(STONE, 0.07))
 
-	var rocks: Array[Vector3] = [
-		Vector3(-14.2, 0.28, 1.8), Vector3(-10.5, 0.24, 11.4),
-		Vector3(4.0, 0.30, -9.5), Vector3(19.0, 0.32, -6.5),
-		Vector3(12.2, 0.34, 12.8), Vector3(-24.0, 0.36, 10.5),
-		Vector3(24.2, 0.32, -16.8),
-	]
-	for rp in rocks:
-		_add_mesh(self, _sphere(0.62, 8), rock, rp, Vector3.ZERO, Vector3(1.32, 0.72, 1.0))
 
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 777
-	for _f in range(65):
-		var fx := rng.randf_range(-20.0, 22.0)
-		var fz := rng.randf_range(-10.0, 16.0)
-		if absf(fx - _stream_center_x(fz)) < 2.6:
+func _build_training_grounds() -> void:
+	# Might: straw-sack dummies, boulders, stone barbells.
+	for d in [[700, 227], [723, 224], [681, 258]]:
+		_dummy(_at(d[0], d[1]))
+	_rock(_at(713, 275) + Vector3(0, 0.55, 0), Vector3(0.98, 0.85, 0.85))
+	_rock(_at(681, 246) + Vector3(0, 0.3, 0), Vector3(0.58, 0.44, 0.5))
+	_barbell(_at(778, 224), -8)
+	_barbell(_at(793, 243), 24)
+	_banner(_at(689, 281), RED)
+	_banner(_at(781, 208), RED)
+	_banner(_at(797, 198), GOLD)
+
+	# Agility: big hoops, a wall of barrels, a climbing pole and weave posts.
+	_hoop(_at(842, 222), 0.90, 14)
+	_hoop(_at(935, 222), 0.90, -20)
+	_hoop(_at(872, 236), 0.52, 65)
+	_hoop(_at(893, 228), 0.42, 40)
+	for i in range(5):
+		var base := _at(880 + i * 13, 189 + (i % 2))
+		_batch.cylinder("stone", _xf(base + Vector3(0, 0.38, 0)), 0.28, 0.28, 0.76, 11, _vary(Color(0.55, 0.55, 0.50), 0.04), STONE.lightened(0.1))
+		for y in [0.18, 0.58]:
+			_batch.cylinder("plain", _xf(base + Vector3(0, y, 0)), 0.295, 0.295, 0.06, 11, IRON)
+	_post(_at(905, 213), 0.12, 2.4, BOARD, 8)
+	for i in range(8):
+		var t := float(i) / 7.0
+		_post(_at(lerpf(876, 950, t), lerpf(251, 229, t)), 0.10, 0.62, _vary(BOARD, 0.05), 7)
+	for hurdle in [[[846, 238], [868, 246]], [[894, 214], [912, 224]]]:
+		var a := _at(hurdle[0][0], hurdle[0][1])
+		var b := _at(hurdle[1][0], hurdle[1][1])
+		_post(a, 0.09, 0.7, TIMBER, 6)
+		_post(b, 0.09, 0.7, TIMBER, 6)
+		_beam(a + Vector3(0, 0.6, 0), b + Vector3(0, 0.6, 0), 0.12, BOARD_PALE)
+	_banner(_at(971, 220), GOLD)
+	_banner(_at(981, 276), BLUE)
+
+	# Sparring ring: swept sand, chalk star, low kerb and knob posts.
+	var ring := _at(858, 292)
+	var radius := 2.35
+	_batch.cylinder("flat", _xf(ring + Vector3(0, 0.03, 0)), radius, radius, 0.05, 40, SAND)
+	_batch.torus("flat", _xf(ring + Vector3(0, 0.07, 0), 0, 90), 1.05, 0.032, 36, 4, CHALK)
+	for i in range(4):
+		_box("flat", _xf(ring + Vector3(0, 0.068, 0), i * 45.0), Vector3(0.055, 0.012, 1.85 if i % 2 == 0 else 1.45), CHALK)
+	for i in range(34):
+		var a := TAU * float(i) / 34.0
+		# Gaps on the west, south-west and north sides let creatures walk in.
+		if (i >= 15 and i <= 18) or (i >= 25 and i <= 27) or (i >= 8 and i <= 9):
 			continue
-		if fx > 3.5 and fx < 17.0 and fz > -7.0 and fz < 9.0:
+		var p := ring + Vector3(cos(a), 0, sin(a)) * (radius + 0.16)
+		_box("stone", _xf(p + Vector3(0, 0.12, 0), -rad_to_deg(a)), Vector3(0.24, 0.24, 0.40), _vary(Color(0.57, 0.50, 0.38), 0.05))
+	for k in [[925, 276], [904, 255], [805, 320], [805, 271]]:
+		var p := _at(k[0], k[1])
+		_post(p, 0.09, 0.85, TIMBER, 6)
+		_rock(p + Vector3(0, 0.96, 0), Vector3(0.16, 0.16, 0.16), STONE)
+	# Log on trestles.
+	var left := _at(764, 276)
+	var right := _at(791, 262)
+	for end in [left, right]:
+		_beam(end + Vector3(-0.28, 0, 0.1), end + Vector3(0, 0.72, 0), 0.13, TIMBER)
+		_beam(end + Vector3(0.28, 0, -0.1), end + Vector3(0, 0.72, 0), 0.13, TIMBER)
+	var log_dir := (right - left).normalized()
+	_batch.cylinder("wood", Transform3D(Basis(log_dir.cross(Vector3.UP), log_dir, log_dir.cross(Vector3.UP).cross(log_dir)), (left + right) * 0.5 + Vector3(0, 0.80, 0)), 0.26, 0.26, left.distance_to(right) + 0.55, 10, Color(0.53, 0.36, 0.20), Color(0.80, 0.63, 0.38))
+
+	# Wits: a little stone maze with rune stones and four flames.
+	_maze_wall([[440, 578], [292, 625], [474, 774]])
+	_maze_wall([[474, 776], [600, 750], [742, 718]])
+	_maze_wall([[522, 556], [630, 522], [716, 506]])
+	_maze_wall([[792, 552], [850, 622], [905, 684]])
+	_maze_wall([[905, 690], [830, 702]])
+	_maze_wall([[432, 648], [498, 628]])
+	_maze_wall([[432, 648], [520, 718]])
+	_maze_wall([[642, 590], [720, 568]])
+	_maze_wall([[706, 578], [778, 650]])
+	_maze_wall([[584, 712], [680, 678]])
+	for r in [[548, 592], [700, 640], [516, 688]]:
+		var p := _maze_point(r[0], r[1])
+		_batch.cylinder("flat", _xf(p + Vector3(0, 0.03, 0)), 0.38, 0.38, 0.04, 14, Color(0.70, 0.67, 0.52))
+		for i in range(3):
+			_box("flat", _xf(p + Vector3(0, 0.06, 0), i * 60.0), Vector3(0.07, 0.012, 0.62), Color(0.97, 0.96, 0.86))
+	_brazier(_maze_point(368, 632), Color(1.0, 0.86, 0.52), Color(1.0, 0.75, 0.40))
+	_brazier(_maze_point(722, 528), Color(0.80, 0.90, 1.0), Color(0.65, 0.78, 1.0))
+	_brazier(_maze_point(842, 664), Color(1.0, 0.66, 0.16), Color(1.0, 0.62, 0.25))
+	_brazier(_maze_point(470, 742), Color(0.76, 0.86, 1.0), Color(0.65, 0.78, 1.0))
+	_banner(_at(731, 352), BLUE)
+	_banner(_at(790, 407), BLUE)
+
+	# Water course: an irregular pool with a line of log stumps.
+	var shore := PackedVector3Array()
+	for s in [[830, 492], [872, 452], [960, 446], [1040, 418], [1110, 430], [1196, 462], [1254, 538], [1212, 566], [1104, 592], [1000, 622], [900, 602], [848, 558]]:
+		shore.append(_maze_point(s[0], s[1]))
+	_pool(shore, "course_water")
+	for s in [[862, 540], [928, 545], [972, 528], [1036, 546], [1096, 532], [1134, 506], [1200, 528]]:
+		var p := _maze_point(s[0], s[1])
+		_batch.cylinder("wood", _xf(p + Vector3(0, 0.38, 0)), 0.27, 0.30, 0.76, 11, _vary(Color(0.52, 0.46, 0.37), 0.04), Color(0.74, 0.68, 0.55))
+		_batch.torus("flat", _xf(p + Vector3(0, 0.07, 0), 0, 90), 0.36, 0.028, 14, 4, Color(0.72, 0.84, 0.82))
+
+	for t in [[762, 336, 0.75], [955, 368, 0.9], [1046, 355, 0.9], [694, 402, 0.85]]:
+		_round_tree(_at(t[0], t[1]), t[2])
+	for r in [[692, 192, 0.55], [1003, 132, 0.6], [1042, 185, 0.3], [1052, 282, 0.34], [660, 232, 0.4], [1090, 470, 0.5], [950, 500, 0.3], [180, 420, 0.38], [130, 480, 0.5]]:
+		_rock(_at(r[0], r[1]) + Vector3(0, r[2] * 0.4, 0), Vector3(r[2] * 1.25, r[2] * 0.82, r[2]))
+
+
+# ---------------------------------------------------------------- woods
+
+func _pine_mesh() -> ArrayMesh:
+	var batch := MeshBatch.new()
+	batch.cylinder("pine", _xf(Vector3(0, 0.30, 0)), 0.13, 0.17, 0.60, 6, Color(0.40, 0.28, 0.17))
+	var tiers := [[0.42, 1.02, 1.55], [1.02, 0.82, 2.10], [1.58, 0.62, 2.60], [2.10, 0.42, 3.05]]
+	var points := 9
+	for t in range(tiers.size()):
+		var base: float = tiers[t][0]
+		var radius: float = tiers[t][1]
+		var apex := Vector3(0, tiers[t][2], 0)
+		var rim: Array[Vector3] = []
+		for i in range(points * 2):
+			var a := TAU * float(i) / float(points * 2) + float(t) * 0.5
+			var r := radius if i % 2 == 0 else radius * 0.68
+			rim.append(Vector3(cos(a) * r, base + (0.0 if i % 2 == 0 else 0.20), sin(a) * r))
+		for i in range(rim.size()):
+			var a := rim[i]
+			var b := rim[(i + 1) % rim.size()]
+			var shade := Color(0.28, 0.43, 0.29).lightened(float(t) * 0.045 + (0.07 if i % 2 == 0 else 0.0))
+			var out := (a + b) * 0.5
+			batch.face("pine", [a, b, apex], shade, [Vector2(a.x, a.z), Vector2(b.x, b.z), Vector2.ZERO],
+				[a.normalized(), b.normalized(), Vector3.UP], Vector3(out.x, 0.5, out.z))
+			batch.face("pine", [a, b, Vector3(0, base + 0.25, 0)], Color(0.17, 0.27, 0.20), [Vector2(a.x, a.z), Vector2(b.x, b.z), Vector2.ZERO],
+				[a.normalized(), b.normalized(), Vector3.DOWN], Vector3.DOWN)
+	return batch.commit_mesh("pine")
+
+
+func _scatter(mesh: Mesh, material: Material, transforms: Array[Transform3D], colors: Array[Color], shadows: bool) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = transforms.size()
+	for i in range(transforms.size()):
+		mm.set_instance_transform(i, transforms[i])
+		mm.set_instance_color(i, colors[i])
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.material_override = material
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+
+
+## The open ranch, in concept pixels, where only hand-placed trees stand.
+const CLEARING := [[212, 340], [300, 255], [420, 195], [540, 150], [610, 185], [700, 160], [820, 130], [960, 160], [1060, 230], [1100, 380], [1040, 620], [700, 700], [300, 660], [200, 480]]
+
+
+func _build_woods() -> void:
+	var spots: Array[Vector3] = []
+	var sizes: Array[float] = []
+	# Pines placed where the concept shows them.
+	for t in [[659, 232, 0.9], [683, 213, 0.8], [977, 244, 0.85], [1001, 270, 0.9], [1012, 176, 0.9], [640, 152, 0.8],
+			[205, 372, 0.9], [232, 300, 0.9], [210, 268, 1.0], [262, 216, 1.0], [300, 196, 1.1], [356, 162, 1.0], [420, 136, 1.0],
+			[455, 118, 0.9], [662, 96, 0.9], [735, 120, 0.9], [1072, 190, 1.0], [1090, 262, 1.1], [1046, 130, 1.0], [968, 96, 0.9],
+			[76, 604, 1.2], [40, 520, 1.0], [1070, 420, 1.0], [1095, 530, 1.1], [240, 620, 1.1]]:
+		spots.append(_at(t[0], t[1]))
+		sizes.append(t[2])
+
+	var clearing := PackedVector2Array()
+	for p in CLEARING:
+		clearing.append(Vector2(p[0], p[1]))
+	var tries := 0
+	while spots.size() < 330 and tries < 6000:
+		tries += 1
+		var p := Vector3(_rng.randf_range(-58.0, 58.0), 0.0, _rng.randf_range(-46.0, 34.0))
+		var px := RanchLayout.project(p)
+		if Geometry2D.is_point_in_polygon(px, clearing) or not _is_grass(p, 0.9):
 			continue
-		var fmat := flower_w if rng.randf() > 0.35 else flower_y
-		_add_mesh(self, _sphere(0.10, 5), fmat, Vector3(fx, 0.08, fz), Vector3.ZERO, Vector3.ONE, false)
+		# Thick toward the far ridge, sparse down the sides of the clearing.
+		if p.z > -17.0 and _rng.randf() < 0.55:
+			continue
+		var crowded := false
+		for other in spots:
+			if other.distance_squared_to(p) < 3.6:
+				crowded = true
+				break
+		if crowded:
+			continue
+		spots.append(p)
+		sizes.append(_rng.randf_range(0.75, 1.15))
+
+	var transforms: Array[Transform3D] = []
+	var colors: Array[Color] = []
+	for i in range(spots.size()):
+		var s := sizes[i]
+		transforms.append(Transform3D(Basis(Vector3.UP, _rng.randf_range(0.0, TAU)).scaled(Vector3(s, s * _rng.randf_range(0.9, 1.12), s)), spots[i]))
+		var k := _rng.randf_range(0.86, 1.10)
+		colors.append(Color(k, k, k * _rng.randf_range(0.9, 1.05)))
+	_scatter(_pine_mesh(), mats.painted("pine"), transforms, colors, true)
+
+	# Bushes and stones among the trees.
+	var placed := 0
+	while placed < 90:
+		var p := Vector3(_rng.randf_range(-36.0, 36.0), 0.0, _rng.randf_range(-26.0, 22.0))
+		if Geometry2D.is_point_in_polygon(RanchLayout.project(p), clearing) or not _is_grass(p, 0.5):
+			continue
+		placed += 1
+		if placed % 3 == 0:
+			var r := _rng.randf_range(0.2, 0.55)
+			_rock(p + Vector3(0, r * 0.35, 0), Vector3(r * 1.3, r * 0.8, r))
+		else:
+			var r := _rng.randf_range(0.3, 0.6)
+			_batch.rock("leaves", _xf(p + Vector3(0, r * 0.4, 0), _rng.randf_range(0, 360)), Vector3(r * 1.2, r * 0.8, r), _vary(Color(0.38, 0.49, 0.23), 0.06), _rng.randi(), 0.2)
+
+
+func _tuft_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for blade in [[-0.09, -0.07, 0.20], [0.0, 0.01, 0.30], [0.09, 0.08, 0.22]]:
+		var x: float = blade[0]
+		for v in [Vector3(x - 0.035, 0, 0), Vector3(blade[1] * 1.8, blade[2], 0.03), Vector3(x + 0.035, 0, 0)]:
+			st.set_normal(Vector3.UP)
+			st.set_color(Color.WHITE if v.y > 0.0 else Color(0.80, 0.80, 0.80))
+			st.add_vertex(v)
+	return st.commit()
+
+
+func _flower_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(6):
+		var a0 := TAU * float(i) / 6.0
+		var a1 := TAU * float(i + 1) / 6.0
+		for v in [Vector3(0, 0.10, 0), Vector3(cos(a1), 0.9, sin(a1)) * Vector3(0.10, 0.10, 0.10), Vector3(cos(a0), 0.9, sin(a0)) * Vector3(0.10, 0.10, 0.10)]:
+			st.set_normal(Vector3.UP)
+			st.set_color(Color.WHITE)
+			st.add_vertex(v)
+	return st.commit()
+
+
+func _build_ground_cover() -> void:
+	var cover := ShaderMaterial.new()
+	cover.shader = load("res://shaders/ground_cover.gdshader")
+
+	var tufts: Array[Transform3D] = []
+	var tuft_colors: Array[Color] = []
+	while tufts.size() < 2600:
+		var p := Vector3(_rng.randf_range(-34.0, 34.0), 0.0, _rng.randf_range(-24.0, 22.0))
+		if not _is_grass(p, 0.15):
+			continue
+		var s := _rng.randf_range(0.6, 1.25)
+		tufts.append(Transform3D(Basis(Vector3.UP, _rng.randf_range(-0.6, 0.6)).scaled(Vector3(s, s, s)), p))
+		tuft_colors.append(_vary(Color(0.49, 0.56, 0.24) if _rng.randf() < 0.7 else Color(0.66, 0.63, 0.28), 0.06))
+	_scatter(_tuft_mesh(), cover, tufts, tuft_colors, false)
+
+	# Drifts of white and gold flowers.
+	var flowers: Array[Transform3D] = []
+	var flower_colors: Array[Color] = []
+	var drifts := [[452, 428, 0], [478, 486, 1], [392, 452, 0], [636, 500, 0], [610, 474, 1], [300, 530, 0], [668, 560, 0], [520, 566, 1],
+		[1010, 170, 0], [1060, 136, 0], [1102, 300, 0], [1085, 520, 0], [960, 560, 1], [640, 260, 0], [175, 280, 0], [120, 320, 0],
+		[1150, 130, 0], [1000, 470, 1], [220, 560, 0], [70, 440, 0], [420, 160, 0], [760, 130, 0]]
+	for d in drifts:
+		var centre := _at(d[0], d[1])
+		for i in range(22):
+			var p := centre + Vector3(_rng.randfn(0.0, 0.62), 0.0, _rng.randfn(0.0, 0.42))
+			if not _is_grass(p, 0.05):
+				continue
+			var s := _rng.randf_range(0.6, 1.0)
+			flowers.append(Transform3D(Basis.IDENTITY.scaled(Vector3(s, s, s)), p + Vector3(0, 0.06, 0)))
+			flower_colors.append(Color(0.97, 0.96, 0.87) if d[2] == 0 or _rng.randf() < 0.4 else Color(0.92, 0.66, 0.18))
+	_scatter(_flower_mesh(), cover, flowers, flower_colors, false)
 
 
 func _build_world_labels() -> void:
 	var labels := [
-		["GRAZING MEADOW", Vector3(-8.8, 1.8, 8.8), 24],
-		["REST BARN", Vector3(-8.2, 5.1, -3.4), 22],
-		["TRAINING GROUNDS", Vector3(11.2, 3.2, -9.6), 28],
-		["MIGHT", Vector3(6.6, 2.5, -5.8), 20],
-		["AGILITY", Vector3(14.0, 2.6, -6.2), 20],
-		["SPARRING RING", Vector3(11.4, 2.2, -0.6), 20],
-		["WITS", Vector3(9.0, 2.5, 6.2), 20],
-		["WATER COURSE", Vector3(17.0, 1.4, 4.5), 20],
+		["GRAZING MEADOW", 411, 208, 5.6, 72],
+		["REST BARN", 511, 231, 6.0, 46],
+		["TRAINING GROUNDS", 771, 150, 3.2, 72],
+		["MIGHT", 728, 212, 2.4, 44],
+		["AGILITY", 868, 174, 3.0, 44],
+		["SPARRING RING", 836, 250, 1.6, 44],
+		["WITS", 812, 318, 1.6, 46],
+		["WATER COURSE", 1024, 342, 1.0, 44],
 	]
 	for item in labels:
 		var lbl := Label3D.new()
 		lbl.text = str(item[0])
-		lbl.position = item[1]
-		lbl.font_size = int(item[2])
-		lbl.pixel_size = 0.016
+		lbl.position = _at(item[1], item[2], item[3])
+		lbl.font = UiSkin.BOLD
+		lbl.font_size = int(item[4])
+		lbl.pixel_size = 0.0128
 		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		lbl.modulate = Color(0.95, 0.91, 0.80, 0.94)
-		lbl.outline_modulate = Color(0.06, 0.05, 0.04, 0.96)
-		lbl.outline_size = 11
+		lbl.modulate = Color(0.97, 0.93, 0.80)
+		lbl.outline_modulate = Color(0.14, 0.09, 0.05)
+		lbl.outline_size = 14
 		lbl.no_depth_test = true
+		lbl.render_priority = 2
+		lbl.outline_render_priority = 1
 		add_child(lbl)
+		_labels.append(lbl)

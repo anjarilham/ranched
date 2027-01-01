@@ -17,6 +17,9 @@ A monster-raising game built in **Godot 4** (60 FPS on Windows).
 
 ## Project Layout
 - `sim/` — Pure game rules (`MonsterData`, `WeekResolver`, `GameState`) kept completely separate from 3D graphics and UI.
-- `scripts/` & `shaders/` & `scenes/` — Godot 4 cel-shaded 3D ranch diorama, original creatures, camera, and HUD.
+- `scripts/` & `shaders/` & `scenes/` — Godot 4 hand-painted 3D ranch, original creatures, camera, and HUD.
+  - `scripts/ranch_layout.gd` — where everything stands; `scripts/ranch_builder.gd` builds it.
+  - `scripts/ui_skin.gd` — the carved-wood menus and icons, painted in code.
+- `ui/fonts/` — EB Garamond, the menu lettering (SIL Open Font License, see `LICENSE.txt`).
 - `tests/` — Headless automated unit and long soak tests.
 - `docs/design.md` — One-page game design.

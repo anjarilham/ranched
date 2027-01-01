@@ -3,7 +3,7 @@
 **Title:** Ranched  
 **Engine:** Godot 4 (3D Forward+, 60 FPS target on Windows)  
 **Language:** English only  
-**Visual Anchor:** Angled 3/4 diorama ranch (Grazing Meadow + Rest Barn + ponds on the left, stream + wooden bridge in the center, Training Grounds with dedicated physical stations on the right), paired with bold cel-shaded / black ink-outline creatures and props inspired by *Borderlands 2* comic shading. All monsters, names, art, and text are original.
+**Visual Anchor:** Angled 3/4 diorama ranch (Grazing Meadow + Rest Barn + ponds on the left, stream + wooden bridge in the center, Training Grounds with dedicated physical stations on the right), painted as a warm storybook ranch: soft daylight, wooden buildings, thin ink outlines and carved-wood menus. All monsters, names, art, and text are original.
 
 ---
 

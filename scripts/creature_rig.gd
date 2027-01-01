@@ -80,7 +80,8 @@ func setup(id: String, display_name: String, kind: String, materials: RanchMater
 	name_label = Label3D.new()
 	name_label.text = display_name
 	name_label.position = Vector3(0.0, 1.95, 0.0)
-	name_label.font_size = 20
+	name_label.font = UiSkin.BOLD
+	name_label.font_size = 24
 	name_label.pixel_size = 0.013
 	name_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	name_label.modulate = Color(0.98, 0.92, 0.72)

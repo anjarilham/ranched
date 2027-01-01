@@ -1,15 +1,18 @@
 shader_type spatial;
-render_mode cull_back, depth_draw_opaque;
+render_mode cull_back, depth_draw_opaque, ambient_light_disabled;
+// Painted valley floor: grass brush strokes, trodden paths, bare training
+// earth and muddy stream banks. Shapes come from ranch_layout.gd.
 
-uniform vec4 grass_main : source_color = vec4(0.32, 0.41, 0.21, 1.0);
-uniform vec4 grass_dark : source_color = vec4(0.21, 0.29, 0.15, 1.0);
-uniform vec4 grass_dry : source_color = vec4(0.42, 0.44, 0.24, 1.0);
-uniform vec4 dirt_road : source_color = vec4(0.60, 0.51, 0.36, 1.0);
-uniform vec4 dirt_edge : source_color = vec4(0.43, 0.36, 0.24, 1.0);
-uniform vec4 river_bank : source_color = vec4(0.34, 0.31, 0.24, 1.0);
-uniform vec4 shadow_tint : source_color = vec4(0.17, 0.21, 0.21, 1.0);
+uniform vec2 stream_pts[64];
+uniform int stream_count = 0;
+uniform vec4 path_seg[48];
+uniform float path_width[48];
+uniform int path_count = 0;
+uniform vec4 dirt_patch[16]; // centre x, centre z, radius x, radius z
+uniform int dirt_count = 0;
+uniform vec3 ambient_tint : source_color = vec3(0.62, 0.66, 0.70);
 
-varying vec3 v_world_pos;
+varying vec3 v_world;
 
 float hash21(vec2 p) {
 	p = fract(p * vec2(127.1, 311.7));
@@ -17,129 +20,99 @@ float hash21(vec2 p) {
 	return fract(p.x * p.y);
 }
 
-float snoise(vec2 p) {
+float noise(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
 	f = f * f * (3.0 - 2.0 * f);
-	float a = hash21(i);
-	float b = hash21(i + vec2(1.0, 0.0));
-	float c = hash21(i + vec2(0.0, 1.0));
-	float d = hash21(i + vec2(1.0, 1.0));
-	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+	return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+		mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
-float fbm(vec2 p) {
-	float v = 0.0;
-	v += snoise(p * 0.11) * 0.50;
-	v += snoise(p * 0.31 + vec2(7.3, 2.1)) * 0.30;
-	v += snoise(p * 0.92 + vec2(1.7, 9.4)) * 0.20;
-	return v;
-}
-
-float sd_segment(vec2 p, vec2 a, vec2 b) {
+float seg_dist(vec2 p, vec2 a, vec2 b) {
 	vec2 pa = p - a;
 	vec2 ba = b - a;
-	float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
-	return length(pa - ba * h);
+	return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0));
 }
 
-float stream_center_x(float z) {
-	return -0.6 + z * 0.25 + sin(z * 0.16) * 1.45;
+// One short painted stroke per cell, leaning at a random angle.
+float strokes(vec2 p, float density, out float tone) {
+	vec2 g = p * density;
+	vec2 id = floor(g);
+	float best = 0.0;
+	tone = 0.5;
+	for (int x = -1; x <= 1; x++) {
+		for (int y = -1; y <= 1; y++) {
+			vec2 c = id + vec2(float(x), float(y));
+			vec2 centre = c + vec2(hash21(c), hash21(c + 7.7));
+			float ang = (hash21(c + 3.3) - 0.5) * 1.8 + 1.57;
+			vec2 d = mat2(vec2(cos(ang), -sin(ang)), vec2(sin(ang), cos(ang))) * (g - centre);
+			float s = 1.0 - smoothstep(0.7, 1.0, length(d * vec2(1.6, 5.5)));
+			if (s > best) {
+				best = s;
+				tone = hash21(c + 11.0);
+			}
+		}
+	}
+	return best;
 }
 
 void vertex() {
-	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
-	vec2 p = v_world_pos.xz;
-	float n = fbm(p);
-	float fine = snoise(p * 2.4);
-	float wobble = (snoise(p * 0.22) - 0.5) * 1.25;
+	vec2 p = v_world.xz;
+	float wob = (noise(p * 0.9) - 0.5) * 0.7 + (noise(p * 2.7) - 0.5) * 0.3;
+	float big = noise(p * 0.13) * 0.6 + noise(p * 0.37 + 5.0) * 0.4;
+	float mid = noise(p * 1.1);
 
-	// Base painterly meadow grass (muted mossy olive + darker shadows + warm ochre highlights).
-	vec3 col = mix(grass_dark.rgb, grass_main.rgb, smoothstep(0.24, 0.62, n));
-	col = mix(col, grass_dry.rgb, smoothstep(0.62, 0.86, n) * 0.62);
-	col += (fine - 0.5) * 0.055;
+	vec3 grass = mix(vec3(0.44, 0.48, 0.26), vec3(0.56, 0.58, 0.32), smoothstep(0.28, 0.72, big));
+	grass = mix(grass, vec3(0.64, 0.61, 0.33), smoothstep(0.66, 0.84, noise(p * 0.22 + 20.0)) * 0.7);
+	grass *= 0.95 + mid * 0.10;
+	float tone;
+	float s = strokes(p, 2.6, tone);
+	grass = mix(grass, tone > 0.5 ? grass * 1.14 : grass * 0.83, s * 0.6);
 
-	// Subtle distant forest-edge darkening so the central ranch reads warmly.
-	float edge_dark = smoothstep(22.0, 44.0, length(p * vec2(0.82, 1.0)));
-	col = mix(col, grass_dark.rgb * 0.78, edge_dark * 0.55);
+	// Trodden earth: distance to the nearest path or bare patch.
+	float dirt = 10.0;
+	for (int i = 0; i < path_count; i++) {
+		dirt = min(dirt, seg_dist(p, path_seg[i].xy, path_seg[i].zw) - path_width[i] * 0.5);
+	}
+	for (int i = 0; i < dirt_count; i++) {
+		vec2 r = dirt_patch[i].zw;
+		dirt = min(dirt, (length((p - dirt_patch[i].xy) / r) - 1.0) * min(r.x, r.y));
+	}
+	dirt += wob;
+	vec3 earth = mix(vec3(0.69, 0.55, 0.36), vec3(0.80, 0.66, 0.45), smoothstep(0.25, 0.75, noise(p * 0.55 + 9.0)));
+	earth *= 0.94 + noise(p * 3.5) * 0.12;
+	float pebble_tone;
+	float pebble = strokes(p + 31.0, 1.7, pebble_tone) * step(0.72, pebble_tone);
+	earth = mix(earth, earth * 0.74, pebble * 0.7);
+	// A worn fringe where grass gives way to soil.
+	vec3 col = mix(grass, vec3(0.52, 0.49, 0.27), (1.0 - smoothstep(0.0, 0.55, dirt)) * 0.75);
+	col = mix(col, earth, 1.0 - smoothstep(-0.18, 0.12, dirt));
 
-	// 1. Dirt roads leading into the ranch + interior paths (smooth analytic segments).
-	float d_road = 999.0;
-	// Southwest main wagon road entering from bottom-left into Grazing Meadow gate & bridge
-	d_road = min(d_road, sd_segment(p, vec2(-42.0, 26.0), vec2(-22.0, 17.5)));
-	d_road = min(d_road, sd_segment(p, vec2(-22.0, 17.5), vec2(-15.5, 11.5)));
-	d_road = min(d_road, sd_segment(p, vec2(-15.5, 11.5), vec2(-12.2, 4.5)));
-	d_road = min(d_road, sd_segment(p, vec2(-12.2, 4.5), vec2(-7.8, 0.2)));
-	// Path from Rest Barn across Wooden Bridge into Training Grounds
-	d_road = min(d_road, sd_segment(p, vec2(-8.2, -1.8), vec2(-3.2, 1.4)));
-	d_road = min(d_road, sd_segment(p, vec2(-3.2, 1.4), vec2(4.2, 1.4)));
-	d_road = min(d_road, sd_segment(p, vec2(4.2, 1.4), vec2(10.8, -0.5)));
-	// Northeast country road winding down from the upper-right forest into the Training Grounds
-	d_road = min(d_road, sd_segment(p, vec2(32.0, -26.0), vec2(21.5, -13.5)));
-	d_road = min(d_road, sd_segment(p, vec2(21.5, -13.5), vec2(17.5, -6.5)));
-	d_road = min(d_road, sd_segment(p, vec2(17.5, -6.5), vec2(11.5, -1.2)));
-	// Southeast valley road leading out from the Training Grounds toward the bottom-right hills
-	d_road = min(d_road, sd_segment(p, vec2(12.5, 6.2), vec2(20.5, 14.0)));
-	d_road = min(d_road, sd_segment(p, vec2(20.5, 14.0), vec2(34.0, 24.5)));
+	float water = 100.0;
+	for (int i = 0; i < stream_count - 1; i++) {
+		water = min(water, seg_dist(p, stream_pts[i], stream_pts[i + 1]));
+	}
+	water += wob * 0.55;
+	col = mix(col, vec3(0.40, 0.42, 0.20), 1.0 - smoothstep(1.35, 2.1, water));
+	col = mix(col, vec3(0.42, 0.33, 0.21) * (0.9 + noise(p * 4.0) * 0.25), 1.0 - smoothstep(1.28, 1.48, water));
+	col = mix(col, vec3(0.20, 0.18, 0.13), 1.0 - smoothstep(1.06, 1.20, water));
 
-	float road_edge = 1.0 - smoothstep(1.60, 2.75, d_road + wobble * 0.42);
-	float road_core = 1.0 - smoothstep(0.95, 1.85, d_road + wobble * 0.32);
-
-	// 2. Training Grounds cleared dirt plateau (organic ellipse on the right side).
-	float d_train = length((p - vec2(11.5, -0.8)) * vec2(0.88, 1.08));
-	float d_wits_pad = length((p - vec2(9.2, 6.2)) * vec2(0.95, 1.15));
-	float train_mask = max(
-		1.0 - smoothstep(8.2, 11.4, d_train + wobble * 1.1),
-		1.0 - smoothstep(4.2, 6.4, d_wits_pad + wobble * 0.8)
-	);
-
-	// Barn courtyard worn dirt patch
-	float barn_dirt = 1.0 - smoothstep(3.2, 5.4, length((p - vec2(-8.2, -2.6)) * vec2(0.82, 1.15)) + wobble * 0.6);
-
-	float dirt_outer = clamp(max(road_edge, max(train_mask, barn_dirt)), 0.0, 1.0);
-	float dirt_inner = clamp(max(road_core, max(train_mask * 0.85, barn_dirt * 0.8)), 0.0, 1.0);
-
-	vec3 dirt_col = mix(dirt_edge.rgb, dirt_road.rgb, smoothstep(0.25, 0.78, n));
-	dirt_col += (fine - 0.5) * 0.06;
-	col = mix(col, dirt_edge.rgb * 0.94, dirt_outer * 0.75);
-	col = mix(col, dirt_col, dirt_inner * 0.92);
-
-	// Subtle wheel ruts along the outer entrance roads
-	float rut = smoothstep(0.28, 0.58, abs(d_road - 0.65)) * road_core * step(13.0, length(p));
-	col *= (1.0 - (1.0 - rut) * 0.08);
-
-	// 3. Stream riverbed & muddy rocky banks
-	float sx = stream_center_x(p.y);
-	float d_stream = abs(p.x - sx);
-	float bank_mask = 1.0 - smoothstep(1.4, 2.75, d_stream + wobble * 0.35);
-	col = mix(col, river_bank.rgb * (0.85 + fine * 0.25), bank_mask);
-
-	// Darkened wet edge right next to water
-	float wet_edge = 1.0 - smoothstep(1.15, 1.65, d_stream + wobble * 0.2);
-	col = mix(col, river_bank.rgb * 0.58, wet_edge);
-
-	ALBEDO = col;
-	ROUGHNESS = 0.95;
-	METALLIC = 0.0;
+	vec3 linear_col = pow(clamp(col, 0.0, 1.0), vec3(2.2));
+	ALBEDO = linear_col;
+	EMISSION = linear_col * pow(ambient_tint, vec3(2.2)) * 0.95;
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.0;
 }
 
 void light() {
-	float ndl = max(dot(NORMAL, LIGHT), 0.0);
-	float lit = ndl * ATTENUATION;
+	float lit = max(dot(NORMAL, LIGHT), 0.0) * ATTENUATION;
 	if (LIGHT_IS_DIRECTIONAL) {
-		float band = mix(0.56, 0.94, smoothstep(0.10, 0.38, lit));
-		vec3 shadow_col = ALBEDO * shadow_tint.rgb * 1.55;
-		vec3 lit_col = mix(shadow_col, ALBEDO * LIGHT_COLOR * band, smoothstep(0.08, 0.22, lit));
-		// Subtle hand-inked crosshatch inside cast shadows on the ground
-		float sh_mask = 1.0 - smoothstep(0.08, 0.24, lit);
-		vec2 sp = FRAGCOORD.xy;
-		float h = step(0.86, fract((sp.x + sp.y) * 0.17)) * sh_mask * 0.16;
-		DIFFUSE_LIGHT += lit_col * (1.0 - h) * 0.72;
+		DIFFUSE_LIGHT += smoothstep(0.06, 0.34, lit) * (0.86 + 0.14 * lit) * LIGHT_COLOR / PI;
 	} else {
-		float soft_lit = smoothstep(0.0, 0.9, lit) * 0.36;
-		DIFFUSE_LIGHT += ALBEDO * LIGHT_COLOR * soft_lit;
+		DIFFUSE_LIGHT += smoothstep(0.0, 0.9, lit) * 0.30 * LIGHT_COLOR / PI;
 	}
 }
