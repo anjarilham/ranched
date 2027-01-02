@@ -6,7 +6,7 @@ extends SceneTree
 const STAGE := Vector3(0, 300, 0)
 const TILE := Vector2i(240, 190)
 ## Head height and distance of the camera for each.
-const WHO := {"bramble": [1.42, 3.0], "lantern_fox": [1.56, 2.0], "drum_hopper": [1.64, 2.6], "juggler_octopus": [1.12, 2.3], "cottage_crab": [0.74, 2.3], "grumble_cloud": [1.20, 2.5], "cinder": [1.36, 2.1], "tidecoil": [1.30, 2.1], "Moss": [1.10, 2.9]}
+const WHO := {"bramble": [1.42, 3.0], "lantern_fox": [1.56, 2.0], "drum_hopper": [1.64, 2.6], "juggler_octopus": [1.12, 2.3], "cottage_crab": [0.74, 2.3], "grumble_cloud": [1.20, 2.5], "cinder": [1.08, 2.4], "tidecoil": [1.62, 2.4], "Moss": [1.10, 2.9]}
 
 var _failed := 0
 
@@ -47,7 +47,8 @@ func _run() -> void:
 			rig.face.settle()
 			camera.position = STAGE + Vector3(0, WHO[kind][0] + 0.1, WHO[kind][1] + 0.6)
 			camera.look_at(STAGE + Vector3(0.1, WHO[kind][0], 0))
-			for f in range(2):
+			# A long neck takes a moment to rise again.
+			for f in range(50 if i > 0 and names[i - 1] in ["asleep", "fainted"] else 2):
 				await process_frame
 			rig.face.settle()
 			await process_frame

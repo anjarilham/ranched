@@ -227,6 +227,29 @@ func tuft(at: String, from: Vector3, out: Vector3, long: float, wide: float, col
 	spike(at, [from, from + out * long * 0.5, from + out * long - Vector3(0, long * droop, 0)], [wide * 0.8, wide, wide * 0.62, 0.003], col, tip, 6, HIDE)
 
 
+## A flat fin, feather or leaf along a spine. `wide` is its half width from root to
+## tip, and `n` the way its flat side faces.
+func blade(at: String, points: Array, wide: Array, n: Vector3, col: Color, tip: Color, thick: float = 0.014, kind: int = HIDE) -> void:
+	var rings := (points.size() - 1) * 6
+	var first := _verts.size()
+	for r in range(rings + 1):
+		var t := float(r) / rings
+		var p := _curve(points, minf(t, 0.9999))
+		var along := (_curve(points, minf(t + 0.02, 0.9999)) - _curve(points, maxf(t - 0.02, 0.0))).normalized()
+		var side := along.cross(n).normalized()
+		var up := side.cross(along).normalized()
+		var f := t * (wide.size() - 1)
+		var w := lerpf(wide[int(f)], wide[mini(int(f) + 1, wide.size() - 1)], f - int(f))
+		_along = smoothstep(0.25, 1.0, t)
+		for q in [[-1.0, 0.0], [-0.5, 1.0], [0.5, 1.0], [1.0, 0.0], [0.5, -1.0], [-0.5, -1.0]]:
+			var out: Vector3 = (side * q[0] * 0.5 + up * q[1]).normalized() if q[1] != 0.0 else side * q[0]
+			_point(at, p + side * w * q[0] + up * thick * q[1] * (0.2 if r == rings else 1.0), out, along if r == rings else out, col.lerp(tip, _along), kind, smoothstep(-0.2, 0.2, t), 0.3 if q[1] == 0.0 else 0.0)
+	_along = 0.0
+	for r in range(rings):
+		for i in range(6):
+			_quad(first + r * 6 + i, first + r * 6 + (i + 1) % 6, first + r * 6 + 6 + (i + 1) % 6, first + r * 6 + 6 + i)
+
+
 ## A hard block with crisp edges: walls, beams, steps. `half` is half its size.
 func block(at: String, middle: Vector3, half: Vector3, col: Color, turn: Vector3 = Vector3.ZERO, kind: int = PLATE) -> void:
 	var outline := [Vector2(-half.x, -half.y), Vector2(half.x, -half.y), Vector2(half.x, half.y), Vector2(-half.x, half.y)]

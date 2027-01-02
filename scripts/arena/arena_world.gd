@@ -59,7 +59,7 @@ func finish() -> void:
 				node.light_color = Color(1.0, 0.82, 0.60)
 				node.light_energy = 0.46
 		for key in mats._cache:
-			for who in ["rival_", "bramble_", "cinder_", "tide_", "dust"]:
+			for who in ["rival_", "dust"]:
 				if str(key).begins_with(who):
 					mats._cache[key].set_shader_parameter("ambient_tint", Color(0.66, 0.62, 0.68))
 		for l in [[Vector3(0, 7.0, 3.0), 17.0, 4.6, Color(1.0, 0.80, 0.55)], [Vector3(-5, 4.5, 5), 12.0, 2.4, Color(1.0, 0.72, 0.42)], [Vector3(5, 4.5, 5), 12.0, 2.4, Color(1.0, 0.72, 0.42)]]:

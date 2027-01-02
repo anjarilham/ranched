@@ -56,6 +56,15 @@ func build(body: SculptedBody, from: String, shape: Script, top: Dictionary, mat
 	process_priority = 11
 
 
+func is_worn() -> bool:
+	return not _how.has("juggled")
+
+
+## How far up it reaches above where it is worn.
+func height() -> float:
+	return float(_how.get("above", 0.0)) + 0.90 * scale.y
+
+
 func _process(delta: float) -> void:
 	_clock += delta
 	if _how.has("juggled"):
@@ -64,7 +73,13 @@ func _process(delta: float) -> void:
 	if _how.has("above"):
 		# A cloud drifts after its owner instead of sitting still.
 		position = _base + Vector3(sin(_clock * 0.9) * 0.05, sin(_clock * 1.7) * 0.035, cos(_clock * 0.7) * 0.03)
-	for title in _bits:
+	var fires := burning(_bits.keys(), _clock, 1.0)
+	for title in fires:
+		set_bone_pose_scale(_bits[title], fires[title])
+	for title: String in _bits:
+		if title.begins_with("moon_"):
+			var at: Vector3 = _rest[title]
+			set_bone_pose_position(_bits[title], at.rotated(Vector3.UP, _clock * 0.9) + Vector3(0, sin(_clock * 1.6 + at.x * 9.0) * 0.03, 0))
 		if title == "spark":
 			# Mostly small, with a flash now and then.
 			var flash := 1.0 if fmod(_clock, 2.6) < 0.5 and fmod(_clock * 9.0, 2.0) < 1.3 else 0.45
@@ -74,6 +89,17 @@ func _process(delta: float) -> void:
 		var bit: Array = bits[title]
 		set_bone_pose_position(_bits[title], bit[0])
 		set_bone_pose_scale(_bits[title], Vector3.ONE * bit[1])
+
+
+## How large each flame is now: {name: scale}. `heat` is how well it burns.
+static func burning(titles: Array, clock: float, heat: float) -> Dictionary:
+	var out := {}
+	for title: String in titles:
+		if title.begins_with("flame_"):
+			var i := int(title.get_slice("_", 1))
+			var lick := sin(clock * 9.0 + i * 2.1) * 0.10 + sin(clock * 14.3 + i * 4.7) * 0.07
+			out[title] = Vector3(heat * (1.0 - lick * 0.35), heat * (1.0 + lick), heat * (1.0 - lick * 0.35))
+	return out
 
 
 ## Where falling drops and rising puffs of smoke are now: {name: [place, size]}.

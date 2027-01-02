@@ -25,8 +25,8 @@
 
 ## Original Starter Creatures (Step 1)
 - **Bramble** (*Cragback*): Stone-fisted ape that walks on its knuckles, with a mane of bramble leaves, thorns and berries. High Might, stubbornly loyal.
-- **Cinder** (*Embercrest*): Lean rust-and-gold crested runner with a flaming tail plume. High Agility, mischievous.
-- **Tidecoil** (*Streamwyrm*): Coiled slate-blue scaled serpent who loves napping in the Rest Barn straw. High Wits, calm and observant.
+- **Cinder** (*Embercrest*): Cheeky red squirrel with a bonfire for a tail and a glowing coal for an acorn. High Agility, mischievous.
+- **Tidecoil** (*Streamwyrm*): Old, whiskered river dragon, coiled up half asleep under a floating pearl of water. Loves napping in the Rest Barn straw. High Wits, calm and observant.
 
 ## The Lab
 Every new creature comes from the Lab, in what used to be the Old Library. It sells standard young creatures of all six species for 30 coins each. They move in at once; the ranch holds six, and several may be of one species, each with its own name and nature. The week ends when all of them have acted. With nobody left on the ranch, the Lab gives one for free.
@@ -40,7 +40,7 @@ Three species are only found there at first:
 ### Waking creatures from files
 In the Lab's back room a creature can be woken from any file on the computer, for 50 coins. Drop a file on the game window, or choose one.
 - **The kind of file leans towards a species**, about 6 times in 10: music to the Juggler Octopus, pictures to Embercrest, documents to the Cottage Crab, programs to Cragback, videos to Streamwyrm, everything else to the Grumble Cloud.
-- **Its contents decide the rest:** species, name, nature, two small swaps between stats, and its looks. A Cragback, octopus, crab or cloud may wear the colours and part of another, which the Lab does not sell: eighteen looks so far, 36 once Cinder and Tidecoil can be mixed too. Bramble passes on a crown of brambles.
+- **Its contents decide the rest:** species, name, nature, two small swaps between stats, and its looks. Any of the six may wear the colours and part of another, which the Lab does not sell: 36 looks. Bramble passes on a crown of brambles, Cinder a small bonfire and Tidecoil its pearl.
 - **Fair:** the same file gives the same creature on every computer, and works once per ranch. None gives a stronger one. Wits are never swapped, because they decide whether a creature can be told its moves.
 - **Private:** files are only read, never changed or sent anywhere. Only a fingerprint is saved, not the file's name.
 - Until the roster is final, a file may give something else after an update. Creatures already on the ranch never change.

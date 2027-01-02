@@ -23,7 +23,7 @@ G=$(ls "$LOCALAPPDATA"/Microsoft/WinGet/Packages/GodotEngine*/*console.exe)
 | Old age | `"$G" --path . -s tests/capture_farewell.gd -- <folder>` (the rules are in the sim tests) | about 25 s |
 | Fight rules | `"$G" --headless --path . -s tests/run_battle_tests.gd -- <part>` with part `rules` or a species, such as `Cragback` or `"Juggler Octopus"` | about 5 s each |
 | City | `"$G" --path . -s tests/capture_city.gd -- <folder> <part>` with part `day`, `menus`, `lab` (buying creatures, and six on the ranch), `waking` (creatures from files, about 35 s), `night` or `speed` | about 10 s each |
-| Arena | `"$G" --path . -s tests/capture_arena.gd -- <folder> <part>` with part `bramble`, `cinder`, `tidecoil`, `juggler_octopus`, `cottage_crab`, `grumble_cloud`, `moves` (every move of the octopus, crab and cloud), `ailments`, `flow` or `speed` | 15 to 45 s each |
+| Arena | `"$G" --path . -s tests/capture_arena.gd -- <folder> <part>` with part `bramble`, `cinder`, `tidecoil`, `juggler_octopus`, `cottage_crab`, `grumble_cloud`, `moves` (every move of each creature, or only of those named after it; split them over windows), `ailments`, `flow` or `speed` | 15 to 45 s each |
 | Creature shapes | `"$G" --headless --path . -s tools/bake_creatures.gd` after changing a sculpted one, then `"$G" --path . -s tests/capture_creatures.gd -- <folder>` | about 10 s each |
 | Faces | `"$G" --path . -s tests/capture_faces.gd -- <folder> [creature ...]` | about 3 s each |
 | Combined creatures | `"$G" --path . -s tests/capture_mixes.gd -- <folder> <part>` with part `sheet` (every pair) or `poses` | about 15 s each |
@@ -51,7 +51,7 @@ G=$(ls "$LOCALAPPDATA"/Microsoft/WinGet/Packages/GodotEngine*/*console.exe)
 - `scripts/title_screen.gd`: the title and its menu.
 - `scripts/main.gd`: connects the rules, the ranch, the HUD and the city. Keep it thin.
 - `scripts/ranch_*.gd`: the 3D ranch. Positions are in `ranch_layout.gd`, shapes in `ranch_builder.gd`.
-- `scripts/creature_rig.gd`: a creature's body and how it walks and rests, with Bramble, Cinder and Tidecoil. `scripts/creatures/`: the newer creatures, one file per body plan. `CreatureRig.SCULPTED` lists the detailed ones. The Lantern fox, the Drum hopper and the slim four-legged group in `light_beast.gd` are only shown in the capture scripts so far: they have no species, moves or place on the ranch yet.
+- `scripts/creature_rig.gd`: a creature's body and how it walks and rests. `scripts/creatures/`: what the creatures look like, one file each. `CreatureRig.SCULPTED` lists the detailed ones. The Lantern fox, the Drum hopper and the slim four-legged group in `light_beast.gd` are only shown in the capture scripts so far: they have no species, moves or place on the ranch yet.
 - `scripts/creature_face.gd`: every feeling a face can show, for all creatures. On the ranch `MonsterData.mood()` picks it, in a fight `ArenaFighter.feeling()` does. Add a feeling to `FEELINGS` there.
 - `scripts/city/`: the 3D city.
   - `city_layout.gd`: where everything stands, and the list of places. Start here to move or add something.
@@ -137,6 +137,8 @@ Its species names its body in `CreatureRig` (`"body"` in `SpeciesCatalog`), whic
 - `touch` and `spot` meet the first thing on their line, so aim from where nothing is in the way (a line to the crab's shell met its claws). When they meet nothing, the point flies off and the baking tool reports it.
 - The ink line has the same width at any size: something shrunk to nothing leaves a black dot. Hide it inside another shape instead.
 - The white flare check cannot work on a white creature. `capture_creatures.gd` looks at the cloud in another's colours.
+- Brows that are lowered on a round forehead sink into it, and long tufts above an eye hide it. Check `capture_faces.gd` for every feeling, not only the calm one.
+- A pose that leans the whole body pushes long necks and hopping feet into the ground. `ArenaFighter.step` treats `glides` and `hops` apart.
 - White flares on a model mean a shader took a power of a negative number: colours run slightly out of range at triangle edges. Clamp first. `capture_creatures.gd` checks for it.
 - Never use a dictionary that changes as a key in another dictionary: the lookup fails once it has changed. Give it an id.
 - `GameState.run_practice_spar` is the old one-roll fight. The balance tests still use it; the game plays `start_practice_battle`.

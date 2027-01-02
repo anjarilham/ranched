@@ -4,7 +4,7 @@ extends SceneTree
 ## reach the fight. Saves pictures along the way. Needs a window. The parts are
 ## independent, so run them side by side, except speed, which wants the computer
 ## to itself:
-## godot --path . -s tests/capture_arena.gd -- <folder> <bramble|cinder|tidecoil|juggler_octopus|cottage_crab|grumble_cloud|moves|ailments|flow|speed>
+## godot --path . -s tests/capture_arena.gd -- <folder> <bramble|cinder|tidecoil|juggler_octopus|cottage_crab|grumble_cloud|moves [creature ...]|ailments|flow|speed>
 
 ## Creature, night, and the longest to film before skipping to the end.
 const PARTS := {
@@ -16,6 +16,7 @@ const PARTS := {
 	"grumble_cloud": ["grumble_cloud", true, 40.0],
 	"speed": ["cinder", true, 25.0],
 }
+const BODIES := ["bramble", "cinder", "tidecoil", "juggler_octopus", "cottage_crab", "grumble_cloud"]
 
 var _main: Node
 var _dir := "user://arena"
@@ -125,9 +126,10 @@ func _bring(body: String) -> void:
 			_expect(bool(state.buy_creature(species)["ok"]), "%s can be bought" % species)
 
 
-## Every move of the three later creatures, one picture each.
+## Every move of every creature, one picture each, or only of those named.
 func _moves() -> void:
-	for id in ["juggler_octopus", "cottage_crab", "grumble_cloud"]:
+	var named := OS.get_cmdline_user_args().slice(2)
+	for id in (BODIES if named.is_empty() else named):
 		_bring(id)
 		_main.rng.seed = 12
 		_main._fight_in_arena()

@@ -118,6 +118,9 @@ func _apply(delta: float) -> void:
 		_turn("ear_" + side, Vector3(-back, 0, -s * back * 0.5))
 		if _joints.has("brow_" + side):
 			_joints["brow_" + side].position = _rest["brow_" + side] + Vector3(0, _now["brow"] * 0.026 * _size, 0)
+			if _joints.has("dot_" + side):
+				# A drawn brow slides down over a round forehead, not into it.
+				_joints["brow_" + side].position.z += maxf(0.0, -float(_now["brow"])) * 0.030 * _size + absf(_now["slant"]) * 0.006
 		if _joints.has("pupil_" + side):
 			_joints["pupil_" + side].scale = Vector3(_now["pupil"], _now["pupil"], 1.0)
 	var open: float = _now["jaw"]

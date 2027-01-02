@@ -5,6 +5,8 @@ extends RefCounted
 ## is. CreatureRig must have a PALETTE, a PLAN and a GIFT for each.
 const PARTS := {
 	"bramble": "crown of brambles",
+	"cinder": "bonfire",
+	"tidecoil": "floating pearl",
 	"juggler_octopus": "juggling balls",
 	"cottage_crab": "cottage",
 	"grumble_cloud": "raincloud",

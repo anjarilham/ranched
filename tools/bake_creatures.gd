@@ -4,6 +4,8 @@ extends SceneTree
 
 const SHAPES := {
 	"bramble": preload("res://scripts/creatures/bramble_shape.gd"),
+	"cinder": preload("res://scripts/creatures/cinder_shape.gd"),
+	"tidecoil": preload("res://scripts/creatures/tidecoil_shape.gd"),
 	"lantern_fox": preload("res://scripts/creatures/lantern_fox_shape.gd"),
 	"drum_hopper": preload("res://scripts/creatures/drum_hopper_shape.gd"),
 	"juggler_octopus": preload("res://scripts/creatures/juggler_octopus_shape.gd"),

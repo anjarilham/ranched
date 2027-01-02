@@ -6,6 +6,8 @@ signal activity_finished(monster_id: String)
 ## Creatures with a baked body, by kind. See tools/bake_creatures.gd.
 const SCULPTED := {
 	"bramble": preload("res://scripts/creatures/bramble_shape.gd"),
+	"cinder": preload("res://scripts/creatures/cinder_shape.gd"),
+	"tidecoil": preload("res://scripts/creatures/tidecoil_shape.gd"),
 	"lantern_fox": preload("res://scripts/creatures/lantern_fox_shape.gd"),
 	"drum_hopper": preload("res://scripts/creatures/drum_hopper_shape.gd"),
 	"juggler_octopus": preload("res://scripts/creatures/juggler_octopus_shape.gd"),
@@ -32,6 +34,10 @@ var legs: Array[Node3D] = []
 var has_arms := false
 ## It jumps along with both feet at once.
 var hops := false
+## It slithers, and does not bob as it goes.
+var glides := false
+## Above whatever it carries on its head.
+var label_height := 1.95
 ## It walks sideways on the ranch.
 var sidles := false
 var face: CreatureFace
@@ -73,10 +79,6 @@ func setup(id: String, display_name: String, kind: String, materials: RanchMater
 			SculptedBody.new().build(self, species_kind, SCULPTED[species_kind], mats, mixed_with)
 			if species_kind == "drum_hopper":
 				face.nature = {"lid": -0.14, "brow": 0.5, "slant": -0.2, "smile": 0.55}
-		"cinder":
-			_build_cinder()
-		"tidecoil":
-			_build_tidecoil()
 		_:
 			_build_other()
 
@@ -112,7 +114,7 @@ func setup(id: String, display_name: String, kind: String, materials: RanchMater
 	# Crisp creature name tag
 	name_label = Label3D.new()
 	name_label.text = display_name
-	name_label.position = Vector3(0.0, 1.95, 0.0)
+	name_label.position = Vector3(0.0, label_height, 0.0)
 	name_label.font = UiSkin.BOLD
 	name_label.font_size = 24
 	name_label.pixel_size = 0.013
@@ -249,8 +251,8 @@ func _step_walk(delta: float) -> void:
 	body_root.rotation.y = lerp_angle(body_root.rotation.y, target_yaw, minf(1.0, delta * 10.0))
 
 	# Lively walking bob & leg stride
-	body_root.position.y = absf(sin(_phase * 11.0)) * (0.46 if hops else 0.18)
-	body_root.rotation.z = 0.0 if hops else sin(_phase * 11.0) * 0.06
+	body_root.position.y = absf(sin(_phase * 11.0)) * (0.46 if hops else 0.03 if glides else 0.18)
+	body_root.rotation.z = 0.0 if hops or glides else sin(_phase * 11.0) * 0.06
 	for i in range(legs.size()):
 		legs[i].rotation.x = sin(_phase * 11.0) * 0.45 * beat(i)
 	if tail_node:
@@ -390,71 +392,3 @@ func _simple_face(at: Vector3, r: float, skin: Color, style: String, mouth: Vect
 ## For creatures with a script of their own.
 func _build_other() -> void:
 	push_error("No body for " + species_kind)
-
-
-func _build_cinder() -> void:
-	# Cinder (Embercrest): nimble weathered ivory-and-rust runner with bright ember crest and tail plume.
-	var body_mat := mats.cel("cinder_body", Color(0.76, 0.66, 0.46), 0.052, 0.09, 0.30)
-	var crest_mat := mats.cel("cinder_crest", Color(0.68, 0.29, 0.13), 0.050, 0.08, 0.30)
-	var fire_mat := mats.cel("cinder_fire", Color(0.96, 0.60, 0.14), 0.024, 0.0, 0.0, Color(1.0, 0.46, 0.10), 2.1)
-
-	# Agile upright-hunched torso
-	_part(body_root, _sphere(0.42), body_mat, Vector3(0.0, 0.72, 0.0), Vector3(15.0, 0.0, 0.0), Vector3(0.85, 1.05, 1.15))
-	_part(body_root, _box(Vector3(0.68, 0.22, 0.48)), crest_mat, Vector3(0.0, 0.96, -0.05), Vector3(-18.0, 0.0, 0.0))
-
-	# Head with swept twin crests
-	head_node = Node3D.new()
-	head_node.position = Vector3(0.0, 1.12, 0.34)
-	body_root.add_child(head_node)
-	_part(head_node, _sphere(0.30), body_mat, Vector3(0.0, 0.0, 0.08), Vector3.ZERO, Vector3(0.95, 0.88, 1.18))
-	_part(head_node, _cyl(0.02, 0.12, 0.58), crest_mat, Vector3(-0.14, 0.24, -0.10), Vector3(-42.0, 0.0, 18.0))
-	_part(head_node, _cyl(0.02, 0.12, 0.58), crest_mat, Vector3(0.14, 0.24, -0.10), Vector3(-42.0, 0.0, -18.0))
-	_simple_face(Vector3(0.150, 0.055, 0.335), 0.056, Color(0.76, 0.66, 0.46), "ember", Vector3(0, -0.095, 0.415), 0.12)
-
-	# Two agile springy legs
-	for sx in [-0.26, 0.26]:
-		var leg := Node3D.new()
-		leg.position = Vector3(sx, 0.42, 0.02)
-		body_root.add_child(leg)
-		_part(leg, _cyl(0.10, 0.13, 0.68), crest_mat, Vector3(0.0, -0.06, 0.0))
-		_part(leg, _box(Vector3(0.20, 0.12, 0.32)), body_mat, Vector3(0.0, -0.36, 0.08))
-		legs.append(leg)
-
-	# Long tail with glowing ember plume
-	tail_node = Node3D.new()
-	tail_node.position = Vector3(0.0, 0.64, -0.44)
-	body_root.add_child(tail_node)
-	_part(tail_node, _cyl(0.07, 0.14, 0.72), crest_mat, Vector3(0.0, 0.14, -0.28), Vector3(-55.0, 0.0, 0.0))
-	_part(tail_node, _cyl(0.02, 0.20, 0.48), fire_mat, Vector3(0.0, 0.44, -0.56), Vector3(-20.0, 0.0, 0.0))
-
-
-func _build_tidecoil() -> void:
-	# Tidecoil (Streamwyrm): coiled deep slate-blue serpent with pale mist belly plates and finned ears.
-	var scale_mat := mats.cel("tide_scale", Color(0.24, 0.39, 0.58), 0.046, 0.09, 0.30)
-	var belly_mat := mats.cel("tide_belly", Color(0.66, 0.75, 0.80), 0.032, 0.06, 0.22)
-	var fin_mat := mats.cel("tide_fin", Color(0.36, 0.62, 0.66), 0.028, 0.05, 0.24)
-
-	# Coiled body torus base + upright neck
-	var coil := TorusMesh.new()
-	coil.inner_radius = 0.32
-	coil.outer_radius = 0.68
-	coil.rings = 16
-	coil.ring_segments = 10
-	_part(body_root, coil, scale_mat, Vector3(0.0, 0.24, 0.0))
-	_part(body_root, _cyl(0.22, 0.29, 0.76), scale_mat, Vector3(0.0, 0.68, 0.24), Vector3(14.0, 0.0, 0.0))
-	_part(body_root, _box(Vector3(0.24, 0.64, 0.12)), belly_mat, Vector3(0.0, 0.66, 0.44), Vector3(14.0, 0.0, 0.0))
-
-	# Serpent head with side fins
-	head_node = Node3D.new()
-	head_node.position = Vector3(0.0, 1.06, 0.36)
-	body_root.add_child(head_node)
-	_part(head_node, _sphere(0.28), scale_mat, Vector3(0.0, 0.0, 0.10), Vector3.ZERO, Vector3(1.0, 0.82, 1.28))
-	_part(head_node, _box(Vector3(0.44, 0.14, 0.28)), fin_mat, Vector3(-0.28, 0.08, -0.04), Vector3(0.0, -25.0, 18.0))
-	_part(head_node, _box(Vector3(0.44, 0.14, 0.28)), fin_mat, Vector3(0.28, 0.08, -0.04), Vector3(0.0, 25.0, -18.0))
-	_simple_face(Vector3(0.155, 0.065, 0.350), 0.056, Color(0.24, 0.39, 0.58), "amber", Vector3(0, -0.085, 0.445), 0.12)
-
-	# Tail fin poking out of coil
-	tail_node = Node3D.new()
-	tail_node.position = Vector3(0.0, 0.24, -0.58)
-	body_root.add_child(tail_node)
-	_part(tail_node, _box(Vector3(0.16, 0.34, 0.44)), fin_mat, Vector3(0.0, 0.10, -0.18), Vector3(20.0, 0.0, 0.0))

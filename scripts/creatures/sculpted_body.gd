@@ -10,7 +10,14 @@ extends Skeleton3D
 ##   arm_<l,r>_<j>  arms; `hand_` marks where a ball is held, `nip_` is a pincer
 ##   dangle_<l,r>   legs that hang in the air
 ##   drop_<i>       falling rain
-## PLAN: clean (bright paint), nod (how much of a nod its head makes), swings
+##   step_<l,r>     two legs to stand and hop on
+##   tail_<j>       a chain that sways in the air or along the floor, see `tail`
+##   neck_<j>       a long neck: it rears back, lunges, and lies down to sleep
+##   ring_<k>       six parts of a coil, which ripples as it slithers
+##   flame_<i>      fire, which burns low when it is tired
+##   ear_, whisk_   <l,r>, which trail behind; `treat` is a thing in its paws
+## PLAN: hops, glides (no bobbing), tail ("up" or "floor"), juggles_at (where the
+## right hand goes to juggle), clean (bright paint), nod (how much of a nod its head makes), swings
 ## (tentacles that sway), sidles (walks sideways), hover (height), nature (see
 ## CreatureFace), bare (does not wear its own part),
 ## down (how it lies when beaten: its roll and its height) and top: where a part is worn,
@@ -40,6 +47,11 @@ var _reach := 0.0
 var _rain := 1.0
 var _float := 1.0
 var _loose := {}
+var _stir := 0.0
+var _laid := 0.0
+var _heat := 1.0
+## Turns the arms to where they juggle, left and right.
+var _arms := {}
 
 
 static func exists(kind: String) -> bool:
@@ -92,6 +104,8 @@ func build(rig: CreatureRig, kind: String, shape: Script, mats: RanchMaterials, 
 		for i in range(4):
 			rig.legs.append(_stand_in())
 	_legs = rig.legs
+	rig.hops = _plan.get("hops", rig.hops)
+	rig.glides = _plan.get("glides", false)
 	if _plan.has("down"):
 		rig.lies = _plan["down"]
 	rig.add_face(joints, 1.0)
@@ -100,6 +114,14 @@ func build(rig: CreatureRig, kind: String, shape: Script, mats: RanchMaterials, 
 	if _plan.has("top") and CreatureRig.SCULPTED[giver].get_script_constant_map().has("GIFT") and (other != "" or not _plan.has("bare")):
 		gift = SculptedGift.new()
 		gift.build(self, giver, CreatureRig.SCULPTED[giver], _plan["top"], mats.beast_in("clean", true) if clean else mats.beast())
+		if gift.is_worn():
+			rig.label_height = maxf(rig.label_height, (_plan["top"]["at"] as Vector3).y + gift.height() + 0.15)
+		elif _plan.has("juggles_at"):
+			for s in [-1.0, 1.0]:
+				var side := "l" if s < 0.0 else "r"
+				var root := pivot("arm_%s_0" % side)
+				var there: Vector3 = _plan["juggles_at"] * Vector3(s, 1, 1)
+				_arms[side] = Quaternion((pivot("hand_" + side) - root).normalized(), (there - root).normalized())
 	# After the rig, the fight poses and the face have had their say.
 	process_priority = 10
 
@@ -181,6 +203,7 @@ func _follow_plan(delta: float) -> void:
 	var nod: float = _plan.get("nod", 1.0)
 	joints["head"].rotation = _rig.head_node.rotation * nod
 	var out := is_out()
+	_trail(delta)
 	if _plan.has("hover"):
 		_float = lerpf(_float, 0.0 if out else 1.0, minf(1.0, delta * 3.0))
 		joints["body"].position = pivot("body") + Vector3(0, float(_plan["hover"]) * _float + sin(clock * 1.8) * 0.045 * _float - 0.16 * (1.0 - _float), 0)
@@ -204,6 +227,11 @@ func _follow_plan(delta: float) -> void:
 			# Hands dip as a ball lands in them.
 			var catching := sin(clock * 0.62 * TAU * 3.0 + (0.0 if s < 0.0 else PI)) * 0.07 if gift and gift.kind == "juggler_octopus" and not out else 0.0
 			joints["arm_%s_%d" % [side, j]].rotation = Vector3(_reach / parts + catching, 0, s * (sway - (0.25 if out else 0.0)))
+		if _arms.has(side):
+			var root: Node3D = joints["arm_%s_0" % side]
+			root.quaternion = Quaternion.IDENTITY.slerp(_arms[side], 0.0 if out else 1.0) * root.quaternion
+		if joints.has("step_" + side):
+			joints["step_" + side].rotation.x = _legs[3 if side == "l" else 2].rotation.x * 0.9
 		if joints.has("nip_" + side):
 			# Pincers snap shut in a blow, and click now and then.
 			var click := maxf(0.0, sin(clock * 9.0)) * 0.28 if fmod(clock + s, 3.4) < 1.05 else 0.0
@@ -211,6 +239,20 @@ func _follow_plan(delta: float) -> void:
 		if joints.has("dangle_" + side):
 			var i := 3 if side == "l" else 2
 			joints["dangle_" + side].rotation = Vector3(_legs[i].rotation.x * 0.55 + sin(clock * 1.8 + s) * 0.10 + 1.15 * (1.0 - _float), 0, s * (0.05 + 0.35 * (1.0 - _float)))
+	if joints.has("neck_0"):
+		_bend_neck(delta, out)
+	if joints.has("ring_0"):
+		_slither(delta)
+	if joints.has("flame_0"):
+		var hot: float = {"asleep": 0.45, "fainted": 0.35, "tired": 0.65, "weary": 0.65, "sulky": 0.75, "fierce": 1.25, "joyful": 1.15}.get(_rig.face.shown(), 1.0)
+		_heat = lerpf(_heat, hot, minf(1.0, delta * 3.0))
+		var fires := SculptedGift.burning(joints.keys(), clock, _heat)
+		for title in fires:
+			joints[title].scale = fires[title]
+	# What it holds goes out of sight, inside its belly, while it juggles.
+	if joints.has("treat") and not _arms.is_empty():
+		joints["treat"].scale = Vector3.ONE * 0.02
+		joints["treat"].global_position = (joints["body"] as Node3D).global_position
 	# It stops raining when it is glad, and pours when it is not.
 	var wet: float = {"happy": 0.0, "joyful": 0.0, "asleep": 0.45, "sulky": 1.25, "hurt": 1.35, "worried": 1.2}.get(_rig.face.shown(), 1.0)
 	_rain = lerpf(_rain, wet, minf(1.0, delta * 3.0))
@@ -218,6 +260,53 @@ func _follow_plan(delta: float) -> void:
 	for title in bits:
 		joints[title].position = bits[title][0]
 		joints[title].scale = Vector3.ONE * float(bits[title][1])
+
+
+## Tails, ears and whiskers lag behind what carries them.
+func _trail(delta: float) -> void:
+	var rise := (_rig.body_root.position.y - _height) / maxf(delta, 0.001)
+	_height = _rig.body_root.position.y
+	_flop = lerpf(_flop, clampf(rise * 0.10, -0.5, 0.5), minf(1.0, delta * 12.0))
+	var wag := _rig.tail_node.rotation.y
+	var j := 0
+	while joints.has("tail_%d" % j):
+		if _plan.get("tail", "up") == "floor":
+			joints["tail_%d" % j].rotation.y = sin(clock * 1.6 - j * 0.9) * 0.10 + wag * 0.35
+		else:
+			joints["tail_%d" % j].rotation = Vector3(sin(clock * 1.5 - j * 0.8) * 0.05 + _flop * 0.22, 0, sin(clock * 1.2 - j * 0.7) * 0.06 + wag * 0.25)
+		j += 1
+	for s in [-1.0, 1.0]:
+		var side := "l" if s < 0.0 else "r"
+		if joints.has("ear_" + side):
+			joints["ear_" + side].rotation.z -= _flop * s * 0.8
+		if joints.has("whisk_" + side):
+			joints["whisk_" + side].rotation = Vector3(sin(clock * 1.4 + s) * 0.10 - _flop * 0.4, 0, s * sin(clock * 1.1) * 0.10)
+
+
+## Curves like an S, leans into a blow, and sinks down over its own coil to sleep.
+func _bend_neck(delta: float, out: bool) -> void:
+	_laid = lerpf(_laid, 1.0 if out else 0.0, minf(1.0, delta * 3.5))
+	var turned := Basis.IDENTITY
+	for j in range(3):
+		var up := Vector3(sin(clock * 1.3 - j * 0.8) * 0.045 + _reach * 0.19, sin(clock * 0.9 - j * 0.7) * 0.05, sin(clock * 0.8 - j * 0.6) * 0.03)
+		var joint: Node3D = joints["neck_%d" % j]
+		joint.rotation = up.lerp(Vector3(0.22, 0, 0.80), _laid)
+		turned = turned * joint.basis
+	# The head stays level, whatever the neck does.
+	var head: Node3D = joints["head"]
+	head.quaternion = Quaternion.IDENTITY.slerp(turned.get_rotation_quaternion().inverse(), 0.55 + 0.37 * _laid) * head.quaternion
+
+
+func _slither(delta: float) -> void:
+	var busy := 0.0
+	for leg in _legs:
+		busy = maxf(busy, absf(leg.rotation.x))
+	_stir = lerpf(_stir, clampf(busy * 2.2, 0.0, 1.0), minf(1.0, delta * 5.0))
+	for k in range(6):
+		var wave := sin(clock * 10.0 - k * TAU / 3.0)
+		var rest := pivot("ring_%d" % k) - pivot("body")
+		var way := Vector3(rest.x, 0, rest.z).normalized()
+		joints["ring_%d" % k].position = rest + way * (wave * 0.060 * _stir + sin(clock * 1.6) * 0.008) + Vector3(0, maxf(0.0, wave) * 0.055 * _stir, 0)
 
 
 ## Every other foot steps together. A foot reaches out from the body, so a step is

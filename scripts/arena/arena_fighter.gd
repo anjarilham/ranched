@@ -158,6 +158,14 @@ func step(delta: float) -> void:
 			stride = sin(t * 13.0) * 0.4
 	if rig.hops and act in ["run", "walk"]:
 		want["lift"] *= 2.6
+	elif rig.glides and act in ["run", "walk", "idle"]:
+		want["lift"] = 0.0
+	if rig.glides:
+		# Its neck does the leaning: the coil stays on the ground.
+		want["lean"] *= 0.30
+		want["lift"] *= 0.20
+	elif rig.hops and act in ["strike", "push"]:
+		want["lift"] += 0.15
 	var ease_in := minf(1.0, delta * snap)
 	for k in _pose:
 		_pose[k] = lerpf(_pose[k], want[k], ease_in)
