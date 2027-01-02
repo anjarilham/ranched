@@ -39,6 +39,12 @@ const STOCK := {
 		["Petal", "Loves Spring"], ["Twiggy", "Creaks When It Laughs"], ["Willow", "Listens to Birds"], ["Sappy", "Cries at Weddings"], ["Knot", "Set in Its Ways"], ["Maple", "Sweet on Everyone"]]},
 	"Story Book": {"note": "Sharp enough to be told its moves. Fights from afar.", "names": [
 		["Folio", "Knows How It Ends"], ["Blurb", "Gives Away the Plot"], ["Quarto", "Corrects Everyone"], ["Margin", "Full of Notes"], ["Fable", "Makes Things Up"], ["Tome", "Takes Itself Seriously"]]},
+	"Tea Pot": {"note": "Spits hot tea from anywhere. Boils over easily.", "names": [
+		["Steep", "Boils Over Easily"], ["Chai", "Warm to Everyone"], ["Brew", "Never in a Hurry"], ["Assam", "Strong Opinions"], ["Dollop", "Spills Secrets"], ["Simmer", "Hums Before It Shouts"]]},
+	"Treasure Chest": {"note": "Slow and hard to hurt. Bites those who reach in.", "names": [
+		["Trove", "Does Not Share"], ["Hinges", "Creaks on Purpose"], ["Coffer", "Counts Its Coins"], ["Doubloon", "Dreams of the Sea"], ["Plunder", "Full of Surprises"], ["Hoard", "Trusts Nobody"]]},
+	"Grandfather Clock": {"note": "Sharp enough to be told its moves. Never hurries.", "names": [
+		["Tock", "Always on Time"], ["Horace", "Tells Long Stories"], ["Chimes", "Loud on the Hour"], ["Noon", "Naps at Twelve"], ["Tempus", "Older and Wiser"], ["Pendle", "Will Not Be Rushed"]]},
 }
 
 

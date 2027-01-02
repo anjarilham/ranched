@@ -411,6 +411,25 @@ func make_shot(look: String) -> MeshInstance3D:
 		"petals":
 			for i in range(12):
 				b.rock(kind, _xf(_round(TAU * i / 12.0 * 2.0, 0.22 + 0.08 * (i % 5), 0.24 * (i % 3) - 0.24) + Vector3(0, 0, -0.17 * i)), Vector3(0.21, 0.08, 0.16), Color(0.98, 0.62, 0.74).lightened(0.12 * (i % 3)), i, 0.10)
+		"tea":
+			for i in range(4):
+				b.rock(kind, _xf(Vector3(0, 0, -i * 0.34)), Vector3.ONE * (0.30 - i * 0.055), Color(0.90, 0.58, 0.16).lightened(i * 0.14), i + 3, 0.10)
+		"boil":
+			# Boiling over: drops in all directions, and steam between them.
+			for i in range(22):
+				var at := _round(TAU * i / 22.0 * 3.0, 0.20 + 0.15 * (i % 5), 0.30 * (i % 4) - 0.40) + Vector3(0, 0, -0.07 * i)
+				var steam := i % 4 == 3
+				b.rock(kind, _xf(at), Vector3.ONE * (0.25 if steam else 0.12 + 0.045 * (i % 3)), Color(0.96, 0.95, 0.92) if steam else Color(0.90, 0.58, 0.16).lightened(0.14 * (i % 3)), i + 3, 0.08)
+		"coin", "coins":
+			for i in range(3 if look == "coin" else 16):
+				var at := Vector3(0.22 * (i - 1), 0.16 * (i % 2), -0.20 * i) if look == "coin" else _round(TAU * i / 16.0 * 3.0, 0.30 + 0.13 * (i % 4), 0.30 * (i % 3) - 0.30) + Vector3(0, 0, -0.07 * i)
+				var turn := Transform3D(Basis.from_euler(Vector3(0.9 + 0.5 * i, 0.4 * i, 0)), at)
+				b.cylinder(kind, turn, 0.17, 0.17, 0.05, 12, Color(0.99, 0.79, 0.28))
+				b.cylinder(kind, turn, 0.11, 0.11, 0.07, 10, Color(1.0, 0.90, 0.52))
+		"chime":
+			# Rings of sound, one behind the other.
+			for i in range(3):
+				b.torus(kind, _xf(Vector3(0, 0, -0.34 * i)), 0.50 - 0.13 * i, 0.055, 20, 6, Color(0.95, 0.74, 0.32).lightened(0.18 * i))
 		"page", "pages":
 			# One loose page, or a whole chapter.
 			for i in range(1 if look == "page" else 9):

@@ -8,7 +8,7 @@ const FIGHTS := 120
 const RIVALS := ["Moss", "Grit", "Craglord"]
 var _passed := 0
 var _failed := 0
-var _species: Array = ["Cragback", "Embercrest", "Streamwyrm", "Juggler Octopus", "Cottage Crab", "Grumble Cloud", "Dough Pup", "Little Raptor", "Barn Chick", "Pond Frog", "Boxing Hare", "Blossom Tree", "Story Book"]
+var _species: Array = ["Cragback", "Embercrest", "Streamwyrm", "Juggler Octopus", "Cottage Crab", "Grumble Cloud", "Dough Pup", "Little Raptor", "Barn Chick", "Pond Frog", "Boxing Hare", "Blossom Tree", "Story Book", "Tea Pot", "Treasure Chest", "Grandfather Clock"]
 
 
 func _init() -> void:
@@ -54,7 +54,7 @@ func _test_gates() -> void:
 		with_gaps += 1 if bands.size() < 3 else 0
 	_expect(with_gaps >= 2 and with_gaps < BattleMoves.SETS.size(), "some creatures have a distance with no moves, some do not")
 	# Left helpless, a creature goes where it can do something.
-	for pair in [["Cragback", 5.0, "far"], ["Streamwyrm", 1.0, "close"], ["Juggler Octopus", 1.0, "close"], ["Grumble Cloud", 5.0, "far"], ["Little Raptor", 5.0, "far"], ["Pond Frog", 1.0, "close"], ["Boxing Hare", 5.0, "far"], ["Blossom Tree", 5.0, "far"]]:
+	for pair in [["Cragback", 5.0, "far"], ["Streamwyrm", 1.0, "close"], ["Juggler Octopus", 1.0, "close"], ["Grumble Cloud", 5.0, "far"], ["Little Raptor", 5.0, "far"], ["Pond Frog", 1.0, "close"], ["Boxing Hare", 5.0, "far"], ["Blossom Tree", 5.0, "far"], ["Grandfather Clock", 5.0, "far"]]:
 		var out := 0
 		for i in range(60):
 			var h := Battle.create(_monster(pair[0]), _monster("Cup Rival"), i)
@@ -213,7 +213,7 @@ func _test_ailments() -> void:
 	print("  orders understood: %d%%, rattled %d%%" % [heard[""] / 2, heard["rattled"] / 2])
 	_expect(far["slowed"] < far[""] - 0.6 and heard["rattled"] < heard[""] - 50, "slowed and rattled do what they say")
 	# Nature and traits.
-	for pair in [["Cragback", "stunned"], ["Embercrest", "burning"], ["Streamwyrm", "rattled"], ["Juggler Octopus", "slowed"], ["Grumble Cloud", "rooted"], ["Barn Chick", "rattled"], ["Pond Frog", "burning"], ["Blossom Tree", "rooted"]]:
+	for pair in [["Cragback", "stunned"], ["Embercrest", "burning"], ["Streamwyrm", "rattled"], ["Juggler Octopus", "slowed"], ["Grumble Cloud", "rooted"], ["Barn Chick", "rattled"], ["Pond Frog", "burning"], ["Blossom Tree", "rooted"], ["Tea Pot", "burning"], ["Grandfather Clock", "slowed"]]:
 		_expect(not _pair(pair[0]).afflict(0, pair[1]), "%s cannot be %s" % pair)
 	var plain := BattleAilments.seconds_for(_monster("Cup Rival"), "slowed")
 	_expect(BattleAilments.seconds_for(_monster("Embercrest", {"will": 8}), "slowed") < plain * 0.6, "Quickfoot shakes off slowing")

@@ -18,6 +18,9 @@ const SHAPES := {
 	"boxing_hare": preload("res://scripts/creatures/boxing_hare_shape.gd"),
 	"blossom_tree": preload("res://scripts/creatures/blossom_tree_shape.gd"),
 	"story_book": preload("res://scripts/creatures/story_book_shape.gd"),
+	"tea_pot": preload("res://scripts/creatures/tea_pot_shape.gd"),
+	"treasure_chest": preload("res://scripts/creatures/treasure_chest_shape.gd"),
+	"grandfather_clock": preload("res://scripts/creatures/grandfather_clock_shape.gd"),
 }
 
 

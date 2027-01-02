@@ -20,12 +20,16 @@ const SCULPTED := {
 	"boxing_hare": preload("res://scripts/creatures/boxing_hare_shape.gd"),
 	"blossom_tree": preload("res://scripts/creatures/blossom_tree_shape.gd"),
 	"story_book": preload("res://scripts/creatures/story_book_shape.gd"),
+	"tea_pot": preload("res://scripts/creatures/tea_pot_shape.gd"),
+	"treasure_chest": preload("res://scripts/creatures/treasure_chest_shape.gd"),
+	"grandfather_clock": preload("res://scripts/creatures/grandfather_clock_shape.gd"),
 }
 
 ## How big each body is beside the others. Sculpt them all at one size: this is
 ## put on afterwards. Only looks: reach and speed are the same for all.
 const SIZES := {"cinder": 0.55, "juggler_octopus": 0.70, "grumble_cloud": 0.80, "cottage_crab": 0.95, "tidecoil": 1.30, "bramble": 1.45,
-	"barn_chick": 0.48, "pond_frog": 0.72, "little_raptor": 0.95, "dough_pup": 1.40, "boxing_hare": 0.86, "blossom_tree": 1.25, "story_book": 0.64}
+	"barn_chick": 0.48, "pond_frog": 0.72, "little_raptor": 0.95, "dough_pup": 1.40, "boxing_hare": 0.86, "blossom_tree": 1.25, "story_book": 0.64,
+	"tea_pot": 0.66, "treasure_chest": 0.92, "grandfather_clock": 1.15}
 ## The scale of a grown creature of size 1, and of a young one.
 const GROWN := 1.18
 const YOUNG := 0.98

@@ -15,6 +15,8 @@ extends Skeleton3D
 ##   neck_<j>       a long neck: it rears back, lunges, and lies down to sleep
 ##   ring_<k>       six parts of a coil, which ripples as it slithers
 ##   flame_<i>      fire, which burns low when it is tired
+##   hatch          a lid that opens as far as the `jaw` does, but upwards
+##   pendulum       swings once a second, and stops when it sleeps
 ##   ear_, whisk_   <l,r>, which trail behind; `treat` is a thing in its paws
 ## PLAN: hops, glides (no bobbing), tail ("up" or "floor"), juggles_at (where the
 ## right hand goes to juggle), clean (bright paint), nod (how much of a nod its head makes), swings
@@ -51,6 +53,7 @@ var _loose := {}
 var _stir := 0.0
 var _laid := 0.0
 var _heat := 1.0
+var _ticking := 1.0
 ## How far each fist is out, for those that box, and whose turn it is.
 var _punch := {"l": 0.0, "r": 0.0}
 var _lead := "l"
@@ -251,6 +254,11 @@ func _follow_plan(delta: float) -> void:
 		if joints.has("dangle_" + side):
 			var i := 3 if side == "l" else 2
 			joints["dangle_" + side].rotation = Vector3(_legs[i].rotation.x * 0.55 + sin(clock * 1.8 + s) * 0.10 + 1.15 * (1.0 - _float), 0, s * (0.05 + 0.35 * (1.0 - _float)))
+	if joints.has("hatch"):
+		joints["hatch"].rotation.x = -maxf(0.0, joints["jaw"].rotation.x) * 1.15
+	if joints.has("pendulum"):
+		_ticking = lerpf(_ticking, 0.0 if out else 1.0, minf(1.0, delta * 2.0))
+		joints["pendulum"].rotation.z = sin(clock * PI) * 0.24 * _ticking
 	if joints.has("neck_0"):
 		_bend_neck(delta, out)
 	if joints.has("ring_0"):

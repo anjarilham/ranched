@@ -115,6 +115,27 @@ const SETS := {
 		{"id": "loose_page", "name": "Loose Page", "band": "far", "kind": "shot", "cost": 18, "power": 9.0, "knock": 0.5, "windup": 0.38, "look": "page"},
 		{"id": "plot_twist", "name": "Plot Twist", "band": "far", "kind": "shot", "cost": 55, "power": 38.0, "knock": 2.6, "windup": 0.75, "look": "pages", "ailment": "rattled"},
 	],
+	# Tea at every distance, and steam for whoever leans over it.
+	"Tea Pot": [
+		{"id": "steam_hiss", "name": "Steam Hiss", "band": "close", "kind": "strike", "cost": 22, "power": 10.0, "knock": 3.0, "windup": 0.35, "look": "roar"},
+		{"id": "hot_splash", "name": "Hot Splash", "band": "mid", "kind": "shot", "cost": 21, "power": 10.0, "knock": 0.6, "windup": 0.35, "look": "tea", "ailment": "burning"},
+		{"id": "long_pour", "name": "Long Pour", "band": "far", "kind": "shot", "cost": 19, "power": 9.0, "knock": 0.5, "windup": 0.40, "look": "tea"},
+		{"id": "boil_over", "name": "Boil Over", "band": "mid", "kind": "shot", "cost": 55, "power": 37.0, "knock": 2.4, "windup": 0.75, "look": "boil", "ailment": "burning"},
+	],
+	# A mouth with a lock on it, and plenty to throw.
+	"Treasure Chest": [
+		{"id": "lid_snap", "name": "Lid Snap", "band": "close", "kind": "strike", "cost": 16, "power": 9.5, "knock": 0.6, "windup": 0.30, "look": "bite"},
+		{"id": "chest_hop", "name": "Chest Hop", "band": "mid", "kind": "leap", "cost": 25, "power": 11.0, "knock": 1.8, "windup": 0.45, "look": "slam"},
+		{"id": "coin_toss", "name": "Coin Toss", "band": "far", "kind": "shot", "cost": 18, "power": 8.5, "knock": 0.4, "windup": 0.40, "look": "coin"},
+		{"id": "jackpot", "name": "Jackpot", "band": "mid", "kind": "shot", "cost": 55, "power": 38.0, "knock": 2.8, "windup": 0.75, "look": "coins", "ailment": "stunned"},
+	],
+	# Everything in its own time.
+	"Grandfather Clock": [
+		{"id": "pendulum_swing", "name": "Pendulum Swing", "band": "close", "kind": "strike", "cost": 18, "power": 10.0, "knock": 2.0, "windup": 0.32, "look": "spin"},
+		{"id": "tick_tock", "name": "Tick Tock", "band": "mid", "kind": "shot", "cost": 20, "power": 9.5, "knock": 0.5, "windup": 0.40, "look": "chime", "ailment": "slowed"},
+		{"id": "spring_forward", "name": "Spring Forward", "band": "mid", "kind": "rush", "cost": 25, "power": 11.0, "knock": 1.2, "windup": 0.45, "look": "horn"},
+		{"id": "strike_twelve", "name": "Strike Twelve", "band": "close", "kind": "strike", "cost": 55, "power": 40.0, "knock": 3.0, "windup": 0.75, "look": "roar", "ailment": "stunned"},
+	],
 	"Moss": [
 		{"id": "tusk_hook", "name": "Tusk Hook", "band": "close", "kind": "strike", "cost": 16, "power": 9.5, "knock": 1.0, "windup": 0.35, "look": "horn"},
 		{"id": "moss_roll", "name": "Moss Roll", "band": "mid", "kind": "rush", "cost": 24, "power": 9.5, "knock": 0.8, "windup": 0.45, "look": "spin", "ailment": "rooted"},
@@ -161,10 +182,13 @@ const PART_MOVES := {
 	"boxing_hare": {"id": "left_hook", "name": "Left Hook", "band": "close", "kind": "strike", "cost": 16, "power": 9.5, "knock": 1.0, "windup": 0.22, "look": "horn"},
 	"blossom_tree": {"id": "petal_puff", "name": "Petal Puff", "band": "mid", "kind": "shot", "cost": 20, "power": 9.5, "knock": 1.2, "windup": 0.40, "look": "petals"},
 	"story_book": {"id": "paper_dart", "name": "Paper Dart", "band": "far", "kind": "shot", "cost": 18, "power": 9.0, "knock": 0.5, "windup": 0.36, "look": "page"},
+	"tea_pot": {"id": "tea_spray", "name": "Tea Spray", "band": "mid", "kind": "shot", "cost": 20, "power": 9.5, "knock": 0.5, "windup": 0.38, "look": "tea", "ailment": "burning"},
+	"treasure_chest": {"id": "spare_change", "name": "Spare Change", "band": "far", "kind": "shot", "cost": 18, "power": 9.0, "knock": 0.4, "windup": 0.38, "look": "coin"},
+	"grandfather_clock": {"id": "quarter_chime", "name": "Quarter Chime", "band": "mid", "kind": "shot", "cost": 20, "power": 9.5, "knock": 0.8, "windup": 0.40, "look": "chime", "ailment": "slowed"},
 }
 
 ## Where each kind of creature likes to fight.
-const FAVOURITE_BAND := {"Cragback": "close", "Embercrest": "mid", "Streamwyrm": "far", "Juggler Octopus": "mid", "Cottage Crab": "close", "Grumble Cloud": "mid", "Dough Pup": "close", "Little Raptor": "close", "Barn Chick": "close", "Pond Frog": "mid", "Boxing Hare": "close", "Blossom Tree": "close", "Story Book": "far", "Moss": "close", "Grit": "far", "Craglord": "close", "": "close"}
+const FAVOURITE_BAND := {"Cragback": "close", "Embercrest": "mid", "Streamwyrm": "far", "Juggler Octopus": "mid", "Cottage Crab": "close", "Grumble Cloud": "mid", "Dough Pup": "close", "Little Raptor": "close", "Barn Chick": "close", "Pond Frog": "mid", "Boxing Hare": "close", "Blossom Tree": "close", "Story Book": "far", "Tea Pot": "mid", "Treasure Chest": "close", "Grandfather Clock": "close", "Moss": "close", "Grit": "far", "Craglord": "close", "": "close"}
 
 
 static func set_name(monster: MonsterData) -> String:

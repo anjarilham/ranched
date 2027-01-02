@@ -378,6 +378,8 @@ func _show_shots() -> void:
 			node.rotation.x = t * 9.0
 		elif look in ["page", "pages"]:
 			node.rotation = Vector3(0.55 + sin(t * 9.0) * 0.35, node.rotation.y + t * 7.0, 0.5)
+		elif look in ["coin", "coins"]:
+			node.rotation.x = t * 11.0
 		elif look == "petals":
 			node.rotation.z = t * 6.0
 		if look == "thunder":
@@ -391,7 +393,7 @@ func _show_shots() -> void:
 			if node.position.distance_to(mouth) > 0.1:
 				node.look_at(mouth)
 			(node.get_child(0) as Node3D).scale.z = maxf(0.01, node.position.distance_to(mouth))
-		elif look in ["balls", "pages"]:
+		elif look in ["balls", "pages", "coins", "boil"]:
 			node.scale = Vector3.ONE * lerpf(0.7, 1.25, t)
 		elif look != "wave":
 			node.scale = Vector3.ONE * clampf(float(s["move"]["power"]) / 11.0, 0.8, 2.6)
@@ -405,6 +407,8 @@ func _show_shots() -> void:
 					world.trail(node.position, Color(1.0, 0.86, 0.34), true)
 				"smoke":
 					world.trail(node.position - Vector3(0, 0.3, 0), Color(0.78, 0.76, 0.78), false)
+				"tea", "boil":
+					world.trail(node.position - Vector3(0, 0.3, 0), Color(0.93, 0.92, 0.90), false)
 				"water", "wave":
 					world.trail(node.position - Vector3(0, 0.5, 0), Color(0.62, 0.84, 0.90), false)
 
