@@ -1,7 +1,7 @@
 class_name Combining
 extends RefCounted
 ## Two creatures become one new one: the body of the first, in the colours of
-## the second and with its signature part. Both are gone for good, at any age.
+## the second and with its signature part and the move that goes with it. Both are gone for good, at any age.
 ## Nothing to do with Retirement, but what the two have learned is shared out by
 ## the same measure, so that it levels off over the generations.
 
@@ -32,11 +32,21 @@ static func child(body: MonsterData, giver: MonsterData, here: Array, gone: Arra
 	var m := MonsterData.create({
 		"species": body.species, "display_name": who[0], "personality": who[1], "bond": 28,
 		"mixed_with": "" if look == body.body() else look,
+		"learned_move": "" if look == body.body() else BattleMoves.PART_MOVES[look]["id"],
 	})
 	for parent in [body, giver]:
 		Retirement.give(Retirement.gift_of(parent), m)
 	m.generation = maxi(body.generation, giver.generation) + 1
 	return m
+
+
+## The move that came with the part, in words, or "".
+static func describe_move(m: MonsterData) -> String:
+	var change := BattleMoves.swap(m)
+	if change.is_empty():
+		return ""
+	var new: Dictionary = change["new"]
+	return "With its %s comes %s, %s, instead of %s." % [SpeciesCatalog.PARTS[look_of(m)], new["name"], {"close": "a close move", "mid": "a move for mid range", "far": "a move from afar"}[new["band"]], change["old"]["name"]]
 
 
 ## What the two hand down together, in words, or "".

@@ -23,7 +23,7 @@ G=$(ls "$LOCALAPPDATA"/Microsoft/WinGet/Packages/GodotEngine*/*console.exe)
 | Old age | `"$G" --path . -s tests/capture_farewell.gd -- <folder>` (the rules are in the sim tests) | about 25 s |
 | Fight rules | `"$G" --headless --path . -s tests/run_battle_tests.gd -- <part>` with part `rules` or a species, such as `Cragback` or `"Juggler Octopus"` | about 5 s each |
 | City | `"$G" --path . -s tests/capture_city.gd -- <folder> <part>` with part `day`, `menus`, `lab` (buying creatures, and six on the ranch), `waking` (creatures from files, about 35 s), `combining`, `combining_six` (on a full ranch), `night` or `speed` | about 10 s each |
-| Arena | `"$G" --path . -s tests/capture_arena.gd -- <folder> <part>` with part `bramble`, `cinder`, `tidecoil`, `juggler_octopus`, `cottage_crab`, `grumble_cloud`, `moves` (every move of each creature, or only of those named after it; split them over windows), `ailments`, `flow` or `speed` | 15 to 45 s each |
+| Arena | `"$G" --path . -s tests/capture_arena.gd -- <folder> <part>` with part `bramble`, `cinder`, `tidecoil`, `juggler_octopus`, `cottage_crab`, `grumble_cloud`, `moves` (every move of each creature, or only of those named after it; split them over windows), `learned` (the move that comes with each part, or only of the givers named), `ailments`, `flow` or `speed` | 15 to 45 s each |
 | Creature shapes | `"$G" --headless --path . -s tools/bake_creatures.gd` after changing a sculpted one, then `"$G" --path . -s tests/capture_creatures.gd -- <folder>` | about 10 s each |
 | Faces | `"$G" --path . -s tests/capture_faces.gd -- <folder> [creature ...]` | about 3 s each |
 | Combined creatures | `"$G" --path . -s tests/capture_mixes.gd -- <folder> <part>` with part `sheet` (every pair) or `poses` | about 15 s each |
@@ -116,6 +116,8 @@ Its species names its body in `CreatureRig` (`"body"` in `SpeciesCatalog`), whic
 1. Add it to its species in `BattleMoves.SETS`. Keep the signature move last. A set may leave a distance empty: that is what makes a creature a close or far fighter.
    Name it after what the creature's body can do: no horn moves for a creature without horns.
 2. Pick a `look` that exists, or add one: shots are drawn in `ArenaWorld.make_shot`, other moves in `ArenaScreen._show_fighter`.
+
+A part that is passed on by combining brings its own move: `BattleMoves.PART_MOVES`, one for each body in `SpeciesCatalog.PARTS`. Keep it about as strong as a small move. `BattleMoves.swap` decides which one it replaces, and the fight tests try every pair. Only `Combining` gives it (`MonsterData.learned_move`): creatures woken from files have the looks without the move, because no file may give a stronger one. Always ask `BattleMoves.moves_of` for a creature's moves, never `SETS`.
 
 ### Adding an ailment
 1. Add it to `BattleAilments.ALL`, and give creatures or traits that resist it in `IMMUNE` or `SHAKES_OFF`.

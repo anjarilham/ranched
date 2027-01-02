@@ -434,6 +434,37 @@ func make_shot(look: String) -> MeshInstance3D:
 	return node
 
 
+## Brambles that shoot up in a ring around a creature, and sink back.
+func thorns(p: Vector3) -> void:
+	var b := MeshBatch.new()
+	for i in range(13):
+		var a := TAU * i / 13.0
+		var far := 1.15 + 0.35 * (i % 2)
+		var foot := _round(a, far * 0.72)
+		var tip := _round(a + 0.12, far + 0.55, 0.85 + 0.35 * (i % 3))
+		var along := (tip - foot).normalized()
+		var side := along.cross(Vector3.UP).normalized()
+		var turn := Basis(side, along, side.cross(along))
+		b.cylinder("flat", Transform3D(turn, (foot + tip) * 0.5), 0.015, 0.13, foot.distance_to(tip), 7, Color(0.34, 0.24, 0.14))
+		for k in range(3):
+			var at := foot.lerp(tip, 0.25 + k * 0.22)
+			b.cylinder("flat", Transform3D(turn * Basis(Vector3.BACK, 1.3 if k % 2 == 0 else -1.3), at + side * (0.10 if k % 2 == 0 else -0.10) * -1.0), 0.005, 0.055, 0.24, 5, Color(0.88, 0.82, 0.62))
+		b.rock("flat", _xf(foot.lerp(tip, 0.55) + Vector3(0, 0.06, 0)), Vector3(0.20, 0.08, 0.16), Color(0.42, 0.58, 0.20), i, 0.1)
+		if i % 3 == 0:
+			b.rock("flat", _xf(foot.lerp(tip, 0.8)), Vector3.ONE * 0.09, Color(0.84, 0.16, 0.16), i, 0.0)
+	var node := MeshInstance3D.new()
+	node.mesh = b.commit_mesh("flat")
+	node.material_override = mats.painted("flat")
+	add_child(node)
+	node.position = p
+	node.scale = Vector3(0.6, 0.05, 0.6)
+	var t := node.create_tween()
+	t.tween_property(node, "scale", Vector3.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_interval(0.35)
+	t.tween_property(node, "scale", Vector3(0.8, 0.02, 0.8), 0.25)
+	t.tween_callback(node.queue_free)
+
+
 ## What an ailment looks like on a creature, built around its feet.
 func make_ailment(id: String) -> Node3D:
 	var b := MeshBatch.new()

@@ -20,9 +20,11 @@ func _init() -> void:
 		_test_gates()
 		_test_orders()
 		_test_ailments()
+		_test_swaps()
 	if part != "rules":
 		_test_whole_fights()
 		_test_positioning_matters()
+		_test_learned_moves()
 	print("BATTLE_TESTS_SUMMARY passed=%d failed=%d" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
 
@@ -78,6 +80,50 @@ func _test_gates() -> void:
 	_expect(b.usable_moves(0).is_empty(), "from afar Bramble can do nothing")
 	b.fighters[0].state = "winded"
 	_expect(b.usable_moves(0).is_empty(), "a winded creature can do nothing")
+
+
+## Every body with every other's move: still four, and still itself.
+func _test_swaps() -> void:
+	for species in _species:
+		var own: Array = BattleMoves.SETS[species]
+		for body in BattleMoves.PART_MOVES:
+			if body == SpeciesCatalog.SPECIES[species]["body"]:
+				continue
+			var m := _monster(species, {"learned_move": BattleMoves.PART_MOVES[body]["id"]})
+			var moves := BattleMoves.moves_of(m)
+			var kept := moves.filter(func(x: Dictionary) -> bool: return own.has(x))
+			var bands := moves.map(func(x: Dictionary) -> String: return x["band"])
+			_expect(moves.size() == 4 and kept.size() == 3 and moves.has(BattleMoves.PART_MOVES[body]), "%s learns the move of %s for one of its own" % [species, body])
+			_expect(moves[3] == own[3] and bands.has(BattleMoves.favourite_band(m)), "%s keeps its signature, and a move where it likes to be" % species)
+			_expect(own.all(func(x: Dictionary) -> bool: return bands.has(x["band"])), "%s with the move of %s loses no distance" % [species, body])
+	for move in BattleMoves.PART_MOVES.values():
+		_expect(not move.has("ailment") or BattleAilments.ALL.has(move["ailment"]), "%s names a real ailment" % move["id"])
+	_expect(BattleMoves.PART_MOVES.keys() == SpeciesCatalog.PARTS.keys(), "every part has its move")
+	_expect(BattleMoves.moves_of(_monster("Cragback", {"learned_move": "no such move"})) == BattleMoves.SETS["Cragback"], "a move nobody knows any more changes nothing")
+
+
+## The learned moves are used, and make no creature hopeless or unbeatable.
+func _test_learned_moves() -> void:
+	for species in _species:
+		var words := []
+		for body in [""] + BattleMoves.PART_MOVES.keys():
+			if body == SpeciesCatalog.SPECIES[species]["body"]:
+				continue
+			var id: String = "" if body == "" else BattleMoves.PART_MOVES[body]["id"]
+			var won := 0
+			var used := 0
+			for i in range(FIGHTS):
+				var b := Battle.create(_monster(species, {"learned_move": id}), _monster("Cup Rival", {"display_name": RIVALS[i % 3], "might": 9, "agility": 8, "wits": 8}), i * 13 + 5)
+				while not b.over:
+					b.step(1.0 / 30.0)
+					for e in b.take_events():
+						used += 1 if e["type"] == "windup" and e["move"]["id"] == id else 0
+				won += 1 if b.winner == 0 else 0
+			words.append("%s %d%% (used %.1f)" % [id if id != "" else "plain", won * 100 / FIGHTS, used / float(FIGHTS)])
+			_expect(won * 100 / FIGHTS in range(20, 81), "%s with %s is neither hopeless nor unbeatable: %d%%" % [species, id, won * 100 / FIGHTS])
+			# A creature that keeps away from that distance by nature needs it seldom.
+			_expect(id == "" or used > FIGHTS / 10, "%s uses %s" % [species, id])
+		print("  %s with a learned move wins: %s" % [species, ", ".join(words)])
 
 
 func _test_orders() -> void:

@@ -451,6 +451,7 @@ func _test_combining() -> void:
 	var seen := state.preview_combining("bramble", pip)
 	_assert(JSON.stringify(SaveFile.pack(state)) == before, "A refusal and a preview change nothing")
 	_assert(seen.species == "Cragback" and seen.mixed_with == "juggler_octopus" and state.preview_combining(pip, "bramble").mixed_with == "bramble", "The first gives the body, the second its looks")
+	_assert(seen.learned_move == "spare_ball" and Combining.describe_move(seen) == "With its juggling balls comes Spare Ball, a move from afar, instead of Knuckle Jab.", "and the move of its part: " + Combining.describe_move(seen))
 	_assert(seen.display_name == "Thistle" and seen.age_weeks == 1 and seen.generation == 2, "It is young, and someone new")
 	var bought := MonsterData.create({"species": "Cragback"})
 	_assert(seen.might == bought.might and seen.vigor == bought.vigor and seen.traits == bought.traits, "Two who never learned anything hand nothing down")
@@ -480,10 +481,11 @@ func _test_combining() -> void:
 	_assert(state.week == 1 and state.pending_monster_ids() == [m.id] and state.active_monster_id == m.id, "The newcomer still has this week's work to do")
 	state.perform_week_action("rest", rng)
 	_assert(state.week == 2, "and then the week ends")
+	_assert(Waking.wake({"species": "Cragback", "mixed_with": "cinder", "name": "Fig", "nature": "", "swaps": []}, []).learned_move == "", "Files give looks, but no moves")
 	# What it passes on is what it shows, not what its own kind has.
 	_assert(state.preview_combining("cinder", m.id).mixed_with == "juggler_octopus" and state.preview_combining(m.id, "cinder").mixed_with == "cinder", "Borrowed looks are passed on")
 	var back := MonsterData.create({"species": "Juggler Octopus", "display_name": "Dot"})
-	_assert(Combining.child(back, m, ["Dot"], []).mixed_with == "", "Its own looks coming back make it plain again")
+	_assert(Combining.child(back, m, ["Dot"], []).mixed_with == "" and Combining.child(back, m, ["Dot"], []).learned_move == "", "Its own looks coming back make it plain again, with its own moves")
 	# A full ranch may combine, even one where every name of a kind is taken.
 	state = GameState.create_default()
 	for id in state.monster_order.duplicate():

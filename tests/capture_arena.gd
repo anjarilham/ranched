@@ -4,7 +4,7 @@ extends SceneTree
 ## reach the fight. Saves pictures along the way. Needs a window. The parts are
 ## independent, so run them side by side, except speed, which wants the computer
 ## to itself:
-## godot --path . -s tests/capture_arena.gd -- <folder> <bramble|cinder|tidecoil|juggler_octopus|cottage_crab|grumble_cloud|moves [creature ...]|ailments|flow|speed>
+## godot --path . -s tests/capture_arena.gd -- <folder> <bramble|cinder|tidecoil|juggler_octopus|cottage_crab|grumble_cloud|moves [creature ...]|learned [giver ...]|ailments|flow|speed>
 
 ## Creature, night, and the longest to film before skipping to the end.
 const PARTS := {
@@ -43,6 +43,8 @@ func _run() -> void:
 		await _flow()
 	elif _part == "moves":
 		await _moves()
+	elif _part == "learned":
+		await _learned()
 	elif _part == "ailments":
 		await _ailments()
 	else:
@@ -137,20 +139,45 @@ func _moves() -> void:
 		await _until(func() -> bool: return arena.live)
 		var f := arena.battle.fighters[0]
 		for m in f.moves:
-			var half: float = {"close": 1.3, "mid": 2.6, "far": 4.0}[m["band"]]
-			for who in range(2):
-				var b := arena.battle.fighters[who]
-				b.health = b.max_health
-				b.energy = 100.0
-				b.ailment = ""
-				b.ailment_rest = 99.0
-				b.enter("free" if who == 0 else "winded", 9.0)
-				b.pos = Vector2(-half if who == 0 else half, 0)
-			arena.battle._begin(0, m)
-			await _until(func() -> bool: return f.state == "strike")
-			await create_timer(0.08 if m["kind"] == "strike" else 0.34 if m["look"] in ["thunder", "balls"] else 0.16).timeout
-			await _save("moves_%s_%s" % [id, m["id"]])
-			await create_timer(0.9).timeout
+			await _show_move(arena, m, "moves_%s_%s" % [id, m["id"]])
+		arena.skip()
+		await _until(func() -> bool: return arena.is_over)
+		await create_timer(0.2).timeout
+
+
+func _show_move(arena: ArenaScreen, m: Dictionary, picture: String) -> void:
+	var f := arena.battle.fighters[0]
+	var half: float = {"close": 1.3, "mid": 2.6, "far": 4.0}[m["band"]]
+	for who in range(2):
+		var b := arena.battle.fighters[who]
+		b.health = b.max_health
+		b.energy = 100.0
+		b.ailment = ""
+		b.ailment_rest = 99.0
+		b.enter("free" if who == 0 else "winded", 9.0)
+		b.pos = Vector2(-half if who == 0 else half, 0)
+	arena.battle._begin(0, m)
+	await _until(func() -> bool: return f.state == "strike")
+	await create_timer(0.08 if m["kind"] == "strike" else 0.34 if m["look"] in ["thunder", "balls"] else 0.16).timeout
+	await _save(picture)
+	await create_timer(0.9).timeout
+
+
+## The move that comes with each part, on the next body in the list, or only the
+## moves of those named.
+func _learned() -> void:
+	var named := OS.get_cmdline_user_args().slice(2)
+	for giver in (BODIES if named.is_empty() else named):
+		var body: String = BODIES[(BODIES.find(giver) + 2) % BODIES.size()]
+		_bring(body)
+		var mine: MonsterData = _main.state.get_active_monster()
+		mine.mixed_with = giver
+		mine.learned_move = BattleMoves.PART_MOVES[giver]["id"]
+		_main._fight_in_arena()
+		var arena: ArenaScreen = _main.arena
+		await _until(func() -> bool: return arena.live)
+		_expect(arena.battle.fighters[0].moves.has(BattleMoves.PART_MOVES[giver]), "%s knows %s" % [body, mine.learned_move])
+		await _show_move(arena, BattleMoves.PART_MOVES[giver], "learned_" + mine.learned_move)
 		arena.skip()
 		await _until(func() -> bool: return arena.is_over)
 		await create_timer(0.2).timeout

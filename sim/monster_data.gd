@@ -8,6 +8,8 @@ var personality: String = ""
 var home_zone: String = "bridge"
 ## The body whose colours and part it wears, or "" when it looks like its species.
 var mixed_with: String = ""
+## The move it got with its part by combining, by id, or "": see BattleMoves.PART_MOVES.
+var learned_move: String = ""
 
 # Core 6 combat & raising stats
 var might: int = 10
@@ -49,6 +51,7 @@ static func create(config: Dictionary) -> MonsterData:
 	m.personality = str(config.get("personality", "Curious"))
 	m.home_zone = str(config.get("home_zone", "bridge"))
 	m.mixed_with = str(config.get("mixed_with", ""))
+	m.learned_move = str(config.get("learned_move", ""))
 
 	var profile := SpeciesCatalog.get_profile(m.species)
 	var base_stats: Dictionary = profile.get("base_stats", {})
@@ -315,6 +318,7 @@ func to_dict() -> Dictionary:
 		"personality": personality,
 		"home_zone": home_zone,
 		"mixed_with": mixed_with,
+		"learned_move": learned_move,
 		"might": might,
 		"agility": agility,
 		"wits": wits,

@@ -46,6 +46,8 @@ func _show_pair(quiet: bool = false) -> void:
 		var m := _state.preview_combining(picked[0], picked[1])
 		(room as CombiningRoom).show_preview(m)
 		lines.append(["It would be %s" % _kind(m), UiSkin.GOLD, 17])
+		if m.learned_move != "":
+			lines.append([Combining.describe_move(m), UiSkin.TEXT, 15])
 		lines.append([_start(m), UiSkin.TEXT, 15])
 	else:
 		(room as CombiningRoom).show_preview(null)
@@ -113,12 +115,15 @@ func _combine() -> void:
 func show_child(m: MonsterData) -> void:
 	await (room as CombiningRoom).combine(m, _colors)
 	_stage = "done"
-	_show_panel("This is %s!" % m.display_name, [
+	var lines := [
 		["%s, from %s and %s." % [m.species, _names[0], _names[1]], UiSkin.GOLD, 18],
 		[m.look().left(1).to_upper() + m.look().substr(1) + "." if m.mixed_with != "" else "It looks like any other of its kind.", UiSkin.TEXT, 17],
 		[m.personality, UiSkin.TEXT, 17],
-		[_start(m), UiSkin.SOFT, 16],
-	], [["Welcome!   (Enter)", true, close, false]])
+	]
+	if m.learned_move != "":
+		lines.append([Combining.describe_move(m), UiSkin.TEXT, 16])
+	lines.append([_start(m), UiSkin.SOFT, 16])
+	_show_panel("This is %s!" % m.display_name, lines, [["Welcome!   (Enter)", true, close, false]])
 
 
 func _may_leave() -> bool:

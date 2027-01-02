@@ -350,6 +350,9 @@ func _show_shots() -> void:
 		var at: Vector2 = (s["from"] as Vector2).lerp(s["to"], t)
 		var way: Vector2 = (s["to"] as Vector2) - (s["from"] as Vector2)
 		var high := 0.0 if look == "wave" else 0.95 + sin(t * PI) * (1.9 if look == "rock" else 0.35)
+		if s["move"]["id"] == battle.fighters[s["who"]].data.learned_move:
+			# It comes from the part on its back or over its head.
+			high += (1.0 - t) * 0.95
 		node.position = Vector3(at.x, high, at.y)
 		node.rotation.y = atan2(way.x, way.y)
 		if look in ["rock", "ball", "balls"]:
@@ -394,6 +397,8 @@ func _show_event(e: Dictionary) -> void:
 			world.dust(_ground(who), 20 if roar else 5, 5.5 if roar else 2.4)
 			if roar:
 				eye.shake(0.5)
+			if e["move"]["look"] == "thorns":
+				world.thorns(_ground(who))
 			if e["move"]["kind"] == "leap":
 				_film("leap", _fighter(who), 0.9)
 			elif e["move"]["kind"] == "rush":

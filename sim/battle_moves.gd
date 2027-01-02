@@ -94,6 +94,18 @@ const SETS := {
 	],
 }
 
+## The move that goes with each part, by the body it comes from. Whoever gets the
+## part by combining learns it instead of one of its small ones: see `swap`.
+## About as strong as those, so that it changes how a creature fights, not how well.
+const PART_MOVES := {
+	"bramble": {"id": "thorn_burst", "name": "Thorn Burst", "band": "close", "kind": "strike", "cost": 20, "power": 9.5, "knock": 1.6, "windup": 0.35, "look": "thorns", "ailment": "rooted"},
+	"cinder": {"id": "bonfire_spark", "name": "Bonfire Spark", "band": "far", "kind": "shot", "cost": 18, "power": 8.5, "knock": 0.4, "windup": 0.40, "look": "ember", "ailment": "burning"},
+	"tidecoil": {"id": "pearl_splash", "name": "Pearl Splash", "band": "mid", "kind": "shot", "cost": 21, "power": 9.5, "knock": 1.6, "windup": 0.40, "look": "water", "ailment": "slowed"},
+	"juggler_octopus": {"id": "spare_ball", "name": "Spare Ball", "band": "far", "kind": "shot", "cost": 18, "power": 9.0, "knock": 0.6, "windup": 0.35, "look": "ball"},
+	"cottage_crab": {"id": "hearth_smoke", "name": "Hearth Smoke", "band": "far", "kind": "shot", "cost": 20, "power": 9.0, "knock": 0.6, "windup": 0.45, "look": "smoke"},
+	"grumble_cloud": {"id": "cloud_spark", "name": "Cloud Spark", "band": "mid", "kind": "shot", "cost": 23, "power": 11.0, "knock": 0.8, "windup": 0.35, "look": "bolt"},
+}
+
 ## Where each kind of creature likes to fight.
 const FAVOURITE_BAND := {"Cragback": "close", "Embercrest": "mid", "Streamwyrm": "far", "Juggler Octopus": "mid", "Cottage Crab": "close", "Grumble Cloud": "mid", "Moss": "close", "Grit": "far", "Craglord": "close", "": "close"}
 
@@ -106,7 +118,35 @@ static func set_name(monster: MonsterData) -> String:
 
 
 static func moves_of(monster: MonsterData) -> Array:
-	return SETS[set_name(monster)]
+	var own: Array = SETS[set_name(monster)]
+	var change := swap(monster)
+	return own if change.is_empty() else own.map(func(m: Dictionary) -> Dictionary: return change["new"] if m == change["old"] else m)
+
+
+## The move it learned by combining and the one it gave up for it, {"new", "old"},
+## or {}. It gives up the weakest small move of the same distance; if it has none
+## there, of the distance where it has the most. Never its signature move.
+static func swap(monster: MonsterData) -> Dictionary:
+	var learned := {}
+	for body in PART_MOVES:
+		if PART_MOVES[body]["id"] == monster.learned_move:
+			learned = PART_MOVES[body]
+	if learned.is_empty():
+		return {}
+	var own: Array = SETS[set_name(monster)]
+	var small := own.slice(0, own.size() - 1)
+	var most: Array = []
+	for band in [learned["band"]] + BANDS:
+		var there := small.filter(func(m: Dictionary) -> bool: return m["band"] == band)
+		if there.size() > most.size():
+			most = there
+		if band == learned["band"] and not there.is_empty():
+			break
+	var old: Dictionary = most[0]
+	for m in most:
+		if m["power"] < old["power"]:
+			old = m
+	return {"new": learned, "old": old}
 
 
 static func favourite_band(monster: MonsterData) -> String:
