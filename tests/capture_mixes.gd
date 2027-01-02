@@ -61,6 +61,7 @@ func _sheet(kinds: Array) -> void:
 			rig.mixed_with = "" if row == column else kinds[column]
 			root.add_child(rig)
 			rig.setup("mix", "", kinds[row], _main.mats, STAGE)
+			rig.scale = Vector3.ONE * CreatureRig.GROWN
 			rig.body_root.rotation.y = deg_to_rad(24.0)
 			var body: SculptedBody = rig.body_root.find_children("*", "SculptedBody", false, false)[0]
 			if row != column:
@@ -96,6 +97,7 @@ func _poses(kinds: Array) -> void:
 			root.add_child(fighter)
 			fighter.position = STAGE
 			fighter.setup(CreatureRig.new(), kinds[row], _main.mats)
+			fighter.rig.scale = Vector3.ONE * CreatureRig.GROWN
 			fighter.facing = deg_to_rad(50.0)
 			fighter.face_now()
 			var asleep: bool = POSES[column] == "asleep"

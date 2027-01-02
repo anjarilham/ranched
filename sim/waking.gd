@@ -83,7 +83,7 @@ static func pick(fingerprint: String, question: String, count: int) -> int:
 	return (fingerprint + question).sha256_text().left(8).hex_to_int() % count
 
 
-## Who sleeps in this file: {"species", "mixed_with", "name", "nature", "swaps"},
+## Who sleeps in this file: {"species", "mixed_with", "name", "nature", "swaps", "stature"},
 ## where a swap is [the stat that is higher, the one that is lower].
 static func sleeper(kind: String, fingerprint: String) -> Dictionary:
 	var species: String = KINDS[kind]["species"]
@@ -106,14 +106,14 @@ static func sleeper(kind: String, fingerprint: String) -> Dictionary:
 		var rest: Array = group.filter(func(s: String) -> bool: return s != less)
 		swaps.append([rest[pick(fingerprint, "more " + group[0], rest.size())], less])
 	return {
-		"species": species, "mixed_with": mixed, "swaps": swaps,
+		"species": species, "mixed_with": mixed, "swaps": swaps, "stature": Lab.stature_for(fingerprint),
 		"name": NAMES[pick(fingerprint, "name", NAMES.size())],
 		"nature": NATURES[pick(fingerprint, "nature", NATURES.size())],
 	}
 
 
 static func wake(who: Dictionary, names_here: Array) -> MonsterData:
-	var m := MonsterData.create({"species": who["species"], "personality": who["nature"], "bond": 28, "mixed_with": who["mixed_with"]})
+	var m := MonsterData.create({"species": who["species"], "personality": who["nature"], "bond": 28, "mixed_with": who["mixed_with"], "stature": who["stature"]})
 	# Only when its name is taken on this ranch does it get the next one.
 	var at := NAMES.find(who["name"])
 	while names_here.has(NAMES[at]):

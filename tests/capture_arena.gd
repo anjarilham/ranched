@@ -4,7 +4,7 @@ extends SceneTree
 ## reach the fight. Saves pictures along the way. Needs a window. The parts are
 ## independent, so run them side by side, except speed, which wants the computer
 ## to itself:
-## godot --path . -s tests/capture_arena.gd -- <folder> <bramble|cinder|tidecoil|juggler_octopus|cottage_crab|grumble_cloud|moves [creature ...]|learned [giver ...]|ailments|flow|speed>
+## godot --path . -s tests/capture_arena.gd -- <folder> <bramble|cinder|tidecoil|juggler_octopus|cottage_crab|grumble_cloud [week]|moves [creature ...]|learned [giver ...]|ailments|flow|speed>
 
 ## Creature, night, and the longest to film before skipping to the end.
 const PARTS := {
@@ -58,6 +58,10 @@ func _film() -> void:
 	_bring(p[0])
 	if p[1]:
 		_main.state.week = 4
+	if OS.get_cmdline_user_args().size() > 2:
+		# Another week, another rival: Grit from 5, Craglord from 9.
+		_main.state.week = int(OS.get_cmdline_user_args()[2])
+		_main.state._sync_rival_for_week()
 	_main.rng.seed = 12
 	_main._fight_in_arena()
 	var arena: ArenaScreen = _main.arena

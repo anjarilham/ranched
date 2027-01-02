@@ -39,6 +39,7 @@ func show_ailment(id: String, world: ArenaWorld) -> void:
 	if id != "":
 		_ailment_node = world.make_ailment(id)
 		add_child(_ailment_node)
+		_ailment_node.scale = Vector3.ONE * rig.size()
 
 
 func look_towards(point: Vector3) -> void:
@@ -152,7 +153,8 @@ func step(delta: float) -> void:
 			want["squash"] = 0.94 + sin(t * 2.0) * 0.02
 			snap = 9.0
 		"cheer":
-			want["lift"] = absf(sin(t * 6.5)) * 0.62
+			# The heavy hardly leave the ground.
+			want["lift"] = absf(sin(t * 6.5)) * 0.62 / pow(maxf(1.0, rig.size()), 3.0)
 			want["squash"] = 1.0 + sin(t * 13.0) * 0.07
 			want["nod"] = -0.35
 			stride = sin(t * 13.0) * 0.4
@@ -177,9 +179,9 @@ func step(delta: float) -> void:
 				_ailment_node.rotation = Vector3(sin(t * 9.0) * 0.10, t * -2.4, cos(t * 7.0) * 0.10)
 			"burning":
 				_ailment_node.rotation.y = floorf(t * 9.0) * 0.7
-				_ailment_node.scale = Vector3(1.0, 1.0 + sin(t * 19.0) * 0.10, 1.0)
+				_ailment_node.scale = Vector3(1.0, 1.0 + sin(t * 19.0) * 0.10, 1.0) * rig.size()
 			"slowed":
-				_ailment_node.scale = Vector3.ONE * (1.0 + sin(t * 3.0) * 0.05)
+				_ailment_node.scale = Vector3.ONE * (1.0 + sin(t * 3.0) * 0.05) * rig.size()
 				_ailment_node.position.y = -position.y
 			"rooted":
 				_ailment_node.position.y = -position.y

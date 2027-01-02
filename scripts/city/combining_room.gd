@@ -6,7 +6,7 @@ extends WakingRoom
 
 const STANDS := [Vector3(-3.95, 0.0, 1.6), Vector3(0.45, 0.0, 1.6)]
 const STAND_HIGH := 0.26
-const PARENT_SIZE := 0.80
+const PARENT_SIZE := 0.72
 
 var parents: Array = [null, null]
 var _lights: Array[MeshInstance3D] = []
@@ -63,7 +63,7 @@ func show_preview(m: MonsterData) -> void:
 		creature.queue_free()
 		creature = null
 	if m:
-		creature = _stand(m, TANK + Vector3(0, FLOOR, 0))
+		creature = _in_tank(m, false)
 		creature.body_root.rotation.y = _turn
 
 
@@ -74,13 +74,14 @@ func combine(m: MonsterData, colors: Array) -> void:
 	var t := create_tween().set_parallel()
 	for i in range(2):
 		var ball := _lights[i]
-		ball.position = parents[i].position + Vector3(0, 0.80, 0)
+		var size: float = parents[i].size()
+		ball.position = parents[i].position + Vector3(0, size, 0)
 		ball.scale = Vector3.ONE * 0.05
 		ball.visible = true
 		(ball.material_override as StandardMaterial3D).albedo_color = (colors[i] as Color) * 1.35
-		t.tween_property(ball, "scale", Vector3.ONE * 1.7, 0.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		t.tween_property(parents[i], "scale", Vector3.ONE * 0.30, 0.7).set_delay(0.15)
-		t.tween_property(parents[i], "position:y", 0.85, 0.7).set_delay(0.15)
+		t.tween_property(ball, "scale", Vector3.ONE * clampf(size * 2.2, 1.0, 2.3), 0.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		t.tween_property(parents[i], "scale", Vector3.ONE * size * 0.30, 0.5)
+		t.tween_property(parents[i], "position:y", ball.position.y - size * 0.25, 0.5)
 	_halo.light_color = colors[1]
 	t.tween_method(_set_level, 0.0, 1.0, 1.0)
 	await t.finished

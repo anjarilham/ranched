@@ -26,12 +26,12 @@ var _fps_samples: Array[float] = []
 ## The six places on the ranch. Whoever comes takes the first free one: where it
 ## stands at first, its stall in the barn, and its spot at a busy station.
 const PLACES := [
-	["bridge", "barn_left", Vector3(-1.1, 0.0, 0.6)],
-	["pond", "barn_right", Vector3(1.1, 0.0, 0.6)],
-	["barn_middle", "barn_middle", Vector3(0.0, 0.0, -0.9)],
-	["pond_bank", "barn_front_left", Vector3(-2.1, 0.0, -0.8)],
-	["west_meadow", "barn_front_right", Vector3(2.1, 0.0, -0.8)],
-	["south_meadow", "barn_front", Vector3(0.0, 0.0, 2.1)],
+	["bridge", "barn_left", Vector3(-1.9, 0.0, 0.9)],
+	["pond", "barn_right", Vector3(1.5, 0.0, 1.0)],
+	["barn_middle", "barn_middle", Vector3(0.0, 0.0, -1.5)],
+	["pond_bank", "barn_front_left", Vector3(-3.1, 0.0, -1.5)],
+	["west_meadow", "barn_front_right", Vector3(3.0, 0.0, -1.2)],
+	["south_meadow", "barn_front", Vector3(0.0, 0.0, 3.0)],
 ]
 ## Which place each creature has, by its id.
 var _places: Dictionary = {}
@@ -209,7 +209,7 @@ func _home_of(m_id: String) -> String:
 func _spawn_creature(m_id: String, at: Vector3, sleeping: bool = false) -> CreatureRig:
 	var m_data: MonsterData = state.monsters[m_id]
 	var rig := CreatureRig.new()
-	rig.mixed_with = m_data.mixed_with
+	rig.look_like(m_data)
 	add_child(rig)
 	rig.setup(m_id, m_data.display_name, m_data.body(), mats, at, sleeping)
 	rig.activity_finished.connect(_on_creature_activity_finished)

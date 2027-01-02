@@ -37,6 +37,8 @@ func _run() -> void:
 		var rig: CreatureRig = RivalRig.new() if kind == "Moss" else CreatureRig.new()
 		root.add_child(rig)
 		rig.setup(kind, "", kind, main.mats, STAGE)
+		if CreatureRig.SIZES.has(kind):
+			rig.scale = Vector3.ONE * CreatureRig.GROWN
 		rig.set_process(false)
 		rig.body_root.rotation.y = deg_to_rad(20.0)
 		var rows := ceili(names.size() / float(columns))

@@ -23,7 +23,7 @@ G=$(ls "$LOCALAPPDATA"/Microsoft/WinGet/Packages/GodotEngine*/*console.exe)
 | Old age | `"$G" --path . -s tests/capture_farewell.gd -- <folder>` (the rules are in the sim tests) | about 25 s |
 | Fight rules | `"$G" --headless --path . -s tests/run_battle_tests.gd -- <part>` with part `rules` or a species, such as `Cragback` or `"Juggler Octopus"` | about 5 s each |
 | City | `"$G" --path . -s tests/capture_city.gd -- <folder> <part>` with part `day`, `menus`, `lab` (buying creatures, and six on the ranch), `waking` (creatures from files, about 35 s), `combining`, `combining_six` (on a full ranch), `night` or `speed` | about 10 s each |
-| Arena | `"$G" --path . -s tests/capture_arena.gd -- <folder> <part>` with part `bramble`, `cinder`, `tidecoil`, `juggler_octopus`, `cottage_crab`, `grumble_cloud`, `moves` (every move of each creature, or only of those named after it; split them over windows), `learned` (the move that comes with each part, or only of the givers named), `ailments`, `flow` or `speed` | 15 to 45 s each |
+| Arena | `"$G" --path . -s tests/capture_arena.gd -- <folder> <part>` with part `bramble`, `cinder`, `tidecoil`, `juggler_octopus`, `cottage_crab`, `grumble_cloud`, `moves` (every move of each creature, or only of those named after it; split them over windows), `learned` (the move that comes with each part, or only of the givers named), `ailments`, `flow` or `speed`; a week after a creature picks the rival: 5 for Grit, 9 for Craglord | 15 to 45 s each |
 | Creature shapes | `"$G" --headless --path . -s tools/bake_creatures.gd` after changing a sculpted one, then `"$G" --path . -s tests/capture_creatures.gd -- <folder>` | about 10 s each |
 | Faces | `"$G" --path . -s tests/capture_faces.gd -- <folder> [creature ...]` | about 3 s each |
 | Combined creatures | `"$G" --path . -s tests/capture_mixes.gd -- <folder> <part>` with part `sheet` (every pair) or `poses` | about 15 s each |
@@ -98,6 +98,13 @@ Two creatures make a new one: the body of the first in the colours of the second
 5. Cheerful creatures use `drawn_face.gd`: dots for eyes and a mouth that bends and opens. Give the places of eye, brow, mouth and chin on the skin in `bones()`, and the same x and y in `sculpt()`.
 6. Look at the whole `sheet`: a part must sit well on every other body.
 
+### How big a creature is
+`CreatureRig.SIZES` has one number for each body, 1 being as wide as the fight rules think everybody is. `MonsterData.stature` adds up to 8% either way. Both are only looks: reach, speed and stats never depend on them.
+- Sculpt every creature at the same size, about 2 m tall, and give it its size there. The close-up scripts set `scale` to `CreatureRig.GROWN` to look at all of them equally large; `capture_creatures.gd` saves the real ones as `sizes`.
+- Show a creature with `rig.look_like(monster)` before `setup`. To ask how big it stands, use `rig.size()`, and multiply every height or width you place beside it.
+- In the ring `ArenaScreen._spot` moves the small in and the big back, so that they touch. Use it, not `_ground`, for anything drawn at a fighter.
+- The rivals' sizes are in `RivalRig.LOOKS`. Craglord stays the biggest.
+
 ### Adding a creature's simple shape
 1. Find its body plan: heavy four-legged, light four-legged, two-legged runner, serpent, winged or low crawler. Creatures with the same plan share a file and its legs.
 2. Build it facing +z from `_part`, `_sphere`, `_box` and `_cyl`. Fill in `head_node`, `tail_node` and `legs`: the walk and the fight poses move those. Hang legs from the hip, with opposite corners on the same beat.
@@ -107,7 +114,7 @@ Two creatures make a new one: the body of the first in the colours of the second
 ### Making a creature playable
 Its species names its body in `CreatureRig` (`"body"` in `SpeciesCatalog`), which is also the name of its icon.
 1. Rules: stats and trait in `SpeciesCatalog.SPECIES`, 4 moves and a `FAVOURITE_BAND` in `battle_moves.gd`, what its trait resists in `battle_ailments.gd`, and an entry in `Lab.STOCK` with a note and at least six names.
-2. View: an icon in `UiSkin.icon`. Optional: `TRAILS` in `arena_screen.gd`, and a place in `CityLayout.LAB_YARD`. Places on the ranch are not tied to species: whoever comes takes the first free one of `PLACES` in `main.gd`.
+2. View: an icon in `UiSkin.icon` and a size in `CreatureRig.SIZES`. Optional: `TRAILS` in `arena_screen.gd`, and a place in `CityLayout.LAB_YARD`. Places on the ranch are not tied to species: whoever comes takes the first free one of `PLACES` in `main.gd`.
 3. Checks: add the species to `_species` in `run_battle_tests.gd` and a part to `capture_arena.gd`.
 4. Most of a fight is spent at mid range. A creature with nothing there, or a slow one whose signature move only works close, loses however well it is coached.
 5. The menu bar on the ranch is full with six names. A seventh needs another layout, a place in `PLACES`, and a higher `Lab.MAX_CREATURES`.
@@ -165,6 +172,7 @@ Keep to these unless they say otherwise. The reasons and details are in `docs/de
 - Creatures start with 4 moves, and need not have one for every distance.
 - Creatures with low Wits pick their own moves. Only sharp ones can be told which move to use.
 - Ailments are rare, and a creature's traits matter.
+- Creatures differ clearly in size: Cinder is tiny, Bramble huge. The player chose the bolder of two proposals.
 - Creatures show expressions that change with mood and action. Keep the eyes small and set into the head: the player rejected big, bulging, white cartoon eyes. Choose one of the four kinds in `scripts/creatures/creature_eyes.gd` by character; some creatures may have none. Bramble has `brown`.
 - Combining: body of one, colours and signature part of the other. Both combined creatures vanish. Retirement is separate and only comes with old age.
 - New creatures come from the Lab: bought, or woken from any file on the player's computer. The type of file leans towards a species, its contents decide the rest. The same file always gives the same creature, no file gives a stronger one, each works once per ranch and costs coins, and files are only read, never changed or sent anywhere.

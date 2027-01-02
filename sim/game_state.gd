@@ -138,7 +138,7 @@ func buy_creature(species: String) -> Dictionary:
 	if trouble != "":
 		return {"ok": false, "error": trouble}
 	var who := Lab.name_for(species, _names_here(), _names_gone())
-	var m := MonsterData.create({"species": species, "display_name": who[0], "personality": who[1], "bond": 28})
+	var m := MonsterData.create({"species": species, "display_name": who[0], "personality": who[1], "bond": 28, "stature": Lab.stature_for("%s %d" % [who[0], arrivals])})
 	return _move_in(m, price)
 
 

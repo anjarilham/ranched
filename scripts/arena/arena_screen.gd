@@ -156,7 +156,7 @@ func _set_stage(at_night: bool) -> void:
 	world.add_child(mine)
 	world.add_child(foe)
 	var body := CreatureRig.new()
-	body.mixed_with = battle.fighters[0].data.mixed_with
+	body.look_like(battle.fighters[0].data)
 	mine.setup(body, _kind, world.mats)
 	foe.setup(RivalRig.new(), battle.fighters[1].data.display_name, world.mats)
 	world.finish()
@@ -282,12 +282,26 @@ func _ground(i: int) -> Vector3:
 	return Vector3(p.x, 0, p.y)
 
 
+## Where a fighter is drawn. To the rules all are equally wide; here the small
+## step in and the big stand back when they meet, so that they touch.
+func _spot(i: int) -> Vector3:
+	var b := battle.fighters[i]
+	var size := _fighter(i).rig.size()
+	var gap := battle.gap()
+	var closer := (1.0 - size) * 0.95 * (1.0 - smoothstep(2.0, 5.0, gap))
+	if b.state == "strike" and b.move["kind"] == "strike":
+		# A small one has to dart in to land its blow.
+		var left := maxf(0.0, gap - 0.95 * (size + _fighter(1 - i).rig.size()) - closer)
+		closer += left * sin(b.progress() * PI) * clampf((1.25 - size) / 0.7, 0.0, 1.0)
+	return _ground(i) + (_ground(1 - i) - _ground(i)).normalized() * closer
+
+
 func _show_fighter(i: int) -> void:
 	var b := battle.fighters[i]
 	var f := _fighter(i)
 	var t := b.progress()
 	f.through = t
-	f.position = _ground(i)
+	f.position = _spot(i)
 	f.look_towards(_ground(1 - i))
 	f.show_ailment(b.ailment, world)
 	f.in_trouble = b.health_share() < 0.3
@@ -303,7 +317,7 @@ func _show_fighter(i: int) -> void:
 			else:
 				f.act = "run" if speed > 2.9 else "walk"
 				if speed > 2.9 and Engine.get_process_frames() % 9 == 0:
-					world.dust(_ground(i), 1, 1.0)
+					world.dust(_spot(i), 1, 1.0)
 		"windup":
 			f.act = "brace"
 		"strike":
@@ -349,10 +363,10 @@ func _show_shots() -> void:
 		var t := clampf(float(s["age"]) / float(s["time"]), 0.0, 1.0)
 		var at: Vector2 = (s["from"] as Vector2).lerp(s["to"], t)
 		var way: Vector2 = (s["to"] as Vector2) - (s["from"] as Vector2)
-		var high := 0.0 if look == "wave" else 0.95 + sin(t * PI) * (1.9 if look == "rock" else 0.35)
+		var high := 0.0 if look == "wave" else lerpf(_fighter(s["who"]).rig.size(), _fighter(1 - int(s["who"])).rig.size(), t) * 0.95 + sin(t * PI) * (1.9 if look == "rock" else 0.35)
 		if s["move"]["id"] == battle.fighters[s["who"]].data.learned_move:
 			# It comes from the part on its back or over its head.
-			high += (1.0 - t) * 0.95
+			high += (1.0 - t) * 0.95 * _fighter(s["who"]).rig.size()
 		node.position = Vector3(at.x, high, at.y)
 		node.rotation.y = atan2(way.x, way.y)
 		if look in ["rock", "ball", "balls"]:
@@ -394,11 +408,11 @@ func _show_event(e: Dictionary) -> void:
 		"launch":
 			var who: int = e["who"]
 			var roar: bool = e["move"]["look"] == "roar"
-			world.dust(_ground(who), 20 if roar else 5, 5.5 if roar else 2.4)
+			world.dust(_spot(who), 20 if roar else 5, 5.5 if roar else 2.4)
 			if roar:
 				eye.shake(0.5)
 			if e["move"]["look"] == "thorns":
-				world.thorns(_ground(who))
+				world.thorns(_spot(who), _fighter(who).rig.size())
 			if e["move"]["kind"] == "leap":
 				_film("leap", _fighter(who), 0.9)
 			elif e["move"]["kind"] == "rush":
@@ -425,8 +439,8 @@ func _show_hit(e: Dictionary) -> void:
 	var d := _fighter(1 - int(e["who"]))
 	var power := clampf(float(e["move"]["power"]) / 15.0, 0.5, 1.9)
 	_hit_power = power
-	var spot := _ground(1 - int(e["who"])) + (_ground(e["who"]) - _ground(1 - int(e["who"]))).normalized() * 0.85
-	world.burst(spot + Vector3(0, 0.95, 0), power)
+	var spot := _spot(1 - int(e["who"])) + (_ground(e["who"]) - _ground(1 - int(e["who"]))).normalized() * 0.85 * d.rig.size()
+	world.burst(spot + Vector3(0, 0.95 * (a.rig.size() + d.rig.size()) * 0.5, 0), power)
 	world.dust(_ground(1 - int(e["who"])), int(5 + power * 5), 2.0 + power)
 	world.excitement = minf(1.0, 0.45 + power * 0.3)
 	eye.shake(0.30 + power * 0.32)
@@ -596,7 +610,7 @@ func _refresh_boards(delta: float) -> void:
 	_words_time -= delta
 	_words.visible = _words_time > 0.0 and _words_at != null
 	if _words.visible:
-		var p := world.camera.unproject_position(_words_at.global_position + Vector3(0, 2.1 + maxf(0.0, 0.9 - _words_time) * 0.5, 0))
+		var p := world.camera.unproject_position(_words_at.global_position + Vector3(0, 2.1 * (_words_at as ArenaFighter).rig.size() + maxf(0.0, 0.9 - _words_time) * 0.5, 0))
 		# Close-ups can push the spot off the top, or under the boards.
 		var room := _root.size - _words.size
 		_words.position = (p - _words.size * 0.5).clamp(Vector2(20, 100), Vector2(room.x - 20, room.y - 200))

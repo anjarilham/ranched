@@ -6,6 +6,8 @@ extends CityKit
 const TANK := Vector3(-1.75, 0.0, 0.0)
 const FLOOR := 0.46
 const TALL := 2.5
+## The largest that fits behind the glass.
+const FITS := 0.92
 const LIQUID := Color(0.34, 0.80, 0.58)
 ## The light a file gives off, by its kind.
 const SEEDS := {
@@ -217,13 +219,19 @@ func wake(m: MonsterData) -> void:
 	t.tween_method(_set_glow, 0.0, 1.0, 1.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	await t.finished
 	_seed.visible = false
-	creature = _stand(m, TANK + Vector3(0, FLOOR, 0), true)
-	await _let_out()
+	creature = _in_tank(m, true)
+	await _let_out(m)
+
+
+func _in_tank(m: MonsterData, asleep: bool) -> CreatureRig:
+	var rig := _stand(m, TANK + Vector3(0, FLOOR, 0), asleep)
+	rig.scale *= minf(1.0, FITS / rig.size())
+	return rig
 
 
 func _stand(m: MonsterData, at: Vector3, asleep: bool = false) -> CreatureRig:
 	var rig := CreatureRig.new()
-	rig.mixed_with = m.mixed_with
+	rig.look_like(m)
 	add_child(rig)
 	rig.setup(m.id, "", m.body(), mats, at, asleep)
 	rig.show_age(m.life_stage())
@@ -233,7 +241,7 @@ func _stand(m: MonsterData, at: Vector3, asleep: bool = false) -> CreatureRig:
 
 
 ## The light fades, the tank runs dry and opens, and the creature wakes up.
-func _let_out() -> void:
+func _let_out(m: MonsterData) -> void:
 	var t := create_tween()
 	t.set_parallel()
 	t.tween_method(_set_glow, 1.0, 0.0, 0.5)
@@ -243,6 +251,12 @@ func _let_out() -> void:
 	await t.finished
 	creature.wake_up()
 	creature.mood = "happy"
+	# A big one was curled up in there, and now has a good stretch.
+	var curled := creature.scale
+	creature.show_age(m.life_stage())
+	var full := creature.scale
+	creature.scale = curled
+	create_tween().tween_property(creature, "scale", full, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	creature.face.react("joyful", 3.0)
 
 

@@ -318,7 +318,7 @@ func _test_waking() -> void:
 	_assert(Waking.read(put.call("other.mp3", "la la lo".to_utf8_buffer()))["print"] != song["print"], "Other contents do not")
 	# These must never change by accident: players count on their files.
 	_assert(song["print"] == "595767fe11c347d252f61a07b9e4aa76", "The fingerprint is the same on every computer: %s" % song["print"])
-	_assert(Waking.sleeper("music", song["print"]) == {"species": "Cottage Crab", "mixed_with": "cinder", "name": "Amber", "nature": "Dreams of Numbers", "swaps": [["agility", "might"], ["guard", "vigor"]]}, "and so is the creature: %s" % JSON.stringify(Waking.sleeper("music", song["print"])))
+	_assert(Waking.sleeper("music", song["print"]) == {"species": "Cottage Crab", "mixed_with": "cinder", "name": "Amber", "nature": "Dreams of Numbers", "swaps": [["agility", "might"], ["guard", "vigor"]], "stature": 101}, "and so is the creature: %s" % JSON.stringify(Waking.sleeper("music", song["print"])))
 	var large := PackedByteArray()
 	large.resize(Waking.SLICE * 3 + 5000)
 	var first := Waking.read(put.call("large.bin", large))
@@ -481,11 +481,18 @@ func _test_combining() -> void:
 	_assert(state.week == 1 and state.pending_monster_ids() == [m.id] and state.active_monster_id == m.id, "The newcomer still has this week's work to do")
 	state.perform_week_action("rest", rng)
 	_assert(state.week == 2, "and then the week ends")
-	_assert(Waking.wake({"species": "Cragback", "mixed_with": "cinder", "name": "Fig", "nature": "", "swaps": []}, []).learned_move == "", "Files give looks, but no moves")
+	_assert(Waking.wake({"species": "Cragback", "mixed_with": "cinder", "name": "Fig", "nature": "", "swaps": [], "stature": 100}, []).learned_move == "", "Files give looks, but no moves")
 	# What it passes on is what it shows, not what its own kind has.
 	_assert(state.preview_combining("cinder", m.id).mixed_with == "juggler_octopus" and state.preview_combining(m.id, "cinder").mixed_with == "cinder", "Borrowed looks are passed on")
 	var back := MonsterData.create({"species": "Juggler Octopus", "display_name": "Dot"})
 	_assert(Combining.child(back, m, ["Dot"], []).mixed_with == "" and Combining.child(back, m, ["Dot"], []).learned_move == "", "Its own looks coming back make it plain again, with its own moves")
+	# Size is only looks: near the usual for the species, and kept in the family.
+	var tall := {}
+	for i in range(300):
+		tall[Lab.stature_for(str(i))] = true
+	_assert(tall.keys().min() == 92 and tall.keys().max() == 108 and tall.size() == 17, "Creatures differ a little in size: %s" % str(tall.keys()))
+	back.stature = 107
+	_assert(Combining.child(back, m, [], []).stature == 107, "The body parent gives its size")
 	# A full ranch may combine, even one where every name of a kind is taken.
 	state = GameState.create_default()
 	for id in state.monster_order.duplicate():

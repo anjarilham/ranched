@@ -435,7 +435,7 @@ func make_shot(look: String) -> MeshInstance3D:
 
 
 ## Brambles that shoot up in a ring around a creature, and sink back.
-func thorns(p: Vector3) -> void:
+func thorns(p: Vector3, size: float) -> void:
 	var b := MeshBatch.new()
 	for i in range(13):
 		var a := TAU * i / 13.0
@@ -457,11 +457,11 @@ func thorns(p: Vector3) -> void:
 	node.material_override = mats.painted("flat")
 	add_child(node)
 	node.position = p
-	node.scale = Vector3(0.6, 0.05, 0.6)
+	node.scale = Vector3(0.6, 0.05, 0.6) * size
 	var t := node.create_tween()
-	t.tween_property(node, "scale", Vector3.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_property(node, "scale", Vector3.ONE * size, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	t.tween_interval(0.35)
-	t.tween_property(node, "scale", Vector3(0.8, 0.02, 0.8), 0.25)
+	t.tween_property(node, "scale", Vector3(0.8, 0.02, 0.8) * size, 0.25)
 	t.tween_callback(node.queue_free)
 
 

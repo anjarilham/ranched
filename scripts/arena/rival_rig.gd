@@ -4,9 +4,9 @@ extends CreatureRig
 ## Each rival has its own colours, size and eyes.
 
 const LOOKS := {
-	"Moss": [Color(0.33, 0.43, 0.22), Color(0.52, 0.62, 0.28), Color(0.46, 0.38, 0.27), 1.0, "amber"],
-	"Grit": [Color(0.55, 0.47, 0.36), Color(0.72, 0.50, 0.26), Color(0.40, 0.37, 0.35), 1.08, "dark"],
-	"Craglord": [Color(0.27, 0.27, 0.33), Color(0.60, 0.24, 0.18), Color(0.50, 0.50, 0.54), 1.22, "ember"],
+	"Moss": [Color(0.33, 0.43, 0.22), Color(0.52, 0.62, 0.28), Color(0.46, 0.38, 0.27), 1.05, "amber"],
+	"Grit": [Color(0.55, 0.47, 0.36), Color(0.72, 0.50, 0.26), Color(0.40, 0.37, 0.35), 1.25, "dark"],
+	"Craglord": [Color(0.27, 0.27, 0.33), Color(0.60, 0.24, 0.18), Color(0.50, 0.50, 0.54), 1.55, "ember"],
 }
 
 

@@ -37,6 +37,10 @@ Three species are only found there at first:
 
 ---
 
+**Sizes:** Cinder is the smallest, less than half as tall as Bramble, the biggest; Pip, Drizzle, Hobb and Tidecoil come between. Each creature is up to 8% larger or smaller than usual for its species, and a combined one has the size of its body parent. Size is only looks: it changes no stat, reach or speed. The Cup rivals grow from Cup to Cup, and Craglord is bigger than anyone.
+
+---
+
 ### Waking creatures from files
 In the Lab's back room a creature can be woken from any file on the computer, for 50 coins. Drop a file on the game window, or choose one.
 - **The kind of file leans towards a species**, about 6 times in 10: music to the Juggler Octopus, pictures to Embercrest, documents to the Cottage Crab, programs to Cragback, videos to Streamwyrm, everything else to the Grumble Cloud.

@@ -10,11 +10,11 @@ const RING_EDGE := 9.1
 const SWING_ROUND := 1.15
 
 var camera: Camera3D
-var mine: Node3D
-var rival: Node3D
+var mine: ArenaFighter
+var rival: ArenaFighter
 var shot := "ring"
 ## Who the shot is about, for the shots that follow one fighter.
-var star: Node3D
+var star: ArenaFighter
 
 var _clock := 0.0
 var _shot_time := 0.0
@@ -30,7 +30,7 @@ var _swing := 1.0
 var _side := 0.0
 
 
-func cut_to(name: String, who: Node3D = null) -> void:
+func cut_to(name: String, who: ArenaFighter = null) -> void:
 	if name != shot:
 		_shot_time = 0.0
 		_swing = -_swing
@@ -71,10 +71,15 @@ func _move(delta: float) -> void:
 	var wide := smoothstep(3.5, 11.0, gap)
 	var yaw := 0.0
 	var pitch := 0.16 + wide * 0.30
-	var away := maxf(7.0, gap * 1.02 + 4.0)
+	# It comes nearer to small ones and stands back for big ones.
+	var size := clampf((mine.rig.size() + rival.rig.size()) * 0.5, 0.8, 1.5)
+	var big := clampf(star.rig.size(), 0.6, 1.6) if star else 1.0
+	# A close look at one must not be blocked by a big one beside it.
+	var clear := maxf(big, 0.95 * maxf(mine.rig.size(), rival.rig.size()))
+	var away := maxf(7.0 * size, gap * 1.02 + 4.0 * size)
 	var fov := 38.0
 	var roll := 0.0
-	var point := middle + Vector3(0, 0.85, 0)
+	var point := middle + Vector3(0, 0.85 * size, 0)
 	var pace := 3.0
 	match shot:
 		"ring":
@@ -105,30 +110,30 @@ func _move(delta: float) -> void:
 			var behind := 1.0 if star == mine else -1.0
 			yaw = -0.55 * behind
 			pitch = 0.10 + wide * 0.16
-			away = maxf(5.6, gap * 0.9 + 3.4) - minf(t, 0.8) * 1.0
-			point = star.global_position.lerp(middle, 0.6) + Vector3(0, 0.8, 0)
+			away = maxf(5.6, gap * 0.9 + 3.4) * size - minf(t, 0.8) * 1.0
+			point = star.global_position.lerp(middle, 0.6) + Vector3(0, 0.8 * size, 0)
 			fov = 46.0
 			roll = 0.035 * behind
 			pace = 5.5
 		"impact":
 			yaw = (0.10 + t * 0.35) * _swing
 			pitch = 0.11
-			away = 5.3 + t * 0.9
+			away = 5.3 * size + t * 0.9
 			fov = 33.0
 			roll = 0.05 * _swing
-			point = star.global_position.lerp(middle, 0.45 if gap < 5.0 else 0.0) + Vector3(0, 0.85, 0)
+			point = star.global_position.lerp(middle, 0.45 if gap < 5.0 else 0.0) + Vector3(0, 0.85 * size, 0)
 			pace = 7.0
 		"close":
 			yaw = (0.34 - t * 0.14) * _swing
 			pitch = 0.10
-			away = 4.6 - minf(t, 2.5) * 0.35
-			point = star.global_position + Vector3(0, 0.95, 0)
+			away = 4.6 * clear - minf(t, 2.5) * 0.35
+			point = star.global_position + Vector3(0, 0.95 * big, 0)
 			fov = 34.0
 			pace = 4.5
 		"leap":
 			yaw = -0.30 * _swing + t * 0.25 * _swing
 			pitch = 0.05 + wide * 0.12
-			away = maxf(7.0, gap * 1.1 + 4.0)
+			away = maxf(7.0, gap * 1.1 + 4.0) * size
 			point = star.global_position.lerp(middle, 0.5) + Vector3(0, 0.9, 0)
 			fov = 42.0
 			roll = -0.04 * _swing
@@ -137,8 +142,8 @@ func _move(delta: float) -> void:
 			# From the winner's own side, so the loser does not lie in the way.
 			yaw = (0.75 - minf(t, 8.0) * 0.06) * (-1.0 if star == mine else 1.0)
 			pitch = 0.07 + minf(t, 6.0) * 0.025
-			away = 5.0 + minf(t, 9.0) * 0.55
-			point = star.global_position + Vector3(0, 1.0, 0)
+			away = 5.0 * big + maxf(0.0, big - 1.0) * 4.0 + minf(t, 9.0) * 0.55
+			point = star.global_position + Vector3(0, big, 0)
 			pace = 2.4
 	var ease_in := 1.0 - exp(-delta * pace)
 	_yaw = lerpf(_yaw, yaw, ease_in)

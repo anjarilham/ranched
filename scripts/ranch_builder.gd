@@ -316,13 +316,13 @@ func _build_rest_barn() -> void:
 	var barn := _barn_xf()
 	var size := RanchLayout.BARN_SCALE
 	# A stall each for the first three; the others lie down in front.
-	stations["barn"] = barn * Vector3(-2.75, 0.0, 1.85)
+	stations["barn"] = barn * Vector3(-2.75, 0.38, 1.95)
 	stations["barn_left"] = stations["barn"]
-	stations["barn_right"] = barn * Vector3(2.75, 0.0, 1.85)
-	stations["barn_front_left"] = barn * Vector3(-1.5, 0.0, 3.5)
-	stations["barn_front"] = barn * Vector3(0.0, 0.0, 4.1)
-	stations["barn_front_right"] = barn * Vector3(1.5, 0.0, 3.5)
-	stations["barn_middle"] = barn * Vector3(0.0, 0.0, 1.85)
+	stations["barn_right"] = barn * Vector3(2.75, 0.38, 1.95)
+	stations["barn_front_left"] = barn * Vector3(-3.0, 0.0, 4.5)
+	stations["barn_front"] = barn * Vector3(0.0, 0.0, 4.8)
+	stations["barn_front_right"] = barn * Vector3(3.0, 0.0, 4.5)
+	stations["barn_middle"] = barn * Vector3(0.0, 0.38, 1.95)
 
 	# Straw-littered floor, back wall and side walls.
 	_box("straw", barn * _xf(Vector3(0, 0.03, 0.35)), Vector3(8.1, 0.06, 5.5), Color(0.55, 0.42, 0.25))

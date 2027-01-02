@@ -7,6 +7,9 @@ const PRICE := 30
 ## As many as there are places on the ranch: see main.gd.
 const MAX_CREATURES := 6
 
+## How far a creature may be from the usual size of its species, in percent.
+const STATURE := 8
+
 ## What the Lab can make: a word about each, and the names and natures it gives,
 ## in turn. There must be at least MAX_CREATURES names each.
 const STOCK := {
@@ -23,6 +26,10 @@ const STOCK := {
 	"Grumble Cloud": {"note": "Thunder at mid range. Nothing from afar.", "names": [
 		["Drizzle", "Tender Grump"], ["Mizzle", "Secretly Cheerful"], ["Squall", "All Bark"], ["Puff", "Sighs a Lot"], ["Nimbus", "Takes Offence"], ["Sleet", "Dry Humour"]]},
 }
+
+
+static func stature_for(fingerprint: String) -> int:
+	return 100 - STATURE + Waking.pick(fingerprint, "stature", STATURE * 2 + 1)
 
 
 ## A name and nature nobody on the ranch has, and no retired one had if possible.

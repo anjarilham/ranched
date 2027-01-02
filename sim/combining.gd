@@ -30,7 +30,7 @@ static func child(body: MonsterData, giver: MonsterData, here: Array, gone: Arra
 	if here.has(who[0]):
 		who = Lab.name_for(body.species, others, gone)
 	var m := MonsterData.create({
-		"species": body.species, "display_name": who[0], "personality": who[1], "bond": 28,
+		"species": body.species, "display_name": who[0], "personality": who[1], "bond": 28, "stature": body.stature,
 		"mixed_with": "" if look == body.body() else look,
 		"learned_move": "" if look == body.body() else BattleMoves.PART_MOVES[look]["id"],
 	})

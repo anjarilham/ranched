@@ -15,11 +15,20 @@ const SCULPTED := {
 	"grumble_cloud": preload("res://scripts/creatures/grumble_cloud_shape.gd"),
 }
 
+## How big each body is beside the others. Sculpt them all at one size: this is
+## put on afterwards. Only looks: reach and speed are the same for all.
+const SIZES := {"cinder": 0.55, "juggler_octopus": 0.70, "grumble_cloud": 0.80, "cottage_crab": 0.95, "tidecoil": 1.30, "bramble": 1.45}
+## The scale of a grown creature of size 1, and of a young one.
+const GROWN := 1.18
+const YOUNG := 0.98
+
 var monster_id: String = ""
 var species_kind: String = "bramble"
 ## The creature it was combined with, if any: it gives its colours and its part.
 ## Set it before `setup`. Both must have a PALETTE, a PLAN and a GIFT.
 var mixed_with := ""
+## How tall it is beside others of its kind, from MonsterData.stature. Also before `setup`.
+var stature := 1.0
 ## What it is doing in a fight, for bodies that pose their own arms.
 var act := ""
 ## How it lies when beaten: how far it rolls over and how high its middle is then.
@@ -57,6 +66,21 @@ var _phase: float = 0.0
 var _is_selected: bool = false
 
 
+## Takes on the looks of this creature. Call it before `setup`.
+func look_like(m: MonsterData) -> void:
+	mixed_with = m.mixed_with
+	stature = m.stature / 100.0
+
+
+## How big it stands now, where 1 is a grown creature of the usual size.
+func size() -> float:
+	return scale.x / GROWN
+
+
+func _full_size() -> float:
+	return float(SIZES.get(species_kind, 1.0)) * stature
+
+
 func setup(id: String, display_name: String, kind: String, materials: RanchMaterials, start_pos: Vector3, start_sleeping: bool = false) -> void:
 	monster_id = id
 	species_kind = kind
@@ -69,7 +93,7 @@ func setup(id: String, display_name: String, kind: String, materials: RanchMater
 
 	body_root = Node3D.new()
 	add_child(body_root)
-	scale = Vector3(1.18, 1.18, 1.18)
+	scale = Vector3.ONE * GROWN * _full_size()
 
 	has_arms = species_kind in ["bramble", "drum_hopper"]
 	hops = species_kind == "drum_hopper"
@@ -102,7 +126,7 @@ func setup(id: String, display_name: String, kind: String, materials: RanchMater
 	sleep_label.text = "Z z"
 	sleep_label.position = Vector3(0.0, 1.55, 0.0)
 	sleep_label.font_size = 26
-	sleep_label.pixel_size = 0.015
+	sleep_label.pixel_size = 0.015 / _full_size()
 	sleep_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	sleep_label.modulate = Color(0.94, 0.96, 1.0)
 	sleep_label.outline_modulate = Color(0.08, 0.08, 0.12)
@@ -117,7 +141,8 @@ func setup(id: String, display_name: String, kind: String, materials: RanchMater
 	name_label.position = Vector3(0.0, label_height, 0.0)
 	name_label.font = UiSkin.BOLD
 	name_label.font_size = 24
-	name_label.pixel_size = 0.013
+	# Names are as large on the small as on the big.
+	name_label.pixel_size = 0.013 / _full_size()
 	name_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	name_label.modulate = Color(0.98, 0.92, 0.72)
 	name_label.outline_modulate = Color(0.07, 0.06, 0.05)
@@ -128,7 +153,7 @@ func setup(id: String, display_name: String, kind: String, materials: RanchMater
 
 ## The young are smaller and the old walk slowly.
 func show_age(stage: String) -> void:
-	scale = Vector3.ONE * (0.98 if stage == "Whelp" else 1.18)
+	scale = Vector3.ONE * (YOUNG if stage == "Whelp" else GROWN) * _full_size()
 	_walk_speed = 3.6 if stage == "Elder" else 5.4
 
 
@@ -235,6 +260,7 @@ func _step_walk(delta: float) -> void:
 	if dist <= 0.14:
 		position.x = target.x
 		position.z = target.z
+		position.y = target.y
 		_waypoints.remove_at(0)
 		if _waypoints.is_empty():
 			_is_walking = false
@@ -244,6 +270,9 @@ func _step_walk(delta: float) -> void:
 	var dir := to_target / dist
 	var move_dist := minf(dist, _walk_speed * delta)
 	position += dir * move_dist
+	# The beds in the barn are a little higher than the yard.
+	if dist < 1.5 or target.y < position.y:
+		position.y = move_toward(position.y, target.y, delta * 2.5)
 	var target_yaw := atan2(dir.x, dir.z)
 	if sidles:
 		# A crab hurries sideways, looking over its shoulder.

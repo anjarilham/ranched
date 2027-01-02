@@ -78,13 +78,38 @@ func _run() -> void:
 	_camera.position = home + Vector3(0.5, 6.5, 13.5)
 	_camera.look_at(home + Vector3(0.5, 0.6, 0))
 	await _save("ranch")
+	await _sizes()
 	print("CREATURES failed=%d" % _failed)
 	quit(0 if _failed == 0 else 1)
+
+
+## The playable ones side by side as big as they are in the game, and the rivals.
+func _sizes() -> void:
+	for r in _rigs:
+		r.visible = false
+	var x := 0.0
+	var line: Array[CreatureRig] = []
+	for kind in CreatureRig.SIZES.keys() + ["Moss", "Grit", "Craglord"]:
+		var rig: CreatureRig = CreatureRig.new() if CreatureRig.SCULPTED.has(kind) else RivalRig.new()
+		root.add_child(rig)
+		rig.setup(kind, "", kind, _main.mats, STAGE)
+		rig.body_root.rotation.y = 0.3
+		rig.position.x = x + rig.size()
+		x += rig.size() * 2.1
+		line.append(rig)
+	for rig in line:
+		rig.position.x -= x * 0.5
+	_expect(line[5].size() > line[0].size() * 2.0, "the ape is more than twice as big as the squirrel")
+	_camera.fov = 24.0
+	_camera.position = STAGE + Vector3(0, 3.5, 26.0)
+	_camera.look_at(STAGE + Vector3(0, 1.3, 0))
+	await _save("sizes")
 
 
 ## Turns a sculpted creature all the way round. A broken colour shows as a white flare.
 func _find_glare(who: int) -> void:
 	var worst := 0
+	var proof: Image
 	var rig := _rigs[who]
 	# A white creature is white all over, so it is looked at in another's colours.
 	var tinted := rig.species_kind == "grumble_cloud"
@@ -93,6 +118,7 @@ func _find_glare(who: int) -> void:
 		rig.mixed_with = "juggler_octopus"
 		root.add_child(rig)
 		rig.setup("tinted", "", "grumble_cloud", _main.mats, _rigs[who].position)
+		rig.scale = Vector3.ONE * CreatureRig.GROWN
 	for r in _rigs:
 		r.visible = r == rig
 	for turn in range(16):
@@ -108,9 +134,13 @@ func _find_glare(who: int) -> void:
 			for y in range(0, picture.get_height(), 2):
 				var c := picture.get_pixel(x, y)
 				white += 1 if minf(c.r, minf(c.g, c.b)) > 0.97 else 0
-		worst = maxi(worst, white)
+		if white > worst:
+			worst = white
+			proof = picture
 	for r in _rigs:
 		r.visible = true
+	if worst >= 12:
+		proof.save_png("%s/glare_%s.png" % [_dir, rig.species_kind])
 	print("  most white points from any side: %d" % worst)
 	_expect(worst < 12, "no white flares on %s from any side" % rig.species_kind)
 	if tinted:
@@ -120,6 +150,8 @@ func _find_glare(who: int) -> void:
 func _add(rig: CreatureRig, kind: String, i: int) -> void:
 	root.add_child(rig)
 	rig.setup(kind, "", kind, _main.mats, STAGE + Vector3((i - (CreatureRig.SCULPTED.size() + LightBeast.KINDS.size() - 1) / 2.0) * 2.5, 0, 0))
+	# Looked at closely all are the same size; the last picture shows the real ones.
+	rig.scale = Vector3.ONE * CreatureRig.GROWN
 	_rigs.append(rig)
 
 
