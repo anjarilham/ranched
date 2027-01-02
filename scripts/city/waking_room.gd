@@ -43,13 +43,13 @@ func build() -> void:
 
 
 func _build_walls() -> void:
-	for i in range(15):
-		_box("planks", _xf(Vector3(-7.0 + i, -0.06, 0.5)), Vector3(0.98, 0.12, 9.0), _vary(Color(0.45, 0.32, 0.21), 0.03))
-	_box("stone", _xf(Vector3(0, 2.6, -3.4)), Vector3(16, 5.6, 0.3), Color(0.47, 0.45, 0.45))
-	_box("wood", _xf(Vector3(0, 0.15, -3.2)), Vector3(16, 0.3, 0.14), TIMBER)
-	for x in [-5.4, -3.55, 0.05, 2.3, 5.4]:
-		_box("wood", _xf(Vector3(x, 2.6, -3.15)), Vector3(0.24, 5.4, 0.24), TIMBER)
-	_box("wood", _xf(Vector3(0, 4.25, -3.12)), Vector3(16, 0.26, 0.30), TIMBER.lightened(0.05))
+	for i in range(23):
+		_box("planks", _xf(Vector3(-11.0 + i, -0.06, 2.5)), Vector3(0.98, 0.12, 13.0), _vary(Color(0.45, 0.32, 0.21), 0.03))
+	_box("stone", _xf(Vector3(0, 3.8, -3.4)), Vector3(24, 8.0, 0.3), Color(0.47, 0.45, 0.45))
+	_box("wood", _xf(Vector3(0, 0.15, -3.2)), Vector3(24, 0.3, 0.14), TIMBER)
+	for x in [-8.5, -5.4, -3.55, 0.05, 2.3, 5.4, 8.5]:
+		_box("wood", _xf(Vector3(x, 3.8, -3.15)), Vector3(0.24, 7.8, 0.24), TIMBER)
+	_box("wood", _xf(Vector3(0, 4.25, -3.12)), Vector3(24, 0.26, 0.30), TIMBER.lightened(0.05))
 	# A round window behind the tank, with the evening in it.
 	var w := _xf(Vector3(TANK.x, 2.55, -3.24), 0, 90)
 	_batch.cylinder("glow", w, 1.05, 1.05, 0.06, 28, Color(0.30, 0.44, 0.60))
@@ -217,14 +217,24 @@ func wake(m: MonsterData) -> void:
 	t.tween_method(_set_glow, 0.0, 1.0, 1.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	await t.finished
 	_seed.visible = false
-	creature = CreatureRig.new()
-	creature.mixed_with = m.mixed_with
-	add_child(creature)
-	creature.setup(m.id, "", m.body(), mats, TANK + Vector3(0, FLOOR, 0), true)
-	creature.show_age(m.life_stage())
-	creature.name_label.visible = false
-	creature.sleep_label.visible = false
-	t = create_tween()
+	creature = _stand(m, TANK + Vector3(0, FLOOR, 0), true)
+	await _let_out()
+
+
+func _stand(m: MonsterData, at: Vector3, asleep: bool = false) -> CreatureRig:
+	var rig := CreatureRig.new()
+	rig.mixed_with = m.mixed_with
+	add_child(rig)
+	rig.setup(m.id, "", m.body(), mats, at, asleep)
+	rig.show_age(m.life_stage())
+	rig.name_label.visible = false
+	rig.sleep_label.visible = false
+	return rig
+
+
+## The light fades, the tank runs dry and opens, and the creature wakes up.
+func _let_out() -> void:
+	var t := create_tween()
 	t.set_parallel()
 	t.tween_method(_set_glow, 1.0, 0.0, 0.5)
 	t.tween_property(self, "_stir", 0.0, 1.0)

@@ -22,7 +22,7 @@ G=$(ls "$LOCALAPPDATA"/Microsoft/WinGet/Packages/GodotEngine*/*console.exe)
 | Saving | `"$G" --headless --path . -s tests/run_save_tests.gd`, and `"$G" --path . -s tests/capture_save.gd -- <folder>` for the title | 1 s and 15 s |
 | Old age | `"$G" --path . -s tests/capture_farewell.gd -- <folder>` (the rules are in the sim tests) | about 25 s |
 | Fight rules | `"$G" --headless --path . -s tests/run_battle_tests.gd -- <part>` with part `rules` or a species, such as `Cragback` or `"Juggler Octopus"` | about 5 s each |
-| City | `"$G" --path . -s tests/capture_city.gd -- <folder> <part>` with part `day`, `menus`, `lab` (buying creatures, and six on the ranch), `waking` (creatures from files, about 35 s), `night` or `speed` | about 10 s each |
+| City | `"$G" --path . -s tests/capture_city.gd -- <folder> <part>` with part `day`, `menus`, `lab` (buying creatures, and six on the ranch), `waking` (creatures from files, about 35 s), `combining`, `combining_six` (on a full ranch), `night` or `speed` | about 10 s each |
 | Arena | `"$G" --path . -s tests/capture_arena.gd -- <folder> <part>` with part `bramble`, `cinder`, `tidecoil`, `juggler_octopus`, `cottage_crab`, `grumble_cloud`, `moves` (every move of each creature, or only of those named after it; split them over windows), `ailments`, `flow` or `speed` | 15 to 45 s each |
 | Creature shapes | `"$G" --headless --path . -s tools/bake_creatures.gd` after changing a sculpted one, then `"$G" --path . -s tests/capture_creatures.gd -- <folder>` | about 10 s each |
 | Faces | `"$G" --path . -s tests/capture_faces.gd -- <folder> [creature ...]` | about 3 s each |
@@ -45,6 +45,7 @@ G=$(ls "$LOCALAPPDATA"/Microsoft/WinGet/Packages/GodotEngine*/*console.exe)
   - When a creature loses too often without orders, see which moves it uses and at which distance before changing any power. Stronger moves also help coached fights; better instincts mostly help the others.
 - `sim/lab.gd`: the species the Lab sells, the price, and the names and natures it gives. `GameState.buy_creature` does it.
 - `sim/waking.gd`: waking a creature from a file. `read` makes a fingerprint, `sleeper` turns it into a creature, `GameState.wake_creature` lets it move in. Ask every new question about a file through `pick` with its own word, so that the other answers stay the same. Never save or send anything of a file but the fingerprint.
+- `sim/combining.gd`: two creatures become one. `child` decides everything and is also the preview, so it must not use chance. `GameState.combine` makes the change.
 - `sim/save_file.gd`: saving and loading. **Anything new in `GameState` must be added to `pack` and `unpack`, and anything new in `MonsterData` to `to_dict` and `create`.** The save tests fail for what was forgotten. Old saves must stay readable: give new values a default, and raise `VERSION` only when that is not enough.
 - `sim/retirement.gd`: who may retire, and the gift it leaves. `GameState.retire` makes the change; the gift waits in `gifts` for the next newcomer. A story scene for a retirement belongs there too.
 - `scripts/farewell_screen.gd`: the goodbye on the ranch.
@@ -58,6 +59,8 @@ G=$(ls "$LOCALAPPDATA"/Microsoft/WinGet/Packages/GodotEngine*/*console.exe)
   - `city_kit.gd`: how each building is made. Extends `RanchBuilder` to reuse its tools.
   - `city_world.gd`: puts the city together, and owns its camera, people, smoke and light.
   - `city_screen.gd`: signs, menus, input and the trip from the ranch. The only city file that reads `GameState`.
+  - `lab_room_screen.gd`: what the back rooms of the Lab share: the board with words and buttons, and Enter and Esc.
+  - `combining_screen.gd` and `combining_room.gd`: where two become one. The room is the waking room with two stands.
   - `waking_screen.gd` and `waking_room.gd`: the Lab's back room, where files are woken. Files dropped on the window arrive in `main.gd`.
 - `scripts/arena/`: shows a live `Battle` and passes on the player's orders. It never changes health, energy or distance itself.
   - `arena_screen.gd`: turns events into poses, camera shots and words, and holds the boards and keys.
@@ -132,6 +135,7 @@ Its species names its body in `CreatureRig` (`"body"` in `SpeciesCatalog`), whic
 - A new species, name or nature changes what files give. That is fine until the roster is final; the sim tests pin one file so that it never happens unnoticed.
 - `MeshBatch.cylinder` stands upright and `torus` faces +z: only the cylinder needs a pitch of 90 to face the camera.
 - The ranch can be empty: `get_active_monster()` is then null and `active_monster_id` "". Check for it in everything that can be reached from the ranch or the city.
+- A creature can leave the ranch in two ways, retiring and combining. `GameState._forget` takes it off every list of the rules; `main.gd` must take it out of `creatures`, `_places` and `_newcomers` (it may have been bought the same day).
 - A week ends in two ways: the last one comes home from work, or the last one still to work retires. Both go through `_begin_next_week`.
 - Never let a check touch the player's save. `main.gd` only loads and saves when it is the running game itself. A script that adds the scene gets `save_path` "", and no title; set `save_path` to a test file to check saving.
 - `touch` and `spot` meet the first thing on their line, so aim from where nothing is in the way (a line to the crab's shell met its claws). When they meet nothing, the point flies off and the baking tool reports it.

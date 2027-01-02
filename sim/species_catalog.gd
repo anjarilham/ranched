@@ -283,6 +283,11 @@ const SPECIES := {
 }
 
 
+## "a Cragback", "an Embercrest"
+static func one(species_name: String) -> String:
+	return ("an " if species_name.left(1) in "AEIOU" else "a ") + species_name
+
+
 static func get_profile(species_name: String) -> Dictionary:
 	if SPECIES.has(species_name):
 		return SPECIES[species_name]

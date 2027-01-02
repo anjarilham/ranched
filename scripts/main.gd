@@ -77,6 +77,7 @@ func _ready() -> void:
 	city.left.connect(_on_city_left)
 	city.creature_bought.connect(_on_creature_bought)
 	city.waking.wake_requested.connect(_on_wake_requested)
+	city.combining.combine_requested.connect(_on_combine_requested)
 	get_window().files_dropped.connect(_on_files_dropped)
 	city.food_selected.connect(_on_food_selected)
 	city.practice_requested.connect(_on_practice_requested)
@@ -292,6 +293,22 @@ func _on_wake_requested(found: Dictionary) -> void:
 		_newcomers.append(change["monster_id"])
 		_save()
 		city.waking.show_creature(state.monsters[change["monster_id"]], change)
+
+
+func _on_combine_requested(body_id: String, giver_id: String) -> void:
+	var change := state.combine(body_id, giver_id)
+	if not bool(change["ok"]):
+		return
+	for id in [body_id, giver_id]:
+		# One that came today is not on the ranch yet.
+		_newcomers.erase(id)
+		_places.erase(id)
+		if creatures.has(id):
+			(creatures[id] as CreatureRig).queue_free()
+			creatures.erase(id)
+	_newcomers.append(change["monster_id"])
+	_save()
+	city.combining.show_child(state.monsters[change["monster_id"]])
 
 
 ## A file dropped anywhere in the game is taken to the Lab.

@@ -23,6 +23,8 @@ var _signs: Dictionary = {}
 var _first_place := ""
 ## The back room of the Lab.
 var waking: WakingScreen
+## The room beside it, where two become one.
+var combining: CombiningScreen
 ## A file to wake once the city is reached.
 var _brought := ""
 var _header: Label
@@ -67,6 +69,9 @@ func _ready() -> void:
 	waking = WakingScreen.new()
 	waking.closed.connect(_on_waking_closed)
 	add_child(waking)
+	combining = CombiningScreen.new()
+	combining.closed.connect(_on_waking_closed)
+	add_child(combining)
 
 
 func is_open() -> bool:
@@ -116,16 +121,25 @@ func bring(path: String) -> void:
 		waking.take(path)
 	elif not visible or (_trip.visible and not _trip_home):
 		_brought = path
-	elif not _trip.visible:
+	elif not _trip.visible and not combining.visible:
 		_open_waking(path)
 
 
 func _open_waking(path: String = "") -> void:
+	_leave_town()
+	waking.open(_state, path)
+
+
+func _open_combining() -> void:
+	_leave_town()
+	combining.open(_state)
+
+
+func _leave_town() -> void:
 	_close_menu()
 	_root.visible = false
 	_map.visible = false
 	_map.process_mode = Node.PROCESS_MODE_DISABLED
-	waking.open(_state, path)
 
 
 func _on_waking_closed() -> void:
@@ -523,15 +537,22 @@ func _fill_lab(v: VBoxContainer) -> void:
 		btn.pressed.connect(_buy.bind(species))
 		row.add_child(btn)
 		v.add_child(row)
-	var back_room := Button.new()
-	back_room.text = "Wake a creature from a file"
-	back_room.focus_mode = Control.FOCUS_NONE
-	back_room.custom_minimum_size = Vector2(0, 42)
-	back_room.add_theme_font_override("font", UiSkin.BOLD)
-	back_room.add_theme_font_size_override("font_size", 18)
-	UiSkin.dress(back_room, UiSkin.PICKED, true)
-	back_room.pressed.connect(_open_waking)
-	v.add_child(back_room)
+	var rooms := HBoxContainer.new()
+	rooms.add_theme_constant_override("separation", 10)
+	v.add_child(rooms)
+	for room in [["Wake one from a file", _open_waking, true], ["Combine two", _open_combining, _state.monster_order.size() >= 2]]:
+		var btn := Button.new()
+		btn.text = room[0]
+		btn.disabled = not room[2]
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.custom_minimum_size = Vector2(0, 42)
+		btn.add_theme_font_override("font", UiSkin.BOLD)
+		btn.add_theme_font_size_override("font_size", 18)
+		UiSkin.dress(btn, UiSkin.PICKED if room[2] else UiSkin.PLAIN, room[2])
+		btn.modulate = Color.WHITE if room[2] else Color(0.62, 0.60, 0.58)
+		btn.pressed.connect(room[1])
+		rooms.add_child(btn)
 	if not _state.gifts.is_empty():
 		var gift: Dictionary = _state.gifts[0]
 		v.add_child(_words("The gift of %s waits for the next one: %s." % [gift["from"], Retirement.describe(gift)], UiSkin.GOLD))

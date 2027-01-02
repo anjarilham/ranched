@@ -13,6 +13,7 @@ func _init() -> void:
 	_test_lab()
 	_test_waking()
 	_test_retirement()
+	_test_combining()
 	_run_soak_test()
 	print("SIM_TESTS_SUMMARY passed=%d failed=%d" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
@@ -436,6 +437,94 @@ func _test_retirement() -> void:
 				extra += m.get_stat(stat) - int(base[stat])
 			starts.append(extra)
 	_assert(starts.slice(-6).max() < 90 and starts.slice(-6).max() < starts.slice(0, 9).max() + 20, "What is handed down levels off: %s" % str(starts))
+
+
+func _test_combining() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8
+	var state := GameState.create_default()
+	state.coins = 200
+	var pip: String = state.buy_creature("Juggler Octopus")["monster_id"]
+	var before := JSON.stringify(SaveFile.pack(state))
+	for pair in [["bramble", "bramble"], ["bramble", "nobody"], ["nobody", "bramble"], ["", ""]]:
+		_assert(not state.combine(pair[0], pair[1])["ok"], "%s cannot be combined" % str(pair))
+	var seen := state.preview_combining("bramble", pip)
+	_assert(JSON.stringify(SaveFile.pack(state)) == before, "A refusal and a preview change nothing")
+	_assert(seen.species == "Cragback" and seen.mixed_with == "juggler_octopus" and state.preview_combining(pip, "bramble").mixed_with == "bramble", "The first gives the body, the second its looks")
+	_assert(seen.display_name == "Thistle" and seen.age_weeks == 1 and seen.generation == 2, "It is young, and someone new")
+	var bought := MonsterData.create({"species": "Cragback"})
+	_assert(seen.might == bought.might and seen.vigor == bought.vigor and seen.traits == bought.traits, "Two who never learned anything hand nothing down")
+	# What they learned counts, whatever their age, and the best trait of each.
+	state.monsters["bramble"].might = 60
+	state.monsters["bramble"].traits.append("Steady")
+	state.monsters[pip].wits = 59
+	state.monsters[pip].traits.append("Scholar")
+	state.monsters[pip].generation = 4
+	state.gifts.append({"from": "Old Moss", "stats": {"might": 9}, "bond": 12, "trait": "Devoted", "generation": 2})
+	for id in ["bramble", "cinder", "tidecoil"]:
+		state.select_monster(id)
+		state.perform_week_action("rest", rng)
+	state.dispatch_week_action("rest", pip)
+	_assert(not state.combine("bramble", pip)["ok"], "Nobody is combined on the way to work")
+	state.dispatched_this_week.clear()
+	seen = state.preview_combining("bramble", pip)
+	var coins := state.coins
+	var change := state.combine("bramble", pip)
+	var m: MonsterData = state.monsters[change["monster_id"]]
+	seen.id = m.id
+	_assert(change["ok"] and JSON.stringify(m.to_dict()) == JSON.stringify(seen.to_dict()), "What comes is what the preview showed")
+	_assert(m.might == 16 and m.wits == 12 and m.generation == 5 and m.traits == ["Ironhide", "Steady", "Scholar"], "Each hands down a little: %d %d %s" % [m.might, m.wits, str(m.traits)])
+	_assert(Combining.describe(m).begins_with("+6 Might, +6 Wits") and Combining.describe(m).ends_with("the trait Scholar"), "and it can be told: " + Combining.describe(m))
+	_assert(state.monster_order == ["cinder", "tidecoil", m.id] and not state.monsters.has("bramble") and not state.monsters.has(pip), "Both are gone")
+	_assert(state.gifts.size() == 1 and state.remembered.is_empty() and state.coins == coins, "It has nothing to do with retiring, and costs nothing more")
+	_assert(state.week == 1 and state.pending_monster_ids() == [m.id] and state.active_monster_id == m.id, "The newcomer still has this week's work to do")
+	state.perform_week_action("rest", rng)
+	_assert(state.week == 2, "and then the week ends")
+	# What it passes on is what it shows, not what its own kind has.
+	_assert(state.preview_combining("cinder", m.id).mixed_with == "juggler_octopus" and state.preview_combining(m.id, "cinder").mixed_with == "cinder", "Borrowed looks are passed on")
+	var back := MonsterData.create({"species": "Juggler Octopus", "display_name": "Dot"})
+	_assert(Combining.child(back, m, ["Dot"], []).mixed_with == "", "Its own looks coming back make it plain again")
+	# A full ranch may combine, even one where every name of a kind is taken.
+	state = GameState.create_default()
+	for id in state.monster_order.duplicate():
+		state.monsters[id].age_weeks = 90
+		state.retire(id)
+	state.remembered.clear()
+	state.gifts.clear()
+	state.coins = 500
+	for i in range(6):
+		state.buy_creature("Cragback")
+	_assert(state.combine(state.monster_order[0], state.monster_order[1])["ok"] and state.monster_order.size() == 5, "A full ranch may combine")
+	var names := {}
+	for id in state.monster_order:
+		names[state.monsters[id].display_name] = true
+	_assert(names.size() == 5, "and no two share a name: %s" % str(names.keys()))
+	# Every pair gives a look of its own.
+	var looks := {}
+	for a in Lab.STOCK:
+		for b in Lab.STOCK:
+			var c := Combining.child(MonsterData.create({"species": a}), MonsterData.create({"species": b}), [], [])
+			looks[c.body() + c.mixed_with] = true
+	_assert(looks.size() == 36, "There are 36 looks to combine: %d" % looks.size())
+	# Training, then combining, again and again must level off too.
+	var starts: Array[int] = []
+	state = GameState.create_default()
+	while starts.size() < 24:
+		for i in range(60):
+			state.select_monster(state.monster_order[i % state.monster_order.size()])
+			var w := state.get_active_monster()
+			state.perform_week_action("rest" if w.tiredness > 55 else ["might", "agility", "wits", "water", "spar"][rng.randi() % 5], rng)
+		state.combine(state.monster_order[0], state.monster_order[1])
+		var young := state.get_active_monster()
+		var extra := 0
+		var base: Dictionary = SpeciesCatalog.get_profile(young.species)["base_stats"]
+		for stat in base:
+			extra += young.get_stat(stat) - int(base[stat])
+		starts.append(extra)
+		state.coins = 500
+		state.buy_creature(Lab.STOCK.keys()[rng.randi() % 6])
+	_assert(starts.slice(-8).max() < starts.slice(0, 12).max() + 30, "What is handed down levels off: %s" % str(starts))
+	print("  combined creatures start with this much extra: %s" % str(starts))
 
 
 func _test_moods() -> void:

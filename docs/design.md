@@ -64,9 +64,8 @@ One ranch, saved by itself after every finished activity, new creature and pract
 
 ## The City
 Willowford is a 3D town in the same look as the ranch. Visiting is free and does not use up the week.
-- **Open now:** Market Square (choose this week's food), Cup Arena (compare your creature with the next rival, and watch a practice fight), Creature Hall (see your own creatures and remember the retired), The Lab (buy new creatures, or wake one from a file), Ranch Road (home).
+- **Open now:** Market Square (choose this week's food), Cup Arena (compare your creature with the next rival, and watch a practice fight), Creature Hall (see your own creatures and remember the retired), The Lab (buy new creatures, wake one from a file, or combine two), Ranch Road (home).
 - **Closed for now:** Healer's Cottage, Carpenter, Tavern.
-- **Next in the Lab:** combining two creatures.
 - **Cup weeks:** the city is shown at night, with lit windows and a full arena.
 
 ---
@@ -85,10 +84,14 @@ Creatures roam the ring by themselves in real time, for about a minute. You shou
 
 ---
 
-## Combining (looks built, rules not yet)
-Two monsters are combined into one new one.
+## Combining
+Two monsters are combined into one new one, in the Lab. You pick who gives the body and who the colours and part, see the result in the tank, and are asked once more before it happens.
 - **Decided:** the new monster has the body of the first, with the colours and the signature part of the second: a crab with a raincloud instead of its cottage, an octopus with the cottage for a hat. Both combined monsters vanish. This has nothing to do with retirement, which only comes with old age.
-- **Suggested, not decided:** the body parent also gives the species, movement and most moves; the other gives one move and perhaps its trait. The child starts young, with a small bonus from both parents' stats. It happens in a city building, with a preview before you confirm.
+- **From the body parent:** species, moves, inborn trait and how long it lives.
+- **From the other:** the colours and part it shows. One with borrowed looks passes those on. If the child gets back the looks of its own kind, it is a plain one.
+- **Head start:** the child starts young, with about an eighth of what each parent gained in each stat, some of their bond and the last good trait of each. That is what two elders' gifts would give, and it levels off over the generations too.
+- **Price:** none but the two creatures. A full ranch may combine. The gifts of elders go on waiting for the next newcomer, and the combined are not remembered in the Creature Hall.
+- **Suggested, not decided:** the other parent also gives one move that belongs to its part, such as a spark from the bonfire.
 - **Later:** a few secret pairs with a hand-made monster of their own.
 
 ---

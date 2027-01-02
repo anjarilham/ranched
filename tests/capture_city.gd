@@ -1,7 +1,7 @@
 extends SceneTree
 ## Opens the real game, visits the 3D city by day and on a cup night, and saves
 ## pictures. Needs a window. The parts are independent, so run them side by side:
-## godot --path . -s tests/capture_city.gd -- <folder> <day|menus|lab|waking|night|speed>
+## godot --path . -s tests/capture_city.gd -- <folder> <day|menus|lab|waking|combining|combining_six|night|speed>
 
 var _main: Node
 var _dir := "user://city"
@@ -209,6 +209,97 @@ func _part_waking() -> void:
 	await _save("waking_fight")
 	for path in files.values():
 		DirAccess.remove_absolute(path)
+
+
+## Two are picked, swapped, asked about, and combined.
+func _part_combining() -> void:
+	var state: GameState = _main.state
+	state.coins = 30
+	state.monsters["bramble"].might = 58
+	state.monsters["bramble"].traits.append("Steady")
+	state.monsters["tidecoil"].wits = 52
+	_press(KEY_T)
+	await _arrived()
+	_press(KEY_5)
+	await _seconds(0.3)
+	_main.city._buy("Cottage Crab")
+	await _seconds(0.9)
+	await _save("combining_lab_menu")
+	_expect(_click("Combine two"), "the Lab leads to the room")
+	var screen: CombiningScreen = _main.city.combining
+	await _seconds(0.8)
+	await _save("combining_first")
+	screen.pick(1, "tidecoil")
+	await _seconds(0.5)
+	await _save("combining_pick")
+	screen.pick(0, "tidecoil")
+	_expect(screen.picked == (["tidecoil", "bramble"] as Array[String]), "picking the other one swaps them")
+	await _seconds(0.5)
+	await _save("combining_swapped")
+	screen.pick(0, "bramble")
+	root.files_dropped.emit(PackedStringArray(["C:/nothing.mp3"]))
+	_expect(not _main.city.waking.visible, "a file dropped here is left alone")
+	_press(KEY_ENTER)
+	await _seconds(0.5)
+	await _save("combining_sure")
+	_expect(state.monster_order.size() == 4, "nothing happens before the second yes")
+	_press(KEY_ESCAPE)
+	_expect(screen.visible and screen._stage == "pick", "and it can be called off")
+	_press(KEY_ENTER)
+	_press(KEY_ENTER)
+	_expect(state.monster_order.size() == 3 and not _main.creatures.has("bramble") and not _main.creatures.has("tidecoil"), "both are gone")
+	for i in range(12):
+		await _seconds(0.3)
+		await _save("combining_change_%d" % i)
+		if i == 2:
+			_press(KEY_ESCAPE)
+			_expect(screen.visible, "it cannot be left half done")
+	while screen._stage != "done":
+		await process_frame
+	await _seconds(0.9)
+	await _save("combining_done")
+	var first := state.get_active_monster()
+	_expect(first.species == "Cragback" and first.mixed_with == "tidecoil" and first.traits.has("Steady"), "it is %s, %s" % [first.display_name, first.look()])
+	_press(KEY_ENTER)
+	await _seconds(0.5)
+	_expect(_main.city._menu_place == "lab" and _main._newcomers == ([state.monster_order[1], first.id] as Array[String]), "back in the Lab, with two to walk in later")
+
+
+## On a full ranch: one who lives there with one bought today, and the child walks
+## in, looking as the tank showed it.
+func _part_combining_six() -> void:
+	var state: GameState = _main.state
+	state.coins = 90
+	_press(KEY_T)
+	await _arrived()
+	_press(KEY_5)
+	await _seconds(0.3)
+	for species in ["Cottage Crab", "Grumble Cloud", "Juggler Octopus"]:
+		_main.city._buy(species)
+	await _seconds(0.9)
+	await _save("combining_full_lab")
+	_expect(_click("Combine two"), "a full ranch may combine")
+	var screen: CombiningScreen = _main.city.combining
+	screen.pick(0, state.monster_order[3])
+	screen.pick(1, "tidecoil")
+	await _seconds(0.5)
+	await _save("combining_second")
+	_press(KEY_ENTER)
+	_press(KEY_ENTER)
+	while screen._stage != "done":
+		await process_frame
+	await _seconds(0.9)
+	await _save("combining_second_done")
+	_expect(state.monster_order.size() == 5, "five are left")
+	_press(KEY_ENTER)
+	await _seconds(0.3)
+	_press(KEY_ESCAPE)
+	await _seconds(0.3)
+	_press(KEY_ESCAPE)
+	await _seconds(9.5)
+	var last := state.get_active_monster()
+	_expect(_main.creatures.size() == 5 and _main._places.size() == 5 and _main.creatures[last.id].mixed_with == last.mixed_with, "the three newcomers walked in, one of them just made")
+	await _save("combining_ranch")
 
 
 func _mixed_seed(title: String) -> int:

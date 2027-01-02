@@ -101,10 +101,7 @@ func retire(monster_id: String) -> Dictionary:
 	var elder: MonsterData = monsters[monster_id]
 	var gift := Retirement.gift_of(elder)
 	gifts.append(gift)
-	monsters.erase(monster_id)
-	monster_order.erase(monster_id)
-	acted_this_week.erase(monster_id)
-	week_station_log.erase(monster_id)
+	_forget(monster_id)
 	remembered.append({"id": elder.id, "name": elder.display_name, "species": elder.species, "weeks": mini(elder.age_weeks, elder.effective_lifespan_weeks()), "generation": elder.generation})
 	history.push_front("%s retired to the hills." % elder.display_name)
 	if history.size() > 8:
@@ -117,6 +114,13 @@ func retire(monster_id: String) -> Dictionary:
 		var free := next_unassigned_monster_id()
 		active_monster_id = free if free != "" or monster_order.is_empty() else monster_order[0]
 	return {"ok": true, "elder": elder, "gift": gift, "week_advanced": week_advanced}
+
+
+func _forget(monster_id: String) -> void:
+	monsters.erase(monster_id)
+	monster_order.erase(monster_id)
+	acted_this_week.erase(monster_id)
+	week_station_log.erase(monster_id)
 
 
 ## With nobody left to earn coins, the Lab helps out for free.
@@ -133,7 +137,7 @@ func buy_creature(species: String) -> Dictionary:
 	var trouble := _cannot_take_in(price)
 	if trouble != "":
 		return {"ok": false, "error": trouble}
-	var who := Lab.name_for(species, _names_here(), remembered.map(func(r: Dictionary) -> String: return r["name"]))
+	var who := Lab.name_for(species, _names_here(), _names_gone())
 	var m := MonsterData.create({"species": species, "display_name": who[0], "personality": who[1], "bond": 28})
 	return _move_in(m, price)
 
@@ -157,6 +161,37 @@ func wake_creature(found: Dictionary) -> Dictionary:
 	return change
 
 
+## Why these two cannot be combined now, or "".
+func combining_trouble(body_id: String, giver_id: String) -> String:
+	if is_dispatched_this_week(body_id) or is_dispatched_this_week(giver_id):
+		return "Wait until both are back from their work."
+	return Combining.trouble(monsters.get(body_id), monsters.get(giver_id))
+
+
+## Who would come of these two. Changes nothing.
+func preview_combining(body_id: String, giver_id: String) -> MonsterData:
+	return Combining.child(monsters[body_id], monsters[giver_id], _names_here(), _names_gone())
+
+
+## The first gives its body, the second its colours and part. Both vanish, and
+## the new one joins this week's work, so the week never ends by this. It costs
+## nothing more, and the gifts of elders go on waiting.
+func combine(body_id: String, giver_id: String) -> Dictionary:
+	var trouble := combining_trouble(body_id, giver_id)
+	if trouble != "":
+		return {"ok": false, "error": trouble}
+	var m := preview_combining(body_id, giver_id)
+	var parents := [monsters[body_id].display_name, monsters[giver_id].display_name]
+	_forget(body_id)
+	_forget(giver_id)
+	_settle(m, "%s and %s became %s." % [parents[0], parents[1], m.display_name])
+	return {"ok": true, "monster_id": m.id, "parents": parents}
+
+
+func _names_gone() -> Array:
+	return remembered.map(func(r: Dictionary) -> String: return r["name"])
+
+
 func _names_here() -> Array:
 	return monsters.values().map(func(m: MonsterData) -> String: return m.display_name)
 
@@ -169,18 +204,22 @@ func _cannot_take_in(price: int) -> String:
 
 func _move_in(m: MonsterData, price: int) -> Dictionary:
 	coins -= price
-	arrivals += 1
-	m.id = "%s_%d" % [m.body(), arrivals]
 	var gift: Dictionary = {} if gifts.is_empty() else gifts.pop_front()
 	if not gift.is_empty():
 		Retirement.give(gift, m)
+	_settle(m, "%s moved in from the Lab." % m.display_name)
+	return {"ok": true, "monster_id": m.id, "gift": gift, "coins": coins}
+
+
+func _settle(m: MonsterData, news: String) -> void:
+	arrivals += 1
+	m.id = "%s_%d" % [m.body(), arrivals]
 	monsters[m.id] = m
 	monster_order.append(m.id)
 	active_monster_id = m.id
-	history.push_front("%s moved in from the Lab." % m.display_name)
+	history.push_front(news)
 	if history.size() > 8:
 		history.resize(8)
-	return {"ok": true, "monster_id": m.id, "gift": gift, "coins": coins}
 
 
 func select_food(food_id: String) -> bool:

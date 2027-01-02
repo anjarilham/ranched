@@ -21,7 +21,7 @@ A monster-raising game built in **Godot 4** (60 FPS on Windows).
 
 In the city: click a place or press **1–5** to visit it, **Esc** to close a menu or go home, drag to look around, and scroll to zoom.
 
-Creatures grow old. An elder can be retired with the button under **Practice fight**, and says farewell by itself after its last week. It leaves a gift for the next creature you bring home. New ones come from the Lab in the city; the ranch holds six. You can also wake one there from any file on your computer: drop it on the game window, or choose it in the Lab. Your file is only read, never changed or sent anywhere.
+Creatures grow old. An elder can be retired with the button under **Practice fight**, and says farewell by itself after its last week. It leaves a gift for the next creature you bring home. New ones come from the Lab in the city; the ranch holds six. In the Lab you can also combine two creatures into a new one: the body of the first, with the colours and special part of the second. Both are gone for good. You can also wake one there from any file on your computer: drop it on the game window, or choose it in the Lab. Your file is only read, never changed or sent anywhere.
 
 Your ranch is saved by itself after every activity, new creature and practice fight, and when you close the game. The file is `%APPDATA%\Godot\app_userdata\Ranched\ranch.json`.
 
