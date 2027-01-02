@@ -12,8 +12,9 @@ const GAPE := 0.110
 
 
 ## `mouth` is the middle of the closed mouth and `chin` the same spot when it is
-## wide open, both on the skin. `eye` and `brow` are on the right.
-static func add_bones(b: Array, head: int, eye: Vector3, brow: Vector3, mouth: Vector3, chin: Vector3) -> void:
+## wide open, both on the skin; leave them out for a beak or a jaw of its own.
+## `eye` and `brow` are on the right.
+static func add_bones(b: Array, head: int, eye: Vector3, brow: Vector3, mouth := Vector3.ZERO, chin := Vector3.ZERO) -> void:
 	for s in [-1.0, 1.0]:
 		var side := "_l" if s < 0.0 else "_r"
 		if eye != Vector3.ZERO:
@@ -21,7 +22,10 @@ static func add_bones(b: Array, head: int, eye: Vector3, brow: Vector3, mouth: V
 				b.append([part + side, head, Vector3(s * eye.x, eye.y, eye.z)])
 		if brow != Vector3.ZERO:
 			b.append(["brow" + side, head, Vector3(s * brow.x, brow.y, brow.z)])
-		b.append(["corner" + side, head, mouth])
+		if mouth != Vector3.ZERO:
+			b.append(["corner" + side, head, mouth])
+	if mouth == Vector3.ZERO:
+		return
 	b.append(["mouth", head, mouth])
 	b.append(["chin", head, chin])
 	b.append(["tongue", head, mouth])

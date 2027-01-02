@@ -108,7 +108,8 @@ func body() -> String:
 func look() -> String:
 	for species_name in SpeciesCatalog.SPECIES:
 		if mixed_with != "" and SpeciesCatalog.SPECIES[species_name].get("body", "") == mixed_with:
-			return "in the colours of %s, with its %s" % [SpeciesCatalog.one(species_name), SpeciesCatalog.PARTS.get(mixed_with, "looks")]
+			var part: String = SpeciesCatalog.PARTS.get(mixed_with, "")
+			return "in the colours of " + SpeciesCatalog.one(species_name) + (", with its " + part if part != "" else "")
 	return ""
 
 

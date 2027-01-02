@@ -11,6 +11,10 @@ const SHAPES := {
 	"juggler_octopus": preload("res://scripts/creatures/juggler_octopus_shape.gd"),
 	"cottage_crab": preload("res://scripts/creatures/cottage_crab_shape.gd"),
 	"grumble_cloud": preload("res://scripts/creatures/grumble_cloud_shape.gd"),
+	"dough_pup": preload("res://scripts/creatures/dough_pup_shape.gd"),
+	"little_raptor": preload("res://scripts/creatures/little_raptor_shape.gd"),
+	"barn_chick": preload("res://scripts/creatures/barn_chick_shape.gd"),
+	"pond_frog": preload("res://scripts/creatures/pond_frog_shape.gd"),
 }
 
 

@@ -99,9 +99,10 @@ func _sizes() -> void:
 		line.append(rig)
 	for rig in line:
 		rig.position.x -= x * 0.5
+	_expect(line[9].size() > line[8].size() and line[9].size() < line[5].size(), "the pup is big, but not as big as the ape")
 	_expect(line[5].size() > line[0].size() * 2.0, "the ape is more than twice as big as the squirrel")
 	_camera.fov = 24.0
-	_camera.position = STAGE + Vector3(0, 3.5, 26.0)
+	_camera.position = STAGE + Vector3(0, 4.0, 40.0)
 	_camera.look_at(STAGE + Vector3(0, 1.3, 0))
 	await _save("sizes")
 

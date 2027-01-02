@@ -13,11 +13,16 @@ const SCULPTED := {
 	"juggler_octopus": preload("res://scripts/creatures/juggler_octopus_shape.gd"),
 	"cottage_crab": preload("res://scripts/creatures/cottage_crab_shape.gd"),
 	"grumble_cloud": preload("res://scripts/creatures/grumble_cloud_shape.gd"),
+	"dough_pup": preload("res://scripts/creatures/dough_pup_shape.gd"),
+	"little_raptor": preload("res://scripts/creatures/little_raptor_shape.gd"),
+	"barn_chick": preload("res://scripts/creatures/barn_chick_shape.gd"),
+	"pond_frog": preload("res://scripts/creatures/pond_frog_shape.gd"),
 }
 
 ## How big each body is beside the others. Sculpt them all at one size: this is
 ## put on afterwards. Only looks: reach and speed are the same for all.
-const SIZES := {"cinder": 0.55, "juggler_octopus": 0.70, "grumble_cloud": 0.80, "cottage_crab": 0.95, "tidecoil": 1.30, "bramble": 1.45}
+const SIZES := {"cinder": 0.55, "juggler_octopus": 0.70, "grumble_cloud": 0.80, "cottage_crab": 0.95, "tidecoil": 1.30, "bramble": 1.45,
+	"barn_chick": 0.48, "pond_frog": 0.72, "little_raptor": 0.95, "dough_pup": 1.40}
 ## The scale of a grown creature of size 1, and of a young one.
 const GROWN := 1.18
 const YOUNG := 0.98
@@ -25,7 +30,8 @@ const YOUNG := 0.98
 var monster_id: String = ""
 var species_kind: String = "bramble"
 ## The creature it was combined with, if any: it gives its colours and its part.
-## Set it before `setup`. Both must have a PALETTE, a PLAN and a GIFT.
+## Set it before `setup`. Both must have a PALETTE and a PLAN. Without a GIFT it gives
+## only its colours.
 var mixed_with := ""
 ## How tall it is beside others of its kind, from MonsterData.stature. Also before `setup`.
 var stature := 1.0

@@ -10,7 +10,7 @@ extends Skeleton3D
 ##   arm_<l,r>_<j>  arms; `hand_` marks where a ball is held, `nip_` is a pincer
 ##   dangle_<l,r>   legs that hang in the air
 ##   drop_<i>       falling rain
-##   step_<l,r>     two legs to stand and hop on
+##   step_<l,r>     two legs to stand and hop on; `shank_` is the lower half, if it has a knee
 ##   tail_<j>       a chain that sways in the air or along the floor, see `tail`
 ##   neck_<j>       a long neck: it rears back, lunges, and lies down to sleep
 ##   ring_<k>       six parts of a coil, which ripples as it slithers
@@ -110,8 +110,10 @@ func build(rig: CreatureRig, kind: String, shape: Script, mats: RanchMaterials, 
 		rig.lies = _plan["down"]
 	rig.add_face(joints, 1.0)
 	rig.face.nature = _plan.get("nature", {})
-	var giver := other if other != "" else kind
-	if _plan.has("top") and CreatureRig.SCULPTED[giver].get_script_constant_map().has("GIFT") and (other != "" or not _plan.has("bare")):
+	# A basic creature has no part to give: then the body keeps its own.
+	var gives: bool = other != "" and CreatureRig.SCULPTED[other].get_script_constant_map().has("GIFT")
+	var giver := other if gives else kind
+	if _plan.has("top") and CreatureRig.SCULPTED[giver].get_script_constant_map().has("GIFT") and (gives or not _plan.has("bare")):
 		gift = SculptedGift.new()
 		gift.build(self, giver, CreatureRig.SCULPTED[giver], _plan["top"], mats.beast_in("clean", true) if clean else mats.beast())
 		if gift.is_worn():
@@ -232,6 +234,8 @@ func _follow_plan(delta: float) -> void:
 			root.quaternion = Quaternion.IDENTITY.slerp(_arms[side], 0.0 if out else 1.0) * root.quaternion
 		if joints.has("step_" + side):
 			joints["step_" + side].rotation.x = _legs[3 if side == "l" else 2].rotation.x * 0.9
+		if joints.has("shank_" + side):
+			joints["shank_" + side].rotation.x = _bend[3 if side == "l" else 2]
 		if joints.has("nip_" + side):
 			# Pincers snap shut in a blow, and click now and then.
 			var click := maxf(0.0, sin(clock * 9.0)) * 0.28 if fmod(clock + s, 3.4) < 1.05 else 0.0

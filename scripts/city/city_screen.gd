@@ -32,6 +32,8 @@ var _coins: Label
 var _hint: PanelContainer
 var _hint_label: Label
 var _menu: PanelContainer
+## The species whose tile is picked in the Lab.
+var _lab_pick := "Cragback"
 var _menu_place := ""
 var _hovered := ""
 var _pressed_at := Vector2.INF
@@ -519,24 +521,36 @@ func _fill_lab(v: VBoxContainer) -> void:
 		v.add_child(_words("Nobody on your ranch? Take one with you, for free.", UiSkin.GOLD, 18))
 	else:
 		v.add_child(_words("Young creatures, healthy and ready to learn.", UiSkin.SOFT))
+	# One tile for each species, so that there is room for many more.
+	var shelf := GridContainer.new()
+	shelf.columns = 5
+	shelf.add_theme_constant_override("h_separation", 6)
+	shelf.add_theme_constant_override("v_separation", 6)
+	v.add_child(shelf)
 	for species in Lab.STOCK:
-		var row := _creature_row(species, species, [Lab.STOCK[species]["note"]])
-		var gap := Control.new()
-		gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(gap)
-		var can := not full and _state.coins >= price
-		var btn := Button.new()
-		btn.text = "Free" if price == 0 else "%d coins" % price
-		btn.focus_mode = Control.FOCUS_NONE
-		btn.disabled = not can
-		btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		btn.custom_minimum_size = Vector2(110, 38)
-		btn.add_theme_font_size_override("font_size", 16)
-		UiSkin.dress(btn, UiSkin.PICKED if can else UiSkin.PLAIN, can)
-		btn.modulate = Color.WHITE if can else Color(0.62, 0.60, 0.58)
-		btn.pressed.connect(_buy.bind(species))
-		row.add_child(btn)
-		v.add_child(row)
+		var tile := Button.new()
+		tile.icon = UiSkin.icon(SpeciesCatalog.SPECIES[species]["body"])
+		tile.expand_icon = true
+		tile.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tile.tooltip_text = species
+		tile.focus_mode = Control.FOCUS_NONE
+		tile.custom_minimum_size = Vector2(84, 60)
+		UiSkin.dress(tile, UiSkin.PICKED if species == _lab_pick else UiSkin.PLAIN, species == _lab_pick)
+		tile.pressed.connect(_pick_species.bind(species))
+		shelf.add_child(tile)
+	v.add_child(_creature_row(_lab_pick, _lab_pick, [Lab.STOCK[_lab_pick]["note"]]))
+	var can := not full and _state.coins >= price
+	var buy := Button.new()
+	buy.text = "Take it home for " + ("free" if price == 0 else "%d coins" % price)
+	buy.focus_mode = Control.FOCUS_NONE
+	buy.disabled = not can
+	buy.custom_minimum_size = Vector2(0, 42)
+	buy.add_theme_font_override("font", UiSkin.BOLD)
+	buy.add_theme_font_size_override("font_size", 18)
+	UiSkin.dress(buy, UiSkin.PICKED if can else UiSkin.PLAIN, can)
+	buy.modulate = Color.WHITE if can else Color(0.62, 0.60, 0.58)
+	buy.pressed.connect(func() -> void: _buy(_lab_pick))
+	v.add_child(buy)
 	var rooms := HBoxContainer.new()
 	rooms.add_theme_constant_override("separation", 10)
 	v.add_child(rooms)
@@ -556,6 +570,11 @@ func _fill_lab(v: VBoxContainer) -> void:
 	if not _state.gifts.is_empty():
 		var gift: Dictionary = _state.gifts[0]
 		v.add_child(_words("The gift of %s waits for the next one: %s." % [gift["from"], Retirement.describe(gift)], UiSkin.GOLD))
+
+
+func _pick_species(species: String) -> void:
+	_lab_pick = species
+	open_place("lab")
 
 
 func _buy(species: String) -> void:

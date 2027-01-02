@@ -23,10 +23,10 @@ G=$(ls "$LOCALAPPDATA"/Microsoft/WinGet/Packages/GodotEngine*/*console.exe)
 | Old age | `"$G" --path . -s tests/capture_farewell.gd -- <folder>` (the rules are in the sim tests) | about 25 s |
 | Fight rules | `"$G" --headless --path . -s tests/run_battle_tests.gd -- <part>` with part `rules` or a species, such as `Cragback` or `"Juggler Octopus"` | about 5 s each |
 | City | `"$G" --path . -s tests/capture_city.gd -- <folder> <part>` with part `day`, `menus`, `lab` (buying creatures, and six on the ranch), `waking` (creatures from files, about 35 s), `combining`, `combining_six` (on a full ranch), `night` or `speed` | about 10 s each |
-| Arena | `"$G" --path . -s tests/capture_arena.gd -- <folder> <part>` with part `bramble`, `cinder`, `tidecoil`, `juggler_octopus`, `cottage_crab`, `grumble_cloud`, `moves` (every move of each creature, or only of those named after it; split them over windows), `learned` (the move that comes with each part, or only of the givers named), `ailments`, `flow` or `speed`; a week after a creature picks the rival: 5 for Grit, 9 for Craglord | 15 to 45 s each |
+| Arena | `"$G" --path . -s tests/capture_arena.gd -- <folder> <part>` with part `bramble`, `cinder`, `tidecoil`, `juggler_octopus`, `cottage_crab`, `grumble_cloud`, `dough_pup`, `little_raptor`, `barn_chick`, `pond_frog`, `moves` (every move of each creature, or only of those named after it; split them over windows), `learned` (the move that comes with each part, or only of the givers named), `ailments`, `flow` or `speed`; a week after a creature picks the rival: 5 for Grit, 9 for Craglord | 15 to 45 s each |
 | Creature shapes | `"$G" --headless --path . -s tools/bake_creatures.gd` after changing a sculpted one, then `"$G" --path . -s tests/capture_creatures.gd -- <folder>` | about 10 s each |
 | Faces | `"$G" --path . -s tests/capture_faces.gd -- <folder> [creature ...]` | about 3 s each |
-| Combined creatures | `"$G" --path . -s tests/capture_mixes.gd -- <folder> <part>` with part `sheet` (every pair) or `poses` | about 15 s each |
+| Combined creatures | `"$G" --path . -s tests/capture_mixes.gd -- <folder> <part>` with part `sheet` (every pair) or `poses`, and bodies after it to do only those: two or three in each window | 30 s for three bodies |
 | Ranch look | `"$G" --path . -- --capture-dir=<folder>` | a few seconds |
 
 - The parts do not depend on each other. Start them in the background together and `wait`. Run `speed` alone, because other windows lower its FPS number. Open at most five windows at once: filmed fights depend on frame timing, and under heavy load one can end too soon for the "they roam" check.
@@ -97,6 +97,13 @@ Two creatures make a new one: the body of the first in the colours of the second
 4. `clean` in the plan is the bright paint without wear and cracks, for cheerful creatures. Without it, a creature is inked like Bramble. The part takes the style of its wearer.
 5. Cheerful creatures use `drawn_face.gd`: dots for eyes and a mouth that bends and opens. Give the places of eye, brow, mouth and chin on the skin in `bones()`, and the same x and y in `sculpt()`.
 6. Look at the whole `sheet`: a part must sit well on every other body.
+
+### A basic creature
+Plain on purpose: one clear outline, two or three colours, no props. The Dough pup, Little raptor, Barn chick and Pond frog are the examples.
+1. Leave out `GIFT`, `gift_bones()` and `gift()`, and give it `""` in `SpeciesCatalog.PARTS`. It still needs `PALETTE`, `PLAN` with a `top`, and a move in `BattleMoves.PART_MOVES`.
+2. When combined it gives its colours and that move, and the body it is combined with keeps its own part.
+3. For a beak or a real jaw, leave the mouth out of `DrawnFace.add_bones` and make a `jaw` bone.
+4. Keep `clean` on. Ink cracks and hatching make a plain creature busy.
 
 ### How big a creature is
 `CreatureRig.SIZES` has one number for each body, 1 being as wide as the fight rules think everybody is. `MonsterData.stature` adds up to 8% either way. Both are only looks: reach, speed and stats never depend on them.
@@ -177,6 +184,7 @@ Keep to these unless they say otherwise. The reasons and details are in `docs/de
 - Combining: body of one, colours and signature part of the other. Both combined creatures vanish. Retirement is separate and only comes with old age.
 - New creatures come from the Lab: bought, or woken from any file on the player's computer. The type of file leans towards a species, its contents decide the rest. The same file always gives the same creature, no file gives a stronger one, each works once per ranch and costs coins, and files are only read, never changed or sent anywhere.
 - Monster Rancher is an inspiration for the roster: one clear outline and idea per creature, small eyes, funny and fierce ones side by side. Never copy its creatures.
+- Some creatures must be basic: no ornaments, parts or accessories. Keep a share of the roster that way. The Dough pup is big; the player asked for it.
 - The roster will have about 30 species. Pictures the player makes are concepts: build them in the ranch's style.
 - All creature models, old and new, are first versions. More detail comes later, in one pass over all of them. Bramble has been done first, as the example (a stone-fisted ape; the player rejected a horned, plated version): inked and painted, in the spirit of Borderlands, without copying its creatures.
 - Fine balancing waits until the monster roster is final. Until then, only fix what is broken, and do not tune win rates between creatures. Known and left for later: coaching does not help Bramble against Grit.

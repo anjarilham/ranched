@@ -4,7 +4,7 @@ extends SceneTree
 ## reach the fight. Saves pictures along the way. Needs a window. The parts are
 ## independent, so run them side by side, except speed, which wants the computer
 ## to itself:
-## godot --path . -s tests/capture_arena.gd -- <folder> <bramble|cinder|tidecoil|juggler_octopus|cottage_crab|grumble_cloud [week]|moves [creature ...]|learned [giver ...]|ailments|flow|speed>
+## godot --path . -s tests/capture_arena.gd -- <folder> <bramble|cinder|tidecoil|juggler_octopus|cottage_crab|grumble_cloud|dough_pup|little_raptor|barn_chick|pond_frog [week]|moves [creature ...]|learned [giver ...]|ailments|flow|speed>
 
 ## Creature, night, and the longest to film before skipping to the end.
 const PARTS := {
@@ -14,9 +14,14 @@ const PARTS := {
 	"juggler_octopus": ["juggler_octopus", false, 40.0],
 	"cottage_crab": ["cottage_crab", false, 40.0],
 	"grumble_cloud": ["grumble_cloud", true, 40.0],
+	"dough_pup": ["dough_pup", false, 40.0],
+	"little_raptor": ["little_raptor", false, 40.0],
+	"barn_chick": ["barn_chick", true, 40.0],
+	"pond_frog": ["pond_frog", false, 40.0],
 	"speed": ["cinder", true, 25.0],
 }
-const BODIES := ["bramble", "cinder", "tidecoil", "juggler_octopus", "cottage_crab", "grumble_cloud"]
+const BODIES := ["bramble", "cinder", "tidecoil", "juggler_octopus", "cottage_crab", "grumble_cloud"] + BASIC
+const BASIC := ["dough_pup", "little_raptor", "barn_chick", "pond_frog"]
 
 var _main: Node
 var _dir := "user://arena"
@@ -127,6 +132,9 @@ func _bring(body: String) -> void:
 			state.select_monster(id)
 			return
 	state.coins = 100
+	if state.monster_order.size() == Lab.MAX_CREATURES:
+		# Room for the next one.
+		state._forget(state.monster_order[-1])
 	for species in Lab.STOCK:
 		if SpeciesCatalog.SPECIES[species]["body"] == body:
 			_expect(bool(state.buy_creature(species)["ok"]), "%s can be bought" % species)

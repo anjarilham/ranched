@@ -1,7 +1,8 @@
 class_name Combining
 extends RefCounted
 ## Two creatures become one new one: the body of the first, in the colours of
-## the second and with its signature part and the move that goes with it. Both are gone for good, at any age.
+## the second and with its signature part and the move that goes with it. A basic
+## creature has no part: it gives its colours and a move, and the body keeps its own. Both are gone for good, at any age.
 ## Nothing to do with Retirement, but what the two have learned is shared out by
 ## the same measure, so that it levels off over the generations.
 
@@ -46,7 +47,8 @@ static func describe_move(m: MonsterData) -> String:
 	if change.is_empty():
 		return ""
 	var new: Dictionary = change["new"]
-	return "With its %s comes %s, %s, instead of %s." % [SpeciesCatalog.PARTS[look_of(m)], new["name"], {"close": "a close move", "mid": "a move for mid range", "far": "a move from afar"}[new["band"]], change["old"]["name"]]
+	var part: String = SpeciesCatalog.PARTS[look_of(m)]
+	return "With its %s comes %s, %s, instead of %s." % [part if part != "" else "new colours", new["name"], {"close": "a close move", "mid": "a move for mid range", "far": "a move from afar"}[new["band"]], change["old"]["name"]]
 
 
 ## What the two hand down together, in words, or "".

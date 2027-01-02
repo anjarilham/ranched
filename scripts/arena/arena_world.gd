@@ -406,6 +406,8 @@ func make_shot(look: String) -> MeshInstance3D:
 				var at := Vector3.ZERO if look == "ball" else _round(TAU * i / 6.0, 0.62, 0.22 * (i % 2)) + Vector3(0, 0, -0.1 * i)
 				b.rock(kind, _xf(at), Vector3.ONE * 0.27, [Color(1.0, 0.78, 0.26), Color(0.30, 0.82, 0.74), Color(1.0, 0.42, 0.36)][i % 3], 4, 0.0)
 				b.cylinder(kind, _xf(at), 0.285, 0.285, 0.08, 14, Color(1.0, 0.96, 0.86))
+		"tongue":
+			b.rock(kind, Transform3D.IDENTITY, Vector3.ONE * 0.17, Color(1.0, 0.46, 0.54), 4, 0.0)
 		"smoke":
 			for i in range(6):
 				b.rock(kind, _xf(_round(TAU * i / 6.0, 0.24, 0.10 * (i % 3)) + Vector3(0, 0, -0.22 * (i % 3))), Vector3.ONE * (0.24 + 0.05 * (i % 3)), Color(0.74, 0.71, 0.74).lightened(0.10 * (i % 3)), i, 0.10)
@@ -431,6 +433,14 @@ func make_shot(look: String) -> MeshInstance3D:
 	node.mesh = b.commit_mesh(kind)
 	node.material_override = mats.painted(kind)
 	add_child(node)
+	if look == "tongue":
+		# The rest of it, one long: ArenaScreen stretches it back to the mouth.
+		var rest := MeshBatch.new()
+		rest.cylinder(kind, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0, -0.5)), 0.065, 0.065, 1.0, 8, Color(0.94, 0.38, 0.48))
+		var band := MeshInstance3D.new()
+		band.mesh = rest.commit_mesh(kind)
+		band.material_override = node.material_override
+		node.add_child(band)
 	return node
 
 

@@ -25,6 +25,14 @@ const STOCK := {
 		["Hobb", "House-proud"], ["Nook", "Keeps to Itself"], ["Pebble", "Proud of Its Roof"], ["Hatch", "Always Tidying"], ["Gable", "Suspicious of Guests"], ["Latch", "Early Riser"]]},
 	"Grumble Cloud": {"note": "Thunder at mid range. Nothing from afar.", "names": [
 		["Drizzle", "Tender Grump"], ["Mizzle", "Secretly Cheerful"], ["Squall", "All Bark"], ["Puff", "Sighs a Lot"], ["Nimbus", "Takes Offence"], ["Sleet", "Dry Humour"]]},
+	"Dough Pup": {"note": "Big, loyal and eager. Flops on top of you.", "names": [
+		["Waffle", "Everybody's Friend"], ["Barley", "Follows You Around"], ["Scone", "Thinks It Is Small"], ["Bagel", "Digs Holes"], ["Tater", "Sheds Everywhere"], ["Muffin", "Afraid of Cats"]]},
+	"Little Raptor": {"note": "Fast and fierce up close. Nothing from afar.", "names": [
+		["Nip", "Always Hunting"], ["Zig", "Bites First"], ["Talon", "Plays Rough"], ["Dash", "Hates Waiting"], ["Snag", "Steals Lunches"], ["Rip", "Soft at Heart"]]},
+	"Barn Chick": {"note": "Tiny, and afraid of nothing.", "names": [
+		["Peep", "Brave for No Reason"], ["Yolk", "Picks Fights"], ["Maize", "Up Before Dawn"], ["Henny", "Bosses Everyone"], ["Speck", "Small but Loud"], ["Corny", "Tells Bad Jokes"]]},
+	"Pond Frog": {"note": "Waits, then jumps a long way. Helpless up close.", "names": [
+		["Lily", "Calm as a Pond"], ["Hopkin", "Stares for Hours"], ["Croak", "Sings at Night"], ["Bog", "Likes the Rain"], ["Newton", "Thinks Before It Jumps"], ["Puddle", "Hard to Surprise"]]},
 }
 
 

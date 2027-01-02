@@ -318,7 +318,7 @@ func _test_waking() -> void:
 	_assert(Waking.read(put.call("other.mp3", "la la lo".to_utf8_buffer()))["print"] != song["print"], "Other contents do not")
 	# These must never change by accident: players count on their files.
 	_assert(song["print"] == "595767fe11c347d252f61a07b9e4aa76", "The fingerprint is the same on every computer: %s" % song["print"])
-	_assert(Waking.sleeper("music", song["print"]) == {"species": "Cottage Crab", "mixed_with": "cinder", "name": "Amber", "nature": "Dreams of Numbers", "swaps": [["agility", "might"], ["guard", "vigor"]], "stature": 101}, "and so is the creature: %s" % JSON.stringify(Waking.sleeper("music", song["print"])))
+	_assert(Waking.sleeper("music", song["print"]) == {"species": "Little Raptor", "mixed_with": "cinder", "name": "Amber", "nature": "Dreams of Numbers", "swaps": [["agility", "might"], ["guard", "vigor"]], "stature": 101}, "and so is the creature: %s" % JSON.stringify(Waking.sleeper("music", song["print"])))
 	var large := PackedByteArray()
 	large.resize(Waking.SLICE * 3 + 5000)
 	var first := Waking.read(put.call("large.bin", large))
@@ -345,12 +345,15 @@ func _test_waking() -> void:
 			var fair := m.wits == plain.wits and m.traits == plain.traits and m.might + m.agility == plain.might + plain.agility and m.vigor + m.guard_stat + m.will_stat == plain.vigor + plain.guard_stat + plain.will_stat
 			if not fair or mini(m.might, m.agility) < mini(4, mini(plain.might, plain.agility)) or m.max_lifespan_weeks != plain.max_lifespan_weeks or m.mixed_with == m.body():
 				_assert(false, "No file gives a stronger creature: %s" % str(who))
+		for i in range(600, 1500):
+			var who := Waking.sleeper(kind, "%x" % i)
+			looks[who["species"] + who["mixed_with"]] = true
 		var most: int = of_species[Waking.KINDS[kind]["species"]]
 		_assert(most > 300 and most < 420 and of_species.size() == Lab.STOCK.size(), "A %s leans towards its species, with surprises: %s" % [kind, str(of_species)])
-	_assert(looks.size() == 36, "There are 36 looks: %d" % looks.size())
+	_assert(looks.size() == 100, "There are 100 looks: %d" % looks.size())
 	for body in SpeciesCatalog.PARTS:
 		var facts: Dictionary = CreatureRig.SCULPTED[body].get_script_constant_map()
-		_assert(facts.has("PALETTE") and facts.has("PLAN") and facts.has("GIFT"), "%s can be mixed" % body)
+		_assert(facts.has("PALETTE") and facts.has("PLAN") and facts.has("GIFT") == (SpeciesCatalog.PARTS[body] != ""), "%s can be mixed" % body)
 	for species in Lab.STOCK:
 		for who in Lab.STOCK[species]["names"]:
 			_assert(not Waking.NAMES.has(who[0]), "%s is not also a name for the woken" % who[0])
@@ -514,7 +517,7 @@ func _test_combining() -> void:
 		for b in Lab.STOCK:
 			var c := Combining.child(MonsterData.create({"species": a}), MonsterData.create({"species": b}), [], [])
 			looks[c.body() + c.mixed_with] = true
-	_assert(looks.size() == 36, "There are 36 looks to combine: %d" % looks.size())
+	_assert(looks.size() == 100, "There are 100 looks to combine: %d" % looks.size())
 	# Training, then combining, again and again must level off too.
 	var starts: Array[int] = []
 	state = GameState.create_default()

@@ -66,6 +66,34 @@ const SETS := {
 		{"id": "spark", "name": "Spark", "band": "mid", "kind": "shot", "cost": 24, "power": 11.5, "knock": 0.8, "windup": 0.35, "look": "bolt"},
 		{"id": "thunderbolt", "name": "Thunderbolt", "band": "mid", "kind": "shot", "cost": 55, "power": 38.0, "knock": 2.4, "windup": 0.75, "look": "thunder", "ailment": "stunned"},
 	],
+	# A heap of puppy: gentle taps, and then all of it at once.
+	"Dough Pup": [
+		{"id": "paw_swat", "name": "Paw Swat", "band": "close", "kind": "strike", "cost": 15, "power": 9.0, "knock": 1.0, "windup": 0.3, "look": "horn"},
+		{"id": "big_bark", "name": "Big Bark", "band": "close", "kind": "strike", "cost": 24, "power": 11.0, "knock": 2.6, "windup": 0.4, "look": "roar", "ailment": "rattled"},
+		{"id": "happy_tackle", "name": "Happy Tackle", "band": "mid", "kind": "rush", "cost": 26, "power": 11.0, "knock": 1.6, "windup": 0.45, "look": "horn"},
+		{"id": "belly_flop", "name": "Belly Flop", "band": "mid", "kind": "leap", "cost": 55, "power": 38.0, "knock": 2.6, "windup": 0.7, "look": "slam", "ailment": "stunned"},
+	],
+	# Runs its prey down and holds on.
+	"Little Raptor": [
+		{"id": "snap", "name": "Snap", "band": "close", "kind": "strike", "cost": 14, "power": 8.5, "knock": 0.5, "windup": 0.2, "look": "bite"},
+		{"id": "raking_kick", "name": "Raking Kick", "band": "close", "kind": "strike", "cost": 24, "power": 12.0, "knock": 1.4, "windup": 0.35, "look": "horn"},
+		{"id": "run_down", "name": "Run Down", "band": "mid", "kind": "rush", "cost": 22, "power": 10.0, "knock": 0.4, "windup": 0.35, "look": "bite"},
+		{"id": "jaw_clamp", "name": "Jaw Clamp", "band": "close", "kind": "strike", "cost": 54, "power": 39.0, "knock": 1.6, "windup": 0.6, "look": "bite", "ailment": "rooted"},
+	],
+	# Too small to be hit, too proud to run.
+	"Barn Chick": [
+		{"id": "peck", "name": "Peck", "band": "close", "kind": "strike", "cost": 13, "power": 8.0, "knock": 0.4, "windup": 0.18, "look": "bite"},
+		{"id": "wing_slap", "name": "Wing Slap", "band": "close", "kind": "strike", "cost": 22, "power": 10.5, "knock": 2.6, "windup": 0.3, "look": "spin"},
+		{"id": "flying_kick", "name": "Flying Kick", "band": "mid", "kind": "leap", "cost": 24, "power": 11.0, "knock": 1.2, "windup": 0.35, "look": "horn"},
+		{"id": "cannonball", "name": "Cannonball", "band": "mid", "kind": "rush", "cost": 52, "power": 37.0, "knock": 2.8, "windup": 0.55, "look": "spin", "ailment": "stunned"},
+	],
+	# Sits far away with its tongue ready, until it jumps.
+	"Pond Frog": [
+		{"id": "tongue_flick", "name": "Tongue Flick", "band": "mid", "kind": "shot", "cost": 20, "power": 10.0, "knock": 0.3, "windup": 0.3, "look": "tongue", "ailment": "slowed"},
+		{"id": "belly_bump", "name": "Belly Bump", "band": "mid", "kind": "leap", "cost": 25, "power": 10.5, "knock": 3.4, "windup": 0.4, "look": "slam"},
+		{"id": "pond_spit", "name": "Pond Spit", "band": "far", "kind": "shot", "cost": 19, "power": 9.0, "knock": 0.8, "windup": 0.4, "look": "water"},
+		{"id": "great_leap", "name": "Great Leap", "band": "far", "kind": "leap", "cost": 55, "power": 38.0, "knock": 2.8, "windup": 0.7, "look": "slam", "ailment": "stunned"},
+	],
 	"Moss": [
 		{"id": "tusk_hook", "name": "Tusk Hook", "band": "close", "kind": "strike", "cost": 16, "power": 9.5, "knock": 1.0, "windup": 0.35, "look": "horn"},
 		{"id": "moss_roll", "name": "Moss Roll", "band": "mid", "kind": "rush", "cost": 24, "power": 9.5, "knock": 0.8, "windup": 0.45, "look": "spin", "ailment": "rooted"},
@@ -104,10 +132,15 @@ const PART_MOVES := {
 	"juggler_octopus": {"id": "spare_ball", "name": "Spare Ball", "band": "far", "kind": "shot", "cost": 18, "power": 9.0, "knock": 0.6, "windup": 0.35, "look": "ball"},
 	"cottage_crab": {"id": "hearth_smoke", "name": "Hearth Smoke", "band": "far", "kind": "shot", "cost": 20, "power": 9.0, "knock": 0.6, "windup": 0.45, "look": "smoke"},
 	"grumble_cloud": {"id": "cloud_spark", "name": "Cloud Spark", "band": "mid", "kind": "shot", "cost": 23, "power": 11.0, "knock": 0.8, "windup": 0.35, "look": "bolt"},
+	# From the basic ones: nothing to carry, just a knack.
+	"dough_pup": {"id": "friendly_shove", "name": "Friendly Shove", "band": "mid", "kind": "rush", "cost": 24, "power": 10.0, "knock": 2.0, "windup": 0.4, "look": "horn"},
+	"little_raptor": {"id": "quick_bite", "name": "Quick Bite", "band": "close", "kind": "strike", "cost": 15, "power": 9.0, "knock": 0.5, "windup": 0.2, "look": "bite"},
+	"barn_chick": {"id": "bold_hop", "name": "Bold Hop", "band": "mid", "kind": "leap", "cost": 23, "power": 10.0, "knock": 1.2, "windup": 0.35, "look": "horn"},
+	"pond_frog": {"id": "puddle_spit", "name": "Puddle Spit", "band": "far", "kind": "shot", "cost": 19, "power": 9.0, "knock": 0.8, "windup": 0.4, "look": "water", "ailment": "slowed"},
 }
 
 ## Where each kind of creature likes to fight.
-const FAVOURITE_BAND := {"Cragback": "close", "Embercrest": "mid", "Streamwyrm": "far", "Juggler Octopus": "mid", "Cottage Crab": "close", "Grumble Cloud": "mid", "Moss": "close", "Grit": "far", "Craglord": "close", "": "close"}
+const FAVOURITE_BAND := {"Cragback": "close", "Embercrest": "mid", "Streamwyrm": "far", "Juggler Octopus": "mid", "Cottage Crab": "close", "Grumble Cloud": "mid", "Dough Pup": "close", "Little Raptor": "close", "Barn Chick": "close", "Pond Frog": "mid", "Moss": "close", "Grit": "far", "Craglord": "close", "": "close"}
 
 
 static func set_name(monster: MonsterData) -> String:

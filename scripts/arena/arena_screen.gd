@@ -293,6 +293,9 @@ func _spot(i: int) -> Vector3:
 		# A small one has to dart in to land its blow.
 		var left := maxf(0.0, gap - 0.95 * (size + _fighter(1 - i).rig.size()) - closer)
 		closer += left * sin(b.progress() * PI) * clampf((1.25 - size) / 0.7, 0.0, 1.0)
+	if _fighter(1 - i).rig is RivalRig:
+		# The beasts of the Cups are long: stop before the tusks, or a tiny one is lost under them.
+		closer = minf(closer, maxf(0.0, gap - 0.95 * size - 1.45 * _fighter(1 - i).rig.size()))
 	return _ground(i) + (_ground(1 - i) - _ground(i)).normalized() * closer
 
 
@@ -376,6 +379,12 @@ func _show_shots() -> void:
 			node.position = Vector3(s["to"].x, lerpf(6.0, 0.0, minf(1.0, t / 0.4)), s["to"].y)
 		elif look == "smoke":
 			node.scale = Vector3.ONE * lerpf(0.5, 1.3, t)
+		elif look == "tongue":
+			var f := _fighter(s["who"])
+			var mouth := _spot(s["who"]) + Vector3(way.x, 0, way.y).normalized() * 0.45 * f.rig.size() + Vector3(0, 0.80 * f.rig.size(), 0)
+			if node.position.distance_to(mouth) > 0.1:
+				node.look_at(mouth)
+			(node.get_child(0) as Node3D).scale.z = maxf(0.01, node.position.distance_to(mouth))
 		elif look == "balls":
 			node.scale = Vector3.ONE * lerpf(0.7, 1.25, t)
 		elif look != "wave":
