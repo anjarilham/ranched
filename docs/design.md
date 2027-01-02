@@ -29,28 +29,31 @@
 - **Tidecoil** (*Streamwyrm*): Old, whiskered river dragon, coiled up half asleep under a floating pearl of water. Loves napping in the Rest Barn straw. High Wits, calm and observant.
 
 ## The Lab
-Every new creature comes from the Lab, in what used to be the Old Library. It sells standard young creatures of all ten species for 30 coins each. They move in at once; the ranch holds six, and several may be of one species, each with its own name and nature. The week ends when all of them have acted. With nobody left on the ranch, the Lab gives one for free.
+Every new creature comes from the Lab, in what used to be the Old Library. It sells standard young creatures of all thirteen species for 30 coins each. They move in at once; the ranch holds six, and several may be of one species, each with its own name and nature. The week ends when all of them have acted. With nobody left on the ranch, the Lab gives one for free.
 These species are only found there at first:
 - **Pip** (*Juggler Octopus*): a showoff that never stops juggling. Quick and fairly sharp. Throws from mid range and afar, helpless up close.
 - **Hobb** (*Cottage Crab*): house-proud, tough and slow, with a move for every distance. Its signature is to jump and land on you, house and all.
 - **Drizzle** (*Grumble Cloud*): a tender grump. Strong and strong-willed, but soft. Thunder close and at mid range, nothing from afar.
 
-Four of them are **basic creatures**, plain on purpose, so that the others stand out and a part from another reads clearly on them:
+Seven of them are **basic creatures**, plain on purpose, so that the others stand out and a part from another reads clearly on them:
 - **Waffle** (*Dough Pup*): a puppy the size of a cart. Loyal and sturdy. Barks, tackles, and flops on top of you.
 - **Nip** (*Little Raptor*): a fast, fierce hunter that fights up close and holds on. Nothing from afar.
 - **Peep** (*Barn Chick*): the tiniest of all, and never rattled. Kicks, slaps and throws itself at anything.
 - **Lily** (*Pond Frog*): calm and fairly sharp. Keeps away with its tongue and water, then jumps the whole ring. Helpless up close.
+- **Mitts** (*Boxing Hare*): a lanky hare with red boxing gloves for paws. Punches in turn, left and right, and is hard to stun. Nothing from afar.
+- **Petal** (*Blossom Tree*): a small tree that got up and walked. Slow and very sturdy. Cannot be rooted, and falls on top of you.
+- **Folio** (*Story Book*): a fat old book on short legs. The sharpest of all: from the first day it can be told which move to use. Throws its pages from afar, and shuts on whoever comes too near.
 
 ---
 
-**Sizes:** Barn chicks and Embercrests are the smallest, less than half as tall as Cragbacks, the biggest. Dough pups and Streamwyrms are big too; the others come between. Each creature is up to 8% larger or smaller than usual for its species, and a combined one has the size of its body parent. Size is only looks: it changes no stat, reach or speed. The Cup rivals grow from Cup to Cup, and Craglord is bigger than anyone.
+**Sizes:** Barn chicks and Embercrests are the smallest, less than half as tall as Cragbacks, the biggest. Dough pups, Streamwyrms and Blossom Trees are big too; the others come between. Each creature is up to 8% larger or smaller than usual for its species, and a combined one has the size of its body parent. Size is only looks: it changes no stat, reach or speed. The Cup rivals grow from Cup to Cup, and Craglord is bigger than anyone.
 
 ---
 
 ### Waking creatures from files
 In the Lab's back room a creature can be woken from any file on the computer, for 50 coins. Drop a file on the game window, or choose one.
 - **The kind of file leans towards a species**, about 6 times in 10: music to the Juggler Octopus, pictures to Embercrest, documents to the Cottage Crab, programs to Cragback, videos to Streamwyrm, everything else to the Grumble Cloud.
-- **Its contents decide the rest:** species, name, nature, two small swaps between stats, and its looks. Any of the ten may wear the colours and part of another, which the Lab does not sell: 100 looks. No kind of file leans towards a basic creature, but any file may hold one. Basic creatures pass on only their colours. Bramble passes on a crown of brambles, Cinder a small bonfire and Tidecoil its pearl.
+- **Its contents decide the rest:** species, name, nature, two small swaps between stats, and its looks. Any of the thirteen may wear the colours and part of another, which the Lab does not sell: 169 looks. No kind of file leans towards a basic creature, but any file may hold one. Basic creatures pass on only their colours. Bramble passes on a crown of brambles, Cinder a small bonfire and Tidecoil its pearl.
 - **Fair:** the same file gives the same creature on every computer, and works once per ranch. None gives a stronger one. Wits are never swapped, because they decide whether a creature can be told its moves.
 - **Private:** files are only read, never changed or sent anywhere. Only a fingerprint is saved, not the file's name.
 - Until the roster is final, a file may give something else after an update. Creatures already on the ranch never change.

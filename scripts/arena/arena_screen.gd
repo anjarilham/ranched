@@ -326,7 +326,8 @@ func _show_fighter(i: int) -> void:
 		"strike":
 			f.act = "spin" if b.move["look"] == "spin" else "strike"
 			if b.move["kind"] == "leap":
-				f.position.y = sin(t * PI) * 2.7
+				# The heavy jump lower, and so stay in the picture.
+				f.position.y = sin(t * PI) * (2.7 - maxf(0.0, f.rig.size() - 0.9) * 3.0)
 			elif b.move["kind"] == "rush":
 				f.position.y = sin(t * PI) * 0.25
 			_leave_trail(i)
@@ -367,13 +368,18 @@ func _show_shots() -> void:
 		var at: Vector2 = (s["from"] as Vector2).lerp(s["to"], t)
 		var way: Vector2 = (s["to"] as Vector2) - (s["from"] as Vector2)
 		var high := 0.0 if look == "wave" else lerpf(_fighter(s["who"]).rig.size(), _fighter(1 - int(s["who"])).rig.size(), t) * 0.95 + sin(t * PI) * (1.9 if look == "rock" else 0.35)
-		if s["move"]["id"] == battle.fighters[s["who"]].data.learned_move:
+		var thrower: MonsterData = battle.fighters[s["who"]].data
+		if s["move"]["id"] == thrower.learned_move and SpeciesCatalog.PARTS.get(thrower.mixed_with, "") != "":
 			# It comes from the part on its back or over its head.
 			high += (1.0 - t) * 0.95 * _fighter(s["who"]).rig.size()
 		node.position = Vector3(at.x, high, at.y)
 		node.rotation.y = atan2(way.x, way.y)
 		if look in ["rock", "ball", "balls"]:
 			node.rotation.x = t * 9.0
+		elif look in ["page", "pages"]:
+			node.rotation = Vector3(0.55 + sin(t * 9.0) * 0.35, node.rotation.y + t * 7.0, 0.5)
+		elif look == "petals":
+			node.rotation.z = t * 6.0
 		if look == "thunder":
 			# Falls out of the sky onto where the other one stood, and stands there a moment.
 			node.position = Vector3(s["to"].x, lerpf(6.0, 0.0, minf(1.0, t / 0.4)), s["to"].y)
@@ -385,7 +391,7 @@ func _show_shots() -> void:
 			if node.position.distance_to(mouth) > 0.1:
 				node.look_at(mouth)
 			(node.get_child(0) as Node3D).scale.z = maxf(0.01, node.position.distance_to(mouth))
-		elif look == "balls":
+		elif look in ["balls", "pages"]:
 			node.scale = Vector3.ONE * lerpf(0.7, 1.25, t)
 		elif look != "wave":
 			node.scale = Vector3.ONE * clampf(float(s["move"]["power"]) / 11.0, 0.8, 2.6)
@@ -420,8 +426,8 @@ func _show_event(e: Dictionary) -> void:
 			world.dust(_spot(who), 20 if roar else 5, 5.5 if roar else 2.4)
 			if roar:
 				eye.shake(0.5)
-			if e["move"]["look"] == "thorns":
-				world.thorns(_spot(who), _fighter(who).rig.size())
+			if e["move"]["look"] in ["thorns", "roots"]:
+				world.thorns(_spot(who), _fighter(who).rig.size(), e["move"]["look"] == "roots")
 			if e["move"]["kind"] == "leap":
 				_film("leap", _fighter(who), 0.9)
 			elif e["move"]["kind"] == "rush":

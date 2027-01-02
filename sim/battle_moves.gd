@@ -94,6 +94,27 @@ const SETS := {
 		{"id": "pond_spit", "name": "Pond Spit", "band": "far", "kind": "shot", "cost": 19, "power": 9.0, "knock": 0.8, "windup": 0.4, "look": "water"},
 		{"id": "great_leap", "name": "Great Leap", "band": "far", "kind": "leap", "cost": 55, "power": 38.0, "knock": 2.8, "windup": 0.7, "look": "slam", "ailment": "stunned"},
 	],
+	# Gets in, lands one, and bounces out again.
+	"Boxing Hare": [
+		{"id": "glove_jab", "name": "Glove Jab", "band": "close", "kind": "strike", "cost": 13, "power": 8.5, "knock": 0.4, "windup": 0.18, "look": "horn"},
+		{"id": "one_two", "name": "One-Two", "band": "close", "kind": "strike", "cost": 23, "power": 12.0, "knock": 1.2, "windup": 0.30, "look": "horn"},
+		{"id": "hop_hook", "name": "Hop Hook", "band": "mid", "kind": "leap", "cost": 24, "power": 11.0, "knock": 1.0, "windup": 0.35, "look": "horn"},
+		{"id": "uppercut", "name": "Uppercut", "band": "close", "kind": "strike", "cost": 54, "power": 39.0, "knock": 2.6, "windup": 0.60, "look": "horn", "ailment": "stunned"},
+	],
+	# Slow to arrive, and then it falls on you.
+	"Blossom Tree": [
+		{"id": "branch_swipe", "name": "Branch Swipe", "band": "close", "kind": "strike", "cost": 16, "power": 9.5, "knock": 1.6, "windup": 0.32, "look": "horn"},
+		{"id": "root_tangle", "name": "Root Tangle", "band": "close", "kind": "strike", "cost": 24, "power": 11.0, "knock": 0.3, "windup": 0.40, "look": "roots", "ailment": "rooted"},
+		{"id": "petal_gust", "name": "Petal Gust", "band": "mid", "kind": "shot", "cost": 21, "power": 10.0, "knock": 1.8, "windup": 0.42, "look": "petals"},
+		{"id": "timber", "name": "Timber", "band": "mid", "kind": "leap", "cost": 55, "power": 38.0, "knock": 2.6, "windup": 0.75, "look": "slam", "ailment": "stunned"},
+	],
+	# Keeps you at reading distance, and shuts on whoever comes too near.
+	"Story Book": [
+		{"id": "slam_shut", "name": "Slam Shut", "band": "close", "kind": "strike", "cost": 23, "power": 10.0, "knock": 3.2, "windup": 0.35, "look": "bite"},
+		{"id": "paper_cut", "name": "Paper Cut", "band": "mid", "kind": "shot", "cost": 20, "power": 10.0, "knock": 0.4, "windup": 0.30, "look": "page"},
+		{"id": "loose_page", "name": "Loose Page", "band": "far", "kind": "shot", "cost": 18, "power": 9.0, "knock": 0.5, "windup": 0.38, "look": "page"},
+		{"id": "plot_twist", "name": "Plot Twist", "band": "far", "kind": "shot", "cost": 55, "power": 38.0, "knock": 2.6, "windup": 0.75, "look": "pages", "ailment": "rattled"},
+	],
 	"Moss": [
 		{"id": "tusk_hook", "name": "Tusk Hook", "band": "close", "kind": "strike", "cost": 16, "power": 9.5, "knock": 1.0, "windup": 0.35, "look": "horn"},
 		{"id": "moss_roll", "name": "Moss Roll", "band": "mid", "kind": "rush", "cost": 24, "power": 9.5, "knock": 0.8, "windup": 0.45, "look": "spin", "ailment": "rooted"},
@@ -137,10 +158,13 @@ const PART_MOVES := {
 	"little_raptor": {"id": "quick_bite", "name": "Quick Bite", "band": "close", "kind": "strike", "cost": 15, "power": 9.0, "knock": 0.5, "windup": 0.2, "look": "bite"},
 	"barn_chick": {"id": "bold_hop", "name": "Bold Hop", "band": "mid", "kind": "leap", "cost": 23, "power": 10.0, "knock": 1.2, "windup": 0.35, "look": "horn"},
 	"pond_frog": {"id": "puddle_spit", "name": "Puddle Spit", "band": "far", "kind": "shot", "cost": 19, "power": 9.0, "knock": 0.8, "windup": 0.4, "look": "water", "ailment": "slowed"},
+	"boxing_hare": {"id": "left_hook", "name": "Left Hook", "band": "close", "kind": "strike", "cost": 16, "power": 9.5, "knock": 1.0, "windup": 0.22, "look": "horn"},
+	"blossom_tree": {"id": "petal_puff", "name": "Petal Puff", "band": "mid", "kind": "shot", "cost": 20, "power": 9.5, "knock": 1.2, "windup": 0.40, "look": "petals"},
+	"story_book": {"id": "paper_dart", "name": "Paper Dart", "band": "far", "kind": "shot", "cost": 18, "power": 9.0, "knock": 0.5, "windup": 0.36, "look": "page"},
 }
 
 ## Where each kind of creature likes to fight.
-const FAVOURITE_BAND := {"Cragback": "close", "Embercrest": "mid", "Streamwyrm": "far", "Juggler Octopus": "mid", "Cottage Crab": "close", "Grumble Cloud": "mid", "Dough Pup": "close", "Little Raptor": "close", "Barn Chick": "close", "Pond Frog": "mid", "Moss": "close", "Grit": "far", "Craglord": "close", "": "close"}
+const FAVOURITE_BAND := {"Cragback": "close", "Embercrest": "mid", "Streamwyrm": "far", "Juggler Octopus": "mid", "Cottage Crab": "close", "Grumble Cloud": "mid", "Dough Pup": "close", "Little Raptor": "close", "Barn Chick": "close", "Pond Frog": "mid", "Boxing Hare": "close", "Blossom Tree": "close", "Story Book": "far", "Moss": "close", "Grit": "far", "Craglord": "close", "": "close"}
 
 
 static func set_name(monster: MonsterData) -> String:

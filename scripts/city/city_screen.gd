@@ -523,7 +523,7 @@ func _fill_lab(v: VBoxContainer) -> void:
 		v.add_child(_words("Young creatures, healthy and ready to learn.", UiSkin.SOFT))
 	# One tile for each species, so that there is room for many more.
 	var shelf := GridContainer.new()
-	shelf.columns = 5
+	shelf.columns = 7
 	shelf.add_theme_constant_override("h_separation", 6)
 	shelf.add_theme_constant_override("v_separation", 6)
 	v.add_child(shelf)
@@ -534,7 +534,7 @@ func _fill_lab(v: VBoxContainer) -> void:
 		tile.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tile.tooltip_text = species
 		tile.focus_mode = Control.FOCUS_NONE
-		tile.custom_minimum_size = Vector2(84, 60)
+		tile.custom_minimum_size = Vector2(58, 52)
 		UiSkin.dress(tile, UiSkin.PICKED if species == _lab_pick else UiSkin.PLAIN, species == _lab_pick)
 		tile.pressed.connect(_pick_species.bind(species))
 		shelf.add_child(tile)

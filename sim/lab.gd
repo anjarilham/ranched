@@ -33,6 +33,12 @@ const STOCK := {
 		["Peep", "Brave for No Reason"], ["Yolk", "Picks Fights"], ["Maize", "Up Before Dawn"], ["Henny", "Bosses Everyone"], ["Speck", "Small but Loud"], ["Corny", "Tells Bad Jokes"]]},
 	"Pond Frog": {"note": "Waits, then jumps a long way. Helpless up close.", "names": [
 		["Lily", "Calm as a Pond"], ["Hopkin", "Stares for Hours"], ["Croak", "Sings at Night"], ["Bog", "Likes the Rain"], ["Newton", "Thinks Before It Jumps"], ["Puddle", "Hard to Surprise"]]},
+	"Boxing Hare": {"note": "Quick fists and a hard chin. Nothing from afar.", "names": [
+		["Mitts", "Always Warming Up"], ["Bop", "Fierce but Fair"], ["Scamp", "Never Skips a Round"], ["Dodger", "Light on Its Feet"], ["Clove", "Bad at Losing"], ["Duke", "Shakes Hands First"]]},
+	"Blossom Tree": {"note": "Hard to fell, and in no hurry at all.", "names": [
+		["Petal", "Loves Spring"], ["Twiggy", "Creaks When It Laughs"], ["Willow", "Listens to Birds"], ["Sappy", "Cries at Weddings"], ["Knot", "Set in Its Ways"], ["Maple", "Sweet on Everyone"]]},
+	"Story Book": {"note": "Sharp enough to be told its moves. Fights from afar.", "names": [
+		["Folio", "Knows How It Ends"], ["Blurb", "Gives Away the Plot"], ["Quarto", "Corrects Everyone"], ["Margin", "Full of Notes"], ["Fable", "Makes Things Up"], ["Tome", "Takes Itself Seriously"]]},
 }
 
 

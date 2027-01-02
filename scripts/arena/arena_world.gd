@@ -408,6 +408,17 @@ func make_shot(look: String) -> MeshInstance3D:
 				b.cylinder(kind, _xf(at), 0.285, 0.285, 0.08, 14, Color(1.0, 0.96, 0.86))
 		"tongue":
 			b.rock(kind, Transform3D.IDENTITY, Vector3.ONE * 0.17, Color(1.0, 0.46, 0.54), 4, 0.0)
+		"petals":
+			for i in range(12):
+				b.rock(kind, _xf(_round(TAU * i / 12.0 * 2.0, 0.22 + 0.08 * (i % 5), 0.24 * (i % 3) - 0.24) + Vector3(0, 0, -0.17 * i)), Vector3(0.21, 0.08, 0.16), Color(0.98, 0.62, 0.74).lightened(0.12 * (i % 3)), i, 0.10)
+		"page", "pages":
+			# One loose page, or a whole chapter.
+			for i in range(1 if look == "page" else 9):
+				var at := Vector3.ZERO if look == "page" else _round(TAU * i / 9.0, 0.60 + 0.20 * (i % 2), 0.32 * (i % 3) - 0.32) + Vector3(0, 0, -0.10 * i)
+				var turn := Transform3D(Basis.from_euler(Vector3(0.25 * (i % 3), 0.5 * i, 0.35 * (i % 2) + 0.2)), at)
+				b.box(kind, turn, Vector3(0.66, 0.03, 0.86), Color(0.97, 0.92, 0.76))
+				for k in range(4):
+					b.box(kind, turn * _xf(Vector3(0, 0, (k - 1.5) * 0.18)), Vector3(0.48, 0.04, 0.04), Color(0.42, 0.38, 0.36))
 		"smoke":
 			for i in range(6):
 				b.rock(kind, _xf(_round(TAU * i / 6.0, 0.24, 0.10 * (i % 3)) + Vector3(0, 0, -0.22 * (i % 3))), Vector3.ONE * (0.24 + 0.05 * (i % 3)), Color(0.74, 0.71, 0.74).lightened(0.10 * (i % 3)), i, 0.10)
@@ -444,8 +455,8 @@ func make_shot(look: String) -> MeshInstance3D:
 	return node
 
 
-## Brambles that shoot up in a ring around a creature, and sink back.
-func thorns(p: Vector3, size: float) -> void:
+## Brambles that shoot up in a ring around a creature, and sink back. Or only roots.
+func thorns(p: Vector3, size: float, bare := false) -> void:
 	var b := MeshBatch.new()
 	for i in range(13):
 		var a := TAU * i / 13.0
@@ -456,6 +467,8 @@ func thorns(p: Vector3, size: float) -> void:
 		var side := along.cross(Vector3.UP).normalized()
 		var turn := Basis(side, along, side.cross(along))
 		b.cylinder("flat", Transform3D(turn, (foot + tip) * 0.5), 0.015, 0.13, foot.distance_to(tip), 7, Color(0.34, 0.24, 0.14))
+		if bare:
+			continue
 		for k in range(3):
 			var at := foot.lerp(tip, 0.25 + k * 0.22)
 			b.cylinder("flat", Transform3D(turn * Basis(Vector3.BACK, 1.3 if k % 2 == 0 else -1.3), at + side * (0.10 if k % 2 == 0 else -0.10) * -1.0), 0.005, 0.055, 0.24, 5, Color(0.88, 0.82, 0.62))

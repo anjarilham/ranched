@@ -18,8 +18,9 @@ extends Skeleton3D
 ##   ear_, whisk_   <l,r>, which trail behind; `treat` is a thing in its paws
 ## PLAN: hops, glides (no bobbing), tail ("up" or "floor"), juggles_at (where the
 ## right hand goes to juggle), clean (bright paint), nod (how much of a nod its head makes), swings
-## (tentacles that sway), sidles (walks sideways), hover (height), nature (see
+## (tentacles that sway), boxes (two-part arms with the fists up, which punch in turn), sidles (walks sideways), hover (height), nature (see
 ## CreatureFace), bare (does not wear its own part),
+## tall (where its name hangs, if it is taller than most),
 ## down (how it lies when beaten: its roll and its height) and top: where a part is worn,
 ## {bone, at, size, tilt}. A shape with leg_ bones only needs top, bare
 ## and toss (how high it throws balls, 1 is usual).
@@ -50,6 +51,10 @@ var _loose := {}
 var _stir := 0.0
 var _laid := 0.0
 var _heat := 1.0
+## How far each fist is out, for those that box, and whose turn it is.
+var _punch := {"l": 0.0, "r": 0.0}
+var _lead := "l"
+var _last_act := ""
 ## Turns the arms to where they juggle, left and right.
 var _arms := {}
 
@@ -105,6 +110,7 @@ func build(rig: CreatureRig, kind: String, shape: Script, mats: RanchMaterials, 
 			rig.legs.append(_stand_in())
 	_legs = rig.legs
 	rig.hops = _plan.get("hops", rig.hops)
+	rig.label_height = _plan.get("tall", rig.label_height)
 	rig.glides = _plan.get("glides", false)
 	if _plan.has("down"):
 		rig.lies = _plan["down"]
@@ -229,6 +235,8 @@ func _follow_plan(delta: float) -> void:
 			# Hands dip as a ball lands in them.
 			var catching := sin(clock * 0.62 * TAU * 3.0 + (0.0 if s < 0.0 else PI)) * 0.07 if gift and gift.kind == "juggler_octopus" and not out else 0.0
 			joints["arm_%s_%d" % [side, j]].rotation = Vector3(_reach / parts + catching, 0, s * (sway - (0.25 if out else 0.0)))
+		if _plan.has("boxes") and not _arms.has(side):
+			_box(side, s, delta, out)
 		if _arms.has(side):
 			var root: Node3D = joints["arm_%s_0" % side]
 			root.quaternion = Quaternion.IDENTITY.slerp(_arms[side], 0.0 if out else 1.0) * root.quaternion
@@ -264,6 +272,24 @@ func _follow_plan(delta: float) -> void:
 	for title in bits:
 		joints[title].position = bits[title][0]
 		joints[title].scale = Vector3.ONE * float(bits[title][1])
+
+
+## One fist after the other, straight out from the shoulder. A shove takes both, and
+## so does a cheer, up in the air.
+func _box(side: String, s: float, delta: float, out: bool) -> void:
+	if _rig.act != _last_act:
+		_last_act = _rig.act
+		if _rig.act == "strike":
+			_lead = "r" if _lead == "l" else "l"
+	var cheers := _rig.act == "cheer"
+	var far := 1.0 if cheers or _rig.act == "push" or (_rig.act == "strike" and side == _lead) else -0.12 if _rig.act == "brace" else 0.0
+	_punch[side] = lerpf(_punch[side], far, minf(1.0, delta * (26.0 if far > 0.5 else 9.0)))
+	var upper := (pivot("arm_%s_1" % side) - pivot("arm_%s_0" % side)).normalized()
+	var fore := (pivot("hand_" + side) - pivot("arm_%s_1" % side)).normalized()
+	var aim := (Vector3(s * 0.45, 1.0, 0.1) if cheers else Vector3(s * -0.10, 0.16, 1.0)).normalized()
+	var bob := sin(clock * 3.2 + s) * 0.06 - (0.0 if out else _reach * 0.05)
+	joints["arm_%s_0" % side].quaternion = Quaternion.IDENTITY.slerp(Quaternion(upper, aim), maxf(_punch[side], 0.0)) * Quaternion(Vector3.RIGHT, bob - _punch[side] * 0.2)
+	joints["arm_%s_1" % side].quaternion = Quaternion.IDENTITY.slerp(Quaternion(fore, upper), maxf(_punch[side], 0.0))
 
 
 ## Tails, ears and whiskers lag behind what carries them.

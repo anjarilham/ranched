@@ -15,6 +15,9 @@ const SHAPES := {
 	"little_raptor": preload("res://scripts/creatures/little_raptor_shape.gd"),
 	"barn_chick": preload("res://scripts/creatures/barn_chick_shape.gd"),
 	"pond_frog": preload("res://scripts/creatures/pond_frog_shape.gd"),
+	"boxing_hare": preload("res://scripts/creatures/boxing_hare_shape.gd"),
+	"blossom_tree": preload("res://scripts/creatures/blossom_tree_shape.gd"),
+	"story_book": preload("res://scripts/creatures/story_book_shape.gd"),
 }
 
 
