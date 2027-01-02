@@ -36,6 +36,11 @@ Three more wait in Willowford for a home, 30 coins each. They move in at once an
 
 ---
 
+## Saving
+One ranch, saved by itself after every finished activity, adoption and practice fight, and on closing. The title offers Continue, New game (asks first) and Quit; Esc brings it back. A creature still on its way when you close has not done its work yet, and its food is paid back.
+
+---
+
 ## The City
 Willowford is a 3D town in the same look as the ranch. Visiting is free and does not use up the week.
 - **Open now:** Market Square (choose this week's food), Cup Arena (compare your creature with the next rival, and watch a practice fight), Creature Hall (take in new creatures, which wait outside it, and see your own), Ranch Road (home).
@@ -68,5 +73,5 @@ Two monsters are combined into one new one.
 
 ## Competitions & Future Steps
 - **Cup fights (Step 6):** The same live fights, with prizes and a place in the Cup. **Wits (Intelligence)** governs how accurately they understand the call, and **Bond** governs how loyally they follow it under pressure (producing distinct, funny reactions when either is low).
-- **Classic Generations & Saving (Step 4):** Full aging stages, retirement legacy bonuses, new creature discovery, and save/load slots.
+- **Classic Generations & Saving (Step 4):** Full aging stages, retirement legacy bonuses, and new creature discovery.
 - **Architecture Rule:** All simulation rules live in `sim/` (pure GDScript `RefCounted` classes with zero graphics dependencies) and are tested headlessly before every push.

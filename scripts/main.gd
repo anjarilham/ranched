@@ -8,6 +8,12 @@ var camera: RanchCamera
 var hud: RanchHud
 var city: CityScreen
 var arena: ArenaScreen
+var title: TitleScreen
+## Where the game is kept. Empty means it is neither loaded nor saved: so it is
+## for every script that only borrows the game to check it or take pictures.
+var save_path := ""
+## A game is under way, so there is something worth saving.
+var _playing := false
 var creatures: Dictionary = {}
 ## Taken in while the player was in the city; they walk in once the ranch shows again.
 var _newcomers: Array[String] = []
@@ -44,7 +50,10 @@ const HOMES := {
 func _ready() -> void:
 	Engine.max_fps = 60
 	rng.randomize()
-	state = GameState.create_default()
+	if get_tree().current_scene == self and not "--capture-dir" in " ".join(OS.get_cmdline_user_args()):
+		save_path = SaveFile.DEFAULT_PATH
+	var saved := SaveFile.read(save_path) if save_path != "" else {"state": null, "trouble": ""}
+	state = saved["state"] if saved["state"] else GameState.create_default()
 	mats = RanchMaterials.new()
 
 	_setup_environment_and_lights()
@@ -82,12 +91,66 @@ func _ready() -> void:
 	add_child(arena)
 	arena.covered.connect(_on_arena_covered)
 	arena.again_requested.connect(_fight_in_arena)
-	arena.finished.connect(func(battle: Battle) -> void: state.log_practice_battle(battle))
+	arena.finished.connect(func(battle: Battle) -> void:
+		state.log_practice_battle(battle)
+		_save())
+
+	title = TitleScreen.new()
+	add_child(title)
+	title.resumed.connect(_on_title_left)
+	title.new_game_requested.connect(_on_new_game)
+	title.quit_requested.connect(_quit)
 
 	_sync_selected_creature()
 	hud.refresh(state, camera.current_view, camera.shuffle_enabled)
 
 	_parse_capture_args()
+	if save_path != "":
+		_open_title(saved["state"], saved["trouble"])
+
+
+func _open_title(going_on: GameState, trouble: String = "") -> void:
+	hud.visible = false
+	camera.resting = true
+	title.open(going_on, trouble)
+
+
+func _on_title_left() -> void:
+	_playing = true
+	hud.visible = true
+	camera.resting = false
+
+
+func _on_new_game() -> void:
+	for rig in creatures.values():
+		remove_child(rig)
+		rig.queue_free()
+	creatures.clear()
+	_newcomers.clear()
+	state = GameState.create_default()
+	city.forget()
+	_spawn_creatures()
+	_sync_selected_creature()
+	camera.set_view("whole")
+	_on_title_left()
+	hud.refresh(state, camera.current_view, camera.shuffle_enabled)
+
+
+## Called after everything the player would not want to lose.
+func _save() -> void:
+	if save_path != "" and _playing and not SaveFile.write(state, save_path):
+		push_warning("Could not write " + save_path)
+		hud.show_toast("Your ranch could not be saved! Is the disk full?", 8.0)
+
+
+func _quit() -> void:
+	_save()
+	get_tree().quit()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and state:
+		_save()
 
 
 func _setup_environment_and_lights() -> void:
@@ -144,6 +207,7 @@ func _spawn_creature(m_id: String, at: Vector3, sleeping: bool = false) -> Creat
 func _on_adopted(monster_id: String) -> void:
 	if bool(state.adopt(monster_id)["ok"]):
 		_newcomers.append(monster_id)
+		_save()
 
 
 ## Newcomers come in by the long road, and have a look at the meadow.
@@ -254,6 +318,7 @@ func _on_creature_activity_finished(monster_id: String) -> void:
 		if bool(result.get("week_advanced", false)):
 			msg += "  —  All %d done! Week %d begins." % [state.monster_order.size(), state.week]
 		hud.show_toast(msg)
+		_save()
 
 
 ## Its mood from now on, after a short reaction to how the week went.
@@ -350,6 +415,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			var food_order := ["plain", "meat", "berries"]
 			var idx := food_order.find(state.selected_food)
 			_on_food_selected(food_order[(idx + 1) % food_order.size()])
+		KEY_ESCAPE:
+			if save_path != "":
+				_save()
+				_open_title(state)
 		KEY_T:
 			_on_city_requested()
 		KEY_P:

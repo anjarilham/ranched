@@ -19,6 +19,7 @@ G=$(ls "$LOCALAPPDATA"/Microsoft/WinGet/Packages/GodotEngine*/*console.exe)
 | What you changed | Run | Takes |
 |---|---|---|
 | `sim/` | `"$G" --headless --path . -s tests/run_sim_tests.gd` and `tests/run_long_tests.gd` | under 1 s each |
+| Saving | `"$G" --headless --path . -s tests/run_save_tests.gd`, and `"$G" --path . -s tests/capture_save.gd -- <folder>` for the title | 1 s and 15 s |
 | Fight rules | `"$G" --headless --path . -s tests/run_battle_tests.gd -- <part>` with part `rules` or a species, such as `Cragback` or `"Juggler Octopus"` | about 5 s each |
 | City | `"$G" --path . -s tests/capture_city.gd -- <folder> <part>` with part `day`, `menus`, `hall` (taking in creatures, and six on the ranch), `night` or `speed` | about 10 s each |
 | Arena | `"$G" --path . -s tests/capture_arena.gd -- <folder> <part>` with part `bramble`, `cinder`, `tidecoil`, `juggler_octopus`, `cottage_crab`, `grumble_cloud`, `moves` (every move of the Hall creatures), `ailments`, `flow` or `speed` | 15 to 45 s each |
@@ -42,6 +43,8 @@ G=$(ls "$LOCALAPPDATA"/Microsoft/WinGet/Packages/GodotEngine*/*console.exe)
   - After any change to these, read the win rates the fight tests print. Good coaching must win clearly more than none, and bad coaching clearly less.
   - When a creature loses too often without orders, see which moves it uses and at which distance before changing any power. Stronger moves also help coached fights; better instincts mostly help the others.
 - `sim/creature_hall.gd`: creatures the player can take in, and the price. `GameState.adopt` does it.
+- `sim/save_file.gd`: saving and loading. **Anything new in `GameState` must be added to `pack` and `unpack`, and anything new in `MonsterData` to `to_dict` and `create`.** The save tests fail for what was forgotten. Old saves must stay readable: give new values a default, and raise `VERSION` only when that is not enough.
+- `scripts/title_screen.gd`: the title and its menu.
 - `scripts/main.gd`: connects the rules, the ranch, the HUD and the city. Keep it thin.
 - `scripts/ranch_*.gd`: the 3D ranch. Positions are in `ranch_layout.gd`, shapes in `ranch_builder.gd`.
 - `scripts/creature_rig.gd`: a creature's body and how it walks and rests, with Bramble, Cinder and Tidecoil. `scripts/creatures/`: the newer creatures, one file per body plan. `CreatureRig.SCULPTED` lists the detailed ones. The Lantern fox, the Drum hopper and the slim four-legged group in `light_beast.gd` are only shown in the capture scripts so far: they have no species, moves or place on the ranch yet.
@@ -119,6 +122,7 @@ A creature's `id` is also the name of its body in `CreatureRig`.
 
 ## Known traps
 
+- Never let a check touch the player's save. `main.gd` only loads and saves when it is the running game itself. A script that adds the scene gets `save_path` "", and no title; set `save_path` to a test file to check saving.
 - `touch` and `spot` meet the first thing on their line, so aim from where nothing is in the way (a line to the crab's shell met its claws). When they meet nothing, the point flies off and the baking tool reports it.
 - The ink line has the same width at any size: something shrunk to nothing leaves a black dot. Hide it inside another shape instead.
 - The white flare check cannot work on a white creature. `capture_creatures.gd` looks at the cloud in another's colours.

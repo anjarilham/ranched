@@ -31,6 +31,13 @@ var _desired_offset: Vector3 = Vector3(0.0, 23.0, 27.5)
 var _zoom: float = 1.0
 var _desired_zoom: float = 1.0
 var _dragging: bool = false
+## Behind the title it ignores the keys and drifts slowly by itself.
+var resting := false:
+	set(value):
+		resting = value
+		_dragging = false
+var _clock := 0.0
+var _rest := 0.0
 
 
 func _ready() -> void:
@@ -98,7 +105,7 @@ func _process(delta: float) -> void:
 		move.y -= 1.0
 	if Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S):
 		move.y += 1.0
-	if move.length_squared() > 0.01:
+	if move.length_squared() > 0.01 and not resting:
 		move = move.normalized() * 14.0 * delta * _zoom
 		_desired_target.x = clampf(_desired_target.x + move.x, -26.0, 28.0)
 		_desired_target.z = clampf(_desired_target.z + move.y, -18.0, 20.0)
@@ -113,9 +120,12 @@ func _process(delta: float) -> void:
 	_target = _target.lerp(_desired_target, t)
 	_base_offset = _base_offset.lerp(_desired_offset, t)
 	_zoom = lerpf(_zoom, _desired_zoom, t)
+	_rest = lerpf(_rest, 1.0 if resting else 0.0, minf(1.0, delta * 3.0))
+	_clock = _clock + delta if _rest > 0.01 else 0.0
 	_apply_transform()
 
 
 func _apply_transform() -> void:
-	position = _target + _base_offset * _zoom
-	look_at(_target, Vector3.UP)
+	var drift := Vector3(sin(_clock * 0.11) * 3.0, 0, cos(_clock * 0.09) * 1.4 - 1.4) * _rest
+	position = _target + drift + _base_offset * _zoom * lerpf(1.0, 0.82, _rest)
+	look_at(_target + drift, Vector3.UP)

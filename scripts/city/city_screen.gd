@@ -82,6 +82,17 @@ func close(instant: bool = false) -> void:
 	_start_trip(true, instant)
 
 
+## Clears the town away, so that the next visit shows another game's city.
+func forget() -> void:
+	if _map:
+		_map.queue_free()
+		_map = null
+	for board in _signs.values():
+		(board as Control).queue_free()
+	_signs.clear()
+	_waiting.clear()
+
+
 ## Makes room for a fight in the arena, then takes the view back.
 func step_aside(aside: bool) -> void:
 	visible = not aside
@@ -113,12 +124,7 @@ func open_place(id: String) -> void:
 func _arrive() -> void:
 	var night := _state.weeks_until_next_cup() == 0
 	if _map == null or night != _map_is_night:
-		if _map:
-			_map.queue_free()
-		for board in _signs.values():
-			(board as Control).queue_free()
-		_signs.clear()
-		_waiting.clear()
+		forget()
 		_map = CityWorld.new()
 		_map_is_night = night
 		add_child(_map)

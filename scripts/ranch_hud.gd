@@ -537,6 +537,12 @@ func _build_top_center_bar(root: Control) -> void:
 
 ## A button for each creature on the ranch, in the order they came.
 func _add_monster_buttons(state: GameState) -> void:
+	for m_id in _monster_btns.keys():
+		if not state.monster_order.has(m_id):
+			_monster_row.remove_child(_monster_btns[m_id])
+			_monster_btns[m_id].queue_free()
+			(_monster_row.get_parent().get_parent() as Control).reset_size()
+			_monster_btns.erase(m_id)
 	for m_id in state.monster_order:
 		if _monster_btns.has(m_id):
 			continue
@@ -685,7 +691,7 @@ func _build_controls_legend(root: Control) -> void:
 	v.add_theme_constant_override("separation", 0)
 	panel.add_child(v)
 
-	for pair in [["1–7", "pick activity"], ["Enter", "skip walk"], ["T", "city"], ["P", "practice fight"], ["Scroll", "zoom"], ["Drag/arrows", "move"], ["C / V / Space", "views"]]:
+	for pair in [["1–7", "pick activity"], ["Enter", "skip walk"], ["T", "city"], ["P", "practice fight"], ["Scroll", "zoom"], ["Drag/arrows", "move"], ["C / V / Space", "views"], ["Esc", "menu, new game"]]:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 4)
 		row.add_child(_label(pair[0] + ":", 12, UiSkin.GOLD))
