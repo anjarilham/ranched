@@ -40,7 +40,7 @@ Three species are only found there at first:
 ### Waking creatures from files
 In the Lab's back room a creature can be woken from any file on the computer, for 50 coins. Drop a file on the game window, or choose one.
 - **The kind of file leans towards a species**, about 6 times in 10: music to the Juggler Octopus, pictures to Embercrest, documents to the Cottage Crab, programs to Cragback, videos to Streamwyrm, everything else to the Grumble Cloud.
-- **Its contents decide the rest:** species, name, nature, two small swaps between stats, and its looks. An octopus, crab or cloud may wear the colours and part of another, which the Lab does not sell: twelve looks so far, more once the first three creatures can be mixed too.
+- **Its contents decide the rest:** species, name, nature, two small swaps between stats, and its looks. A Cragback, octopus, crab or cloud may wear the colours and part of another, which the Lab does not sell: eighteen looks so far, 36 once Cinder and Tidecoil can be mixed too. Bramble passes on a crown of brambles.
 - **Fair:** the same file gives the same creature on every computer, and works once per ranch. None gives a stronger one. Wits are never swapped, because they decide whether a creature can be told its moves.
 - **Private:** files are only read, never changed or sent anywhere. Only a fingerprint is saved, not the file's name.
 - Until the roster is final, a file may give something else after an update. Creatures already on the ranch never change.

@@ -4,8 +4,8 @@ extends Skeleton3D
 ## tail, legs); this copies them to the bones and adds what those imply: knees
 ## that bend as a foot lifts and a tail tip that trails. CreatureFace moves the face.
 ##
-## A shape without four ordinary legs has a PLAN. The rig then gets stand-in nodes
-## to move, and the bones follow by name:
+## A shape without four ordinary legs says in its PLAN how it moves. The rig then
+## gets stand-in nodes to move, and the bones follow by name:
 ##   foot_<k>_<j>   feet that stand all round, on tentacles or crab legs
 ##   arm_<l,r>_<j>  arms; `hand_` marks where a ball is held, `nip_` is a pincer
 ##   dangle_<l,r>   legs that hang in the air
@@ -14,7 +14,8 @@ extends Skeleton3D
 ## (tentacles that sway), sidles (walks sideways), hover (height), nature (see
 ## CreatureFace), bare (does not wear its own part),
 ## down (how it lies when beaten: its roll and its height) and top: where a part is worn,
-## {bone, at, size, tilt}.
+## {bone, at, size, tilt}. A shape with leg_ bones only needs top, bare
+## and toss (how high it throws balls, 1 is usual).
 
 const FOLDER := "res://models/creatures/"
 ## How far the arms swing forward in each fight pose.
@@ -79,7 +80,7 @@ func build(rig: CreatureRig, kind: String, shape: Script, mats: RanchMaterials, 
 	skin_mesh.skin = create_skin_from_rest_transforms()
 	skin_mesh.skeleton = NodePath("..")
 	clock = float(hash(rig.monster_id) % 50) * 0.1
-	if _plan.is_empty():
+	if _on_four_legs():
 		rig.head_node = joints["head"]
 		rig.tail_node = joints["tail"]
 		# In this order the walk moves opposite corners together.
@@ -103,6 +104,10 @@ func build(rig: CreatureRig, kind: String, shape: Script, mats: RanchMaterials, 
 	process_priority = 10
 
 
+func _on_four_legs() -> bool:
+	return joints.has("leg_fl")
+
+
 func _stand_in() -> Node3D:
 	var node := Node3D.new()
 	_rig.body_root.add_child(node)
@@ -112,6 +117,10 @@ func _stand_in() -> Node3D:
 ## Where a bone sits in the shape.
 func pivot(title: String) -> Vector3:
 	return _bones[find_bone(title)][2]
+
+
+func toss() -> float:
+	return _plan.get("toss", 1.0)
 
 
 ## Where a hand is now, seen from the body.
@@ -126,7 +135,7 @@ func is_out() -> bool:
 
 func _process(delta: float) -> void:
 	clock += delta
-	if _plan.is_empty():
+	if _on_four_legs():
 		_follow_four_legs(delta)
 	else:
 		_follow_plan(delta)

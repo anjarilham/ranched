@@ -44,6 +44,9 @@ static func sculpted(c: Sculpt, style: String, head: String, s: float, at: Vecto
 	var open: Array = look["open"]
 	var socket := c.ball(head, at + ahead * r * 0.96, Vector3(r * open[0], r * open[1], r * 1.06), skin.darkened(0.45), r * 0.27, Vector3(0, turn, s * open[2]))
 	socket.cut = true
+	# Lids wear the skin's colour slot; the eye itself is the same on every mix.
+	var skin_slot := c._slot
+	c.paint_as(0)
 	c.orb(on.call("eye"), at, Vector3.ONE * r, iris, Sculpt.GLOW if style == "ember" else Sculpt.WET, 1.0, Vector3.ZERO, rim, ahead)
 	if look["pupil"] > 0.0:
 		var p: float = r * look["pupil"]
@@ -51,5 +54,6 @@ static func sculpted(c: Sculpt, style: String, head: String, s: float, at: Vecto
 	if style != "ember":
 		# One small catch of light, always from the same side.
 		c.orb(head, at + (ahead + Vector3(-0.22, 0.20, 0)).normalized() * r * 0.97, Vector3.ONE * r * 0.12, LIGHT, Sculpt.GLOW)
+	c.paint_as(skin_slot)
 	c.orb(on.call("lid"), at, Vector3.ONE * r * 1.15, skin.darkened(0.10), Sculpt.HIDE, 0.52, Vector3(-25, turn, 0))
 	c.orb(on.call("low"), at, Vector3.ONE * r * 1.13, skin, Sculpt.HIDE, 0.52, Vector3(210, turn, 0))

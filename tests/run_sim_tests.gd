@@ -317,7 +317,7 @@ func _test_waking() -> void:
 	_assert(Waking.read(put.call("other.mp3", "la la lo".to_utf8_buffer()))["print"] != song["print"], "Other contents do not")
 	# These must never change by accident: players count on their files.
 	_assert(song["print"] == "595767fe11c347d252f61a07b9e4aa76", "The fingerprint is the same on every computer: %s" % song["print"])
-	_assert(Waking.sleeper("music", song["print"]) == {"species": "Cottage Crab", "mixed_with": "", "name": "Amber", "nature": "Dreams of Numbers", "swaps": [["agility", "might"], ["guard", "vigor"]]}, "and so is the creature: %s" % JSON.stringify(Waking.sleeper("music", song["print"])))
+	_assert(Waking.sleeper("music", song["print"]) == {"species": "Cottage Crab", "mixed_with": "juggler_octopus", "name": "Amber", "nature": "Dreams of Numbers", "swaps": [["agility", "might"], ["guard", "vigor"]]}, "and so is the creature: %s" % JSON.stringify(Waking.sleeper("music", song["print"])))
 	var large := PackedByteArray()
 	large.resize(Waking.SLICE * 3 + 5000)
 	var first := Waking.read(put.call("large.bin", large))
@@ -346,7 +346,7 @@ func _test_waking() -> void:
 				_assert(false, "No file gives a stronger creature: %s" % str(who))
 		var most: int = of_species[Waking.KINDS[kind]["species"]]
 		_assert(most > 300 and most < 420 and of_species.size() == Lab.STOCK.size(), "A %s leans towards its species, with surprises: %s" % [kind, str(of_species)])
-	_assert(looks.size() == 12, "There are twelve looks: %d" % looks.size())
+	_assert(looks.size() == 18, "There are eighteen looks: %d" % looks.size())
 	for body in SpeciesCatalog.PARTS:
 		var facts: Dictionary = CreatureRig.SCULPTED[body].get_script_constant_map()
 		_assert(facts.has("PALETTE") and facts.has("PLAN") and facts.has("GIFT"), "%s can be mixed" % body)

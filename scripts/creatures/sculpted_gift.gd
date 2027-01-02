@@ -14,6 +14,8 @@ var _clock := 0.0
 var _how: Dictionary
 var _base := Vector3.ZERO
 var _calm := 1.0
+## How high balls are thrown, beside the usual.
+var _toss := 1.0
 
 
 func build(body: SculptedBody, from: String, shape: Script, top: Dictionary, mat: Material) -> void:
@@ -42,6 +44,7 @@ func build(body: SculptedBody, from: String, shape: Script, top: Dictionary, mat
 	mesh.skin = create_skin_from_rest_transforms()
 	mesh.skeleton = NodePath("..")
 	if _how.has("juggled"):
+		_toss = body.toss()
 		body.get_parent().add_child(self)
 	else:
 		var holder: Node3D = body.joints[top["bone"]]
@@ -107,7 +110,7 @@ func _juggle(delta: float) -> void:
 		var to := _body.hand("r" if to_right else "l")
 		# It rests in the hand for a moment before it is thrown.
 		var w := clampf((u - 0.16) / 0.84, 0.0, 1.0)
-		var high := 0.42 + from.distance_to(to) * 0.16
+		var high := (0.42 + from.distance_to(to) * 0.16) * _toss
 		var at := from.lerp(to, w) + Vector3(0, high * 4.0 * w * (1.0 - w), 0)
 		var side := -1.0 if i == 0 else 1.0
 		var lying := Vector3(side * (0.62 + 0.14 * (i % 2)), 0.092, 0.62 + 0.15 * i)

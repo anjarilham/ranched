@@ -4,6 +4,7 @@ extends RefCounted
 ## Bodies that can wear another's colours and pass on a part, and what that part
 ## is. CreatureRig must have a PALETTE, a PLAN and a GIFT for each.
 const PARTS := {
+	"bramble": "crown of brambles",
 	"juggler_octopus": "juggling balls",
 	"cottage_crab": "cottage",
 	"grumble_cloud": "raincloud",

@@ -87,7 +87,7 @@ Bramble is the example. The look to aim for is an inked comic: painted colour, b
 5. The ink, hatching and wear are in `shaders/beast.gdshader` and are the same for every creature.
 
 ### A creature that can be combined
-Two creatures make a new one: the body of the first in the colours of the second, carrying the second's signature part. `CreatureRig.mixed_with`, set before `setup`, shows one. `cottage_crab_shape.gd` is the example. Build every new creature this way; Bramble, the fox and the hopper still have to be converted.
+Two creatures make a new one: the body of the first in the colours of the second, carrying the second's signature part. `CreatureRig.mixed_with`, set before `setup`, shows one. `cottage_crab_shape.gd` is the example. Build every new creature this way; the fox and the hopper still have to be converted. `bramble_shape.gd` shows it for a creature on four ordinary legs: its `PLAN` only says where a part is worn.
 1. `PALETTE`: its main, second and accent colour. Call `c.paint_as(1)`, `(2)` or `(3)` before the shapes in those colours and `(0)` before what never changes: eyes, mouth, teeth. Lighter and darker shades of them are carried over too.
 2. `GIFT`, `gift_bones()` and `gift()`: the part it is known for, made around its own origin with its floor at y = 0. `worn` sits on the body, `above` floats over it, `juggled` flies between the hands. The plain creature wears its own part the same way, unless its plan says `bare`.
 3. `PLAN`: how it moves and where a part is worn (`top`: bone, place, size, tilt). The keys and the bone names that move by themselves (`foot_`, `arm_`, `hand_`, `nip_`, `dangle_`, `drop_`) are listed at the top of `sculpted_body.gd`. Every body needs `hand_l` and `hand_r`, or it cannot juggle.
