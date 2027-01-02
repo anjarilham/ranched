@@ -10,6 +10,8 @@ extends RefCounted
 ##   CUSTOM0  where it was before any bone moved, and how deep in a crease it is
 ##   CUSTOM1  how much it is plate, horn and wet skin, and how much part of a leg
 ##            (on a horn, instead, how far along it)
+##   CUSTOM2  how much it is main, second and accent colour, so that a mixed
+##            creature can wear another's (only when `paint_as` was used)
 ##   UV       how sharp an edge it is, and how furry     TANGENT  the way the ink line grows
 
 enum { HIDE, PLATE, HORN, WET, GLOW }
@@ -26,6 +28,8 @@ class Blob:
 	## 1 for fur: short strokes instead of pebbled skin.
 	var fur := 0.0
 	var col := Color.WHITE
+	## Its colour slot, see `paint_as`.
+	var slot := 0
 	## How softly it runs into the others, and how widely its bone pulls.
 	var k := 0.06
 	var soft := 0.07
@@ -54,6 +58,8 @@ class Blob:
 
 ## [name, parent's index or -1, pivot]
 var bones: Array = []
+## How round balls under 10 cm are. Lower it for a creature with very many.
+var small_sides := 24
 var blobs: Array[Blob] = []
 
 var _verts := PackedVector3Array()
@@ -66,6 +72,11 @@ var _uvs := PackedVector2Array()
 var _bones := PackedInt32Array()
 var _weights := PackedFloat32Array()
 var _index := PackedInt32Array()
+var _slots := PackedFloat32Array()
+var _slot := 0
+var _tip_slot := 0
+## How far the next point is from the first slot to the tip's.
+var _along := 0.0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -80,6 +91,14 @@ func bone(title: String) -> int:
 			return i
 	push_error("No bone called " + title)
 	return 0
+
+
+## Everything made after this belongs to a colour slot: 1 is the creature's main
+## colour, 2 its second, 3 its accent, and 0 never changes (eyes, mouth, teeth).
+## `tip` is the slot at the far end of spikes and tufts, when it is another one.
+func paint_as(slot: int, tip: int = -1) -> void:
+	_slot = slot
+	_tip_slot = slot if tip < 0 else tip
 
 
 # ---------------------------------------------------------------- soft shapes
@@ -113,6 +132,7 @@ func _blob(at: String, col: Color, k: float) -> Blob:
 	var s := Blob.new()
 	s.bone = bone(at)
 	s.col = col
+	s.slot = _slot
 	s.k = k
 	blobs.append(s)
 	return s
@@ -171,10 +191,12 @@ func spike(at: String, points: Array, radii: Array, col: Color, tip: Color, side
 		# Growth rings: each one a little step in the horn.
 		if kind == HORN and wide > 0.03:
 			wide *= 1.0 + 0.07 * (r % 2)
+		_along = smoothstep(0.1, 0.9, t)
 		for i in range(sides):
 			var n := side.rotated(along, TAU * i / sides)
 			_point(at, p + n * wide, n, n, col.lerp(tip, smoothstep(0.1, 0.9, t)), kind, smoothstep(-0.10, 0.28, t), 0.25 if i % 2 == 0 else 0.0)
 			_kinds[-1] = far
+	_along = 0.0
 	for r in range(rings):
 		for i in range(sides):
 			var a := first + r * sides + i
@@ -203,6 +225,88 @@ func spike_on(at: String, from: Vector3, towards: Vector3, lean: Vector3, tall: 
 func tuft(at: String, from: Vector3, out: Vector3, long: float, wide: float, col: Color, tip: Color, droop: float = 0.20) -> void:
 	out = out.normalized()
 	spike(at, [from, from + out * long * 0.5, from + out * long - Vector3(0, long * droop, 0)], [wide * 0.8, wide, wide * 0.62, 0.003], col, tip, 6, HIDE)
+
+
+## A hard block with crisp edges: walls, beams, steps. `half` is half its size.
+func block(at: String, middle: Vector3, half: Vector3, col: Color, turn: Vector3 = Vector3.ZERO, kind: int = PLATE) -> void:
+	var outline := [Vector2(-half.x, -half.y), Vector2(half.x, -half.y), Vector2(half.x, half.y), Vector2(-half.x, half.y)]
+	slab(at, outline, Transform3D(Basis.from_euler(turn * PI / 180.0), middle), half.z, col, col, kind)
+
+
+## A flat shape with a thickness: gables, lightning. `outline` runs anticlockwise
+## in the x and y of `place`; it goes from `col` at the first point to `tip` at the top.
+func slab(at: String, outline: Array, place: Transform3D, half: float, col: Color, tip: Color, kind: int = PLATE) -> void:
+	var flat := PackedVector2Array(outline)
+	var middle := Vector2.ZERO
+	var low := INF
+	var high := -INF
+	for q in flat:
+		middle += q / flat.size()
+		low = minf(low, q.y)
+		high = maxf(high, q.y)
+	var n := flat.size()
+	var outwards: Array[Vector2] = []
+	for i in range(n):
+		var a := (flat[i] - flat[(i + n - 1) % n]).normalized()
+		var b := (flat[(i + 1) % n] - flat[i]).normalized()
+		outwards.append((Vector2(a.y, -a.x) + Vector2(b.y, -b.x)).normalized())
+	var put := func(i: int, z: float, normal: Vector3) -> void:
+		var q := flat[i]
+		var grow := place.basis * Vector3(outwards[i].x, outwards[i].y, z).normalized()
+		_point(at, place * Vector3(q.x, q.y, z * half), (place.basis * normal).normalized(), grow, col.lerp(tip, (q.y - low) / maxf(high - low, 0.001)), kind, 1.0, 0.4)
+	for z in [-1.0, 1.0]:
+		var first := _verts.size()
+		for i in range(n):
+			put.call(i, z, Vector3(0, 0, z))
+		for i in Geometry2D.triangulate_polygon(flat):
+			_index.append(first + i)
+	for i in range(n):
+		var j := (i + 1) % n
+		var along := (flat[j] - flat[i]).normalized()
+		var first := _verts.size()
+		for q in [[i, -1.0], [j, -1.0], [j, 1.0], [i, 1.0]]:
+			put.call(q[0], q[1], Vector3(along.y, -along.x, 0))
+		_quad(first, first + 1, first + 2, first + 3)
+
+
+## Where the face is at this x and y, seen from the front. Near the rim it slides inwards.
+func face_at(x: float, y: float) -> Array:
+	var hit := touch(Vector3(x, y, 3.0), Vector3(x, y, 0))
+	for i in range(40):
+		if absf(hit[0].z) < 2.0 and absf(_field(hit[0], blobs)) < 0.01:
+			break
+		x *= 0.96
+		hit = touch(Vector3(x, y, 3.0), Vector3(x, y, 0))
+	return hit
+
+
+## A spot of paint lying on the skin, where the line meets it.
+func spot(at: String, from: Vector3, towards: Vector3, size: Vector2, col: Color, lift: float = 0.004) -> void:
+	var middle := touch(from, towards)
+	var n: Vector3 = middle[1]
+	var across := Vector3.UP.cross(n).normalized() if absf(n.y) < 0.95 else Vector3.RIGHT
+	var up := n.cross(across)
+	var first := _verts.size()
+	for r in range(5):
+		for i in range(20):
+			var a := TAU * i / 20.0
+			var p: Vector3 = middle[0] + (across * cos(a) * size.x + up * sin(a) * size.y) * (r / 4.0)
+			var hit := touch(p + n * 0.15, p - n * 0.1)
+			_point(at, hit[0] + hit[1] * lift, hit[1], hit[1], col, HIDE, 1.0, 0.0)
+	for r in range(4):
+		for i in range(20):
+			_quad(first + r * 20 + i, first + r * 20 + (i + 1) % 20, first + r * 20 + 20 + (i + 1) % 20, first + r * 20 + 20 + i)
+
+
+## Shares the last point made between bones: {name: weight}. The rest stays with its own.
+func share(with: Dictionary) -> void:
+	var i := _bones.size() - 4
+	var j := 1
+	for title in with:
+		_bones[i + j] = bone(title)
+		_weights[i + j] = with[title]
+		_weights[i] -= with[title]
+		j += 1
 
 
 ## A round rim.
@@ -261,19 +365,23 @@ func plate_on(at: String, from: Vector3, towards: Vector3, size: Vector2, tall: 
 ## A ball for eyes, or only its upper part for an eyelid. An eye fades to `rim`
 ## away from the way it looks.
 func orb(at: String, c: Vector3, size: Vector3, col: Color, kind: int, part: float = 1.0, turn: Vector3 = Vector3.ZERO, rim: Color = col, looks: Vector3 = Vector3.BACK) -> void:
+	# Small ones need fewer points.
+	var big := maxf(size.x, maxf(size.y, size.z))
+	var sides := small_sides if big < 0.1 else 24
+	var rings := sides * 2 / 3
 	var b := Basis.from_euler(turn * PI / 180.0)
 	var first := _verts.size()
-	for r in range(17):
-		var high := PI * part * r / 16.0
-		for i in range(24):
-			var a := TAU * i / 24.0
+	for r in range(rings + 1):
+		var high := PI * part * r / rings
+		for i in range(sides):
+			var a := TAU * i / sides
 			var n := Vector3(sin(high) * cos(a), cos(high), sin(high) * sin(a))
-			_point(at, c + b * (n * size), (b * (n / size)).normalized(), (b * (n / size)).normalized(), rim.lerp(col, smoothstep(0.60, 0.97, (b * n).dot(looks.normalized()))), kind, 1.0, 1.0 if part < 1.0 and r == 16 else 0.0)
-	for r in range(16):
-		for i in range(24):
-			var a := first + r * 24 + i
-			var d := first + r * 24 + (i + 1) % 24
-			_quad(a, d, d + 24, a + 24)
+			_point(at, c + b * (n * size), (b * (n / size)).normalized(), (b * (n / size)).normalized(), rim.lerp(col, smoothstep(0.60, 0.97, (b * n).dot(looks.normalized()))), kind, 1.0, 1.0 if part < 1.0 and r == rings else 0.0)
+	for r in range(rings):
+		for i in range(sides):
+			var a := first + r * sides + i
+			var d := first + r * sides + (i + 1) % sides
+			_quad(a, d, d + sides, a + sides)
 
 
 func _point(at: String, p: Vector3, n: Vector3, grow: Vector3, col: Color, kind: int, open: float, edge: float) -> void:
@@ -286,6 +394,10 @@ func _point(at: String, p: Vector3, n: Vector3, grow: Vector3, col: Color, kind:
 	_uvs.append(Vector2(edge, 1.0 if kind == HIDE else 0.0))
 	_bones.append_array([bone(at), 0, 0, 0])
 	_weights.append_array([1.0, 0.0, 0.0, 0.0])
+	var slots := [0.0, 0.0, 0.0, 0.0]
+	slots[_slot] += 1.0 - _along
+	slots[_tip_slot] += _along
+	_slots.append_array([slots[1], slots[2], slots[3], 0.0])
 
 
 func _quad(a: int, b: int, c: int, d: int) -> void:
@@ -306,7 +418,8 @@ var _lock := Mutex.new()
 
 
 func bake() -> ArrayMesh:
-	_bake_skin()
+	if not blobs.is_empty():
+		_bake_skin()
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = _verts
@@ -332,6 +445,11 @@ func bake() -> ArrayMesh:
 	arrays[Mesh.ARRAY_INDEX] = _index
 	var mesh := ArrayMesh.new()
 	var custom := (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+	for w in _slots:
+		if w > 0.0:
+			arrays[Mesh.ARRAY_CUSTOM2] = _slots
+			custom |= Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT
+			break
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, custom)
 	return mesh
 
@@ -423,6 +541,7 @@ func _bake_skin() -> void:
 		_uvs.append_array(job[5])
 		_bones.append_array(job[6])
 		_weights.append_array(job[7])
+		_slots.append_array(job[8])
 
 
 func _sample(i: int) -> void:
@@ -448,6 +567,7 @@ func _finish(job: int) -> void:
 	var uvs := PackedVector2Array()
 	var bone_ids := PackedInt32Array()
 	var weights := PackedFloat32Array()
+	var slots := PackedFloat32Array()
 	for i in range(job * 400, mini((job + 1) * 400, _skin.size())):
 		var p := _skin[i]
 		var some: Array[Blob] = _near[_skin_block[i]]
@@ -466,12 +586,14 @@ func _finish(job: int) -> void:
 		var leg := 0.0
 		var fur := 0.0
 		var total := 0.0
+		var share_of := [0.0, 0.0, 0.0, 0.0]
 		var pull := {}
 		for s in some:
 			var e := s.dist(p)
 			var w := 3.0 * exp(-absf(e) / 0.012) if s.cut else exp(-(e - nearest) / 0.028)
 			col += Vector3(s.col.r, s.col.g, s.col.b) * w
 			kind[s.kind] += w
+			share_of[s.slot] += w
 			leg += s.leg * w
 			fur += s.fur * w
 			total += w
@@ -484,6 +606,7 @@ func _finish(job: int) -> void:
 		rest.append_array([p.x, p.y, p.z, open])
 		kinds.append_array([kind[PLATE] / total, kind[HORN] / total, kind[WET] / total, leg / total])
 		uvs.append(Vector2(edge, fur / total))
+		slots.append_array([share_of[1] / total, share_of[2] / total, share_of[3] / total, 0.0])
 		var order := pull.keys()
 		order.sort_custom(func(x: int, y: int) -> bool: return pull[x] > pull[y])
 		var sum := 0.0
@@ -493,5 +616,5 @@ func _finish(job: int) -> void:
 			bone_ids.append(order[j] if j < order.size() else 0)
 			weights.append(pull[order[j]] / sum if j < order.size() else 0.0)
 	_lock.lock()
-	_finished[job] = [pos, normals, colors, rest, kinds, uvs, bone_ids, weights]
+	_finished[job] = [pos, normals, colors, rest, kinds, uvs, bone_ids, weights, slots]
 	_lock.unlock()

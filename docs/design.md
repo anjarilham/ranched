@@ -52,6 +52,14 @@ Creatures roam the ring by themselves in real time, for about a minute. You shou
 
 ---
 
+## Combining (looks built, rules not yet)
+Two monsters are combined into one new one.
+- **Decided:** the new monster has the body of the first, with the colours and the signature part of the second: a crab with a raincloud instead of its cottage, an octopus with the cottage for a hat. Both combined monsters vanish. This has nothing to do with retirement, which only comes with old age.
+- **Suggested, not decided:** the body parent also gives the species, movement and most moves; the other gives one move and perhaps its trait. The child starts young, with a small bonus from both parents' stats. It happens in a city building, with a preview before you confirm.
+- **Later:** a few secret pairs with a hand-made monster of their own.
+
+---
+
 ## Competitions & Future Steps
 - **Cup fights (Step 6):** The same live fights, with prizes and a place in the Cup. **Wits (Intelligence)** governs how accurately they understand the call, and **Bond** governs how loyally they follow it under pressure (producing distinct, funny reactions when either is low).
 - **Classic Generations & Saving (Step 4):** Full aging stages, retirement legacy bonuses, new creature discovery, and save/load slots.

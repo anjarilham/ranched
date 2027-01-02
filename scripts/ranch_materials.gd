@@ -66,6 +66,23 @@ func beast() -> ShaderMaterial:
 	return mat
 
 
+## The same for one kind of creature with its own paint. `clean` is the bright,
+## unworn style; `was` and `becomes` are palettes (main, second, accent) when it
+## wears another creature's colours.
+func beast_in(key: String, clean: bool, was: Array = [], becomes: Array = []) -> ShaderMaterial:
+	key = "__beast__" + key
+	if _cache.has(key):
+		return _cache[key]
+	var mat: ShaderMaterial = beast().duplicate()
+	mat.set_shader_parameter("clean", 1.0 if clean else 0.0)
+	if not becomes.is_empty():
+		mat.set_shader_parameter("recolour", 1.0)
+		mat.set_shader_parameter("was", PackedVector3Array(was.map(func(c: Color) -> Vector3: return Vector3(c.r, c.g, c.b))))
+		mat.set_shader_parameter("becomes", PackedVector3Array(becomes.map(func(c: Color) -> Vector3: return Vector3(c.r, c.g, c.b))))
+	_cache[key] = mat
+	return mat
+
+
 const PATTERNS := {
 	"plain": [0, 0.030], "wood": [1, 0.032], "planks": [2, 0.032], "shingle": [3, 0.040],
 	"straw": [4, 0.028], "stone": [5, 0.034], "leaves": [6, 0.036], "glow": [7, 0.0],

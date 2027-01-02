@@ -84,6 +84,7 @@ func step(delta: float) -> void:
 	_clock += delta
 	if rig.face:
 		rig.face.feel(feeling())
+	rig.act = act
 	var t := _clock
 	var want := {"lean": 0.0, "roll": 0.0, "lift": sin(t * 3.4) * 0.03, "squash": 1.0 + sin(t * 3.4) * 0.03, "nod": 0.0}
 	var stride := 0.0
@@ -146,8 +147,8 @@ func step(delta: float) -> void:
 			want["lean"] = cos(t * 4.2) * 0.14
 			turn += sin(t * 2.1) * 0.5
 		"down":
-			want["roll"] = 1.42
-			want["lift"] = 0.42
+			want["roll"] = rig.lies[0]
+			want["lift"] = rig.lies[1]
 			want["squash"] = 0.94 + sin(t * 2.0) * 0.02
 			snap = 9.0
 		"cheer":

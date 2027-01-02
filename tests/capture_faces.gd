@@ -1,12 +1,12 @@
 extends SceneTree
 ## Every feeling on every creature that has a face, close up, in one picture.
 ## Also checks that each feeling really looks different from a calm face.
-## Needs a window. godot --path . -s tests/capture_faces.gd -- <folder>
+## Needs a window. godot --path . -s tests/capture_faces.gd -- <folder> [creature ...]
 
 const STAGE := Vector3(0, 300, 0)
 const TILE := Vector2i(240, 190)
 ## Head height and distance of the camera for each.
-const WHO := {"bramble": [1.42, 3.0], "lantern_fox": [1.56, 2.0], "drum_hopper": [1.64, 2.6], "cinder": [1.36, 2.1], "tidecoil": [1.30, 2.1], "Moss": [1.10, 2.9]}
+const WHO := {"bramble": [1.42, 3.0], "lantern_fox": [1.56, 2.0], "drum_hopper": [1.64, 2.6], "juggler_octopus": [1.12, 2.3], "cottage_crab": [0.74, 2.3], "grumble_cloud": [1.20, 2.5], "cinder": [1.36, 2.1], "tidecoil": [1.30, 2.1], "Moss": [1.10, 2.9]}
 
 var _failed := 0
 
@@ -32,6 +32,8 @@ func _run() -> void:
 	var names: Array = CreatureFace.FEELINGS.keys()
 	var columns := 6
 	for kind in WHO:
+		if args.size() > 1 and not kind in args:
+			continue
 		var rig: CreatureRig = RivalRig.new() if kind == "Moss" else CreatureRig.new()
 		root.add_child(rig)
 		rig.setup(kind, "", kind, main.mats, STAGE)

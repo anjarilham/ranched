@@ -3,65 +3,142 @@ extends Skeleton3D
 ## A baked creature body. The rig moves plain nodes, as it always has (head,
 ## tail, legs); this copies them to the bones and adds what those imply: knees
 ## that bend as a foot lifts and a tail tip that trails. CreatureFace moves the face.
+##
+## A shape without four ordinary legs has a PLAN. The rig then gets stand-in nodes
+## to move, and the bones follow by name:
+##   foot_<k>_<j>   feet that stand all round, on tentacles or crab legs
+##   arm_<l,r>_<j>  arms; `hand_` marks where a ball is held, `nip_` is a pincer
+##   dangle_<l,r>   legs that hang in the air
+##   drop_<i>       falling rain
+## PLAN: clean (bright paint), nod (how much of a nod its head makes), swings
+## (tentacles that sway), sidles (walks sideways), hover (height), nature (see
+## CreatureFace), bare (does not wear its own part),
+## down (how it lies when beaten: its roll and its height) and top: where a part is worn,
+## {bone, at, size, tilt}.
 
 const FOLDER := "res://models/creatures/"
+## How far the arms swing forward in each fight pose.
+const REACH := {"brace": -0.55, "strike": 1.25, "guard": 0.60, "push": 1.0, "reel": -0.75, "pant": 0.45, "down": 0.50, "dizzy": 0.15}
 
 ## Bone name to the node that leads it.
 var joints := {}
+var clock := 0.0
+## The part it carries, its own or another's.
+var gift: SculptedGift
 
 var _rig: CreatureRig
 var _bones: Array = []
+var _plan := {}
 var _was: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _bend: Array[float] = [0.0, 0.0, 0.0, 0.0]
-var _clock := 0.0
 var _legs: Array[Node3D] = []
 var _height := 0.0
 var _flop := 0.0
 var _sway := 0.0
+var _reach := 0.0
+var _rain := 1.0
+var _float := 1.0
+var _loose := {}
 
 
 static func exists(kind: String) -> bool:
 	return ResourceLoader.exists(FOLDER + kind + ".res")
 
 
-func build(rig: CreatureRig, kind: String, bones: Array, mats: RanchMaterials) -> void:
+## `other` is the creature it was combined with: its colours and its part.
+func build(rig: CreatureRig, kind: String, shape: Script, mats: RanchMaterials, other: String = "") -> void:
 	_rig = rig
-	_bones = bones
+	_bones = shape.bones()
+	var facts: Dictionary = shape.get_script_constant_map()
+	_plan = facts.get("PLAN", {})
 	rig.body_root.add_child(self)
-	for i in range(bones.size()):
-		var b: Array = bones[i]
+	for i in range(_bones.size()):
+		var b: Array = _bones[i]
 		var parent: int = b[1]
-		var from: Vector3 = b[2] - (bones[parent][2] if parent >= 0 else Vector3.ZERO)
+		var from: Vector3 = b[2] - (_bones[parent][2] if parent >= 0 else Vector3.ZERO)
 		add_bone(b[0])
 		if parent >= 0:
 			set_bone_parent(i, parent)
 		set_bone_rest(i, Transform3D(Basis.IDENTITY, from))
 		var joint := Node3D.new()
 		joint.position = from
-		(joints[bones[parent][0]] if parent >= 0 else rig.body_root).add_child(joint)
+		(joints[_bones[parent][0]] if parent >= 0 else rig.body_root).add_child(joint)
 		joints[b[0]] = joint
+		if (b[0] as String).begins_with("drop_"):
+			_loose[b[0]] = from
 	reset_bone_poses()
 	var skin_mesh := MeshInstance3D.new()
 	skin_mesh.mesh = load(FOLDER + kind + ".res")
-	skin_mesh.material_override = mats.beast()
+	var clean: bool = _plan.get("clean", false)
+	if other != "":
+		var theirs: Dictionary = CreatureRig.SCULPTED[other].get_script_constant_map()
+		skin_mesh.material_override = mats.beast_in(kind + "+" + other, clean, facts["PALETTE"], theirs["PALETTE"])
+	else:
+		skin_mesh.material_override = mats.beast_in("clean", true) if clean else mats.beast()
 	add_child(skin_mesh)
 	skin_mesh.skin = create_skin_from_rest_transforms()
 	skin_mesh.skeleton = NodePath("..")
-	_clock = float(hash(rig.monster_id) % 50) * 0.1
-	rig.head_node = joints["head"]
-	rig.tail_node = joints["tail"]
-	# In this order the walk moves opposite corners together.
-	for l in ["leg_fl", "leg_fr", "leg_br", "leg_bl"]:
-		rig.legs.append(joints[l])
+	clock = float(hash(rig.monster_id) % 50) * 0.1
+	if _plan.is_empty():
+		rig.head_node = joints["head"]
+		rig.tail_node = joints["tail"]
+		# In this order the walk moves opposite corners together.
+		for l in ["leg_fl", "leg_fr", "leg_br", "leg_bl"]:
+			rig.legs.append(joints[l])
+	else:
+		rig.head_node = _stand_in()
+		rig.tail_node = _stand_in()
+		for i in range(4):
+			rig.legs.append(_stand_in())
 	_legs = rig.legs
+	if _plan.has("down"):
+		rig.lies = _plan["down"]
 	rig.add_face(joints, 1.0)
+	rig.face.nature = _plan.get("nature", {})
+	var giver := other if other != "" else kind
+	if _plan.has("top") and CreatureRig.SCULPTED[giver].get_script_constant_map().has("GIFT") and (other != "" or not _plan.has("bare")):
+		gift = SculptedGift.new()
+		gift.build(self, giver, CreatureRig.SCULPTED[giver], _plan["top"], mats.beast_in("clean", true) if clean else mats.beast())
 	# After the rig, the fight poses and the face have had their say.
 	process_priority = 10
 
 
+func _stand_in() -> Node3D:
+	var node := Node3D.new()
+	_rig.body_root.add_child(node)
+	return node
+
+
+## Where a bone sits in the shape.
+func pivot(title: String) -> Vector3:
+	return _bones[find_bone(title)][2]
+
+
+## Where a hand is now, seen from the body.
+func hand(side: String) -> Vector3:
+	return _rig.body_root.global_transform.affine_inverse() * (joints["hand_" + side] as Node3D).global_position
+
+
+## Asleep or beaten: then it holds nothing up.
+func is_out() -> bool:
+	return _rig.face.shown() in ["asleep", "fainted"]
+
+
 func _process(delta: float) -> void:
-	_clock += delta
-	joints["tail_tip"].rotation.y = joints["tail"].rotation.y * 0.8 + sin(_clock * 2.0 - 0.9) * 0.10
+	clock += delta
+	if _plan.is_empty():
+		_follow_four_legs(delta)
+	else:
+		_follow_plan(delta)
+	for i in range(_bones.size()):
+		var joint: Node3D = joints[_bones[i][0]]
+		set_bone_pose_rotation(i, joint.quaternion)
+		set_bone_pose_position(i, joint.position)
+		set_bone_pose_scale(i, joint.scale)
+
+
+func _follow_four_legs(delta: float) -> void:
+	joints["tail_tip"].rotation.y = joints["tail"].rotation.y * 0.8 + sin(clock * 2.0 - 0.9) * 0.10
 	# Ears and lanterns lag behind what carries them.
 	var rise := (_rig.body_root.position.y - _height) / maxf(delta, 0.001)
 	_height = _rig.body_root.position.y
@@ -71,20 +148,82 @@ func _process(delta: float) -> void:
 			joints["ear_" + side].rotation.z += _flop * (1.0 if side == "l" else -1.0)
 	if joints.has("lantern"):
 		_sway = lerpf(_sway, joints["tail"].rotation.y, minf(1.0, delta * 4.0))
-		joints["lantern"].rotation = Vector3(sin(_clock * 1.7) * 0.08 - _flop * 0.5, 0, _sway * -0.9)
+		joints["lantern"].rotation = Vector3(sin(clock * 1.7) * 0.08 - _flop * 0.5, 0, _sway * -0.9)
+	_lift_feet(delta)
 	for i in range(4):
-		# A foot coming forward is lifted, so its knee folds.
+		var fold := _bend[i]
+		if _rig.has_arms and i < 2:
+			# Elbows fold the other way, and stay bent while the fists are up.
+			fold = -fold - clampf(-_legs[i].rotation.x - 0.6, 0.0, 1.2) * 0.55
+		joints["shin_" + ["fl", "fr", "br", "bl"][i]].rotation.x = fold
+
+
+## A foot coming forward is lifted: how much, for each leg.
+func _lift_feet(delta: float) -> void:
+	for i in range(4):
 		var now := _legs[i].rotation.x
 		var coming := clampf((_was[i] - now) / maxf(delta, 0.001) * 0.16, 0.0, 0.85)
 		_was[i] = now
 		_bend[i] = lerpf(_bend[i], coming, minf(1.0, delta * 16.0))
-		var fold := _bend[i]
-		if _rig.has_arms and i < 2:
-			# Elbows fold the other way, and stay bent while the fists are up.
-			fold = -fold - clampf(-now - 0.6, 0.0, 1.2) * 0.55
-		joints["shin_" + ["fl", "fr", "br", "bl"][i]].rotation.x = fold
-	for i in range(_bones.size()):
-		var joint: Node3D = joints[_bones[i][0]]
-		set_bone_pose_rotation(i, joint.quaternion)
-		set_bone_pose_position(i, joint.position)
-		set_bone_pose_scale(i, joint.scale)
+
+
+func _follow_plan(delta: float) -> void:
+	_lift_feet(delta)
+	var nod: float = _plan.get("nod", 1.0)
+	joints["head"].rotation = _rig.head_node.rotation * nod
+	var out := is_out()
+	if _plan.has("hover"):
+		_float = lerpf(_float, 0.0 if out else 1.0, minf(1.0, delta * 3.0))
+		joints["body"].position = pivot("body") + Vector3(0, float(_plan["hover"]) * _float + sin(clock * 1.8) * 0.045 * _float - 0.16 * (1.0 - _float), 0)
+	for k in range(6):
+		if joints.has("foot_%d_0" % k):
+			_step_foot(k)
+	# Arms: a slow sway, and in a fight a clear swing.
+	var want: float = REACH.get(_rig.act, 0.0)
+	if _rig.act == "cheer":
+		want = -0.15 + sin(clock * 13.0) * 0.35
+	elif out:
+		want = 0.55
+	_reach = lerpf(_reach, want, minf(1.0, delta * (20.0 if _rig.act == "strike" else 9.0)))
+	for side in ["l", "r"]:
+		var s := -1.0 if side == "l" else 1.0
+		var parts := 0
+		while joints.has("arm_%s_%d" % [side, parts]):
+			parts += 1
+		for j in range(parts):
+			var sway := sin(clock * 2.3 + s * 1.2 - j * 0.9) * (0.10 if _plan.has("swings") else 0.05)
+			# Hands dip as a ball lands in them.
+			var catching := sin(clock * 0.62 * TAU * 3.0 + (0.0 if s < 0.0 else PI)) * 0.07 if gift and gift.kind == "juggler_octopus" and not out else 0.0
+			joints["arm_%s_%d" % [side, j]].rotation = Vector3(_reach / parts + catching, 0, s * (sway - (0.25 if out else 0.0)))
+		if joints.has("nip_" + side):
+			# Pincers snap shut in a blow, and click now and then.
+			var click := maxf(0.0, sin(clock * 9.0)) * 0.28 if fmod(clock + s, 3.4) < 1.05 else 0.0
+			joints["nip_" + side].rotation.z = s * (0.30 if _rig.act == "brace" else -0.16 if _rig.act == "strike" else click)
+		if joints.has("dangle_" + side):
+			var i := 3 if side == "l" else 2
+			joints["dangle_" + side].rotation = Vector3(_legs[i].rotation.x * 0.55 + sin(clock * 1.8 + s) * 0.10 + 1.15 * (1.0 - _float), 0, s * (0.05 + 0.35 * (1.0 - _float)))
+	# It stops raining when it is glad, and pours when it is not.
+	var wet: float = {"happy": 0.0, "joyful": 0.0, "asleep": 0.45, "sulky": 1.25, "hurt": 1.35, "worried": 1.2}.get(_rig.face.shown(), 1.0)
+	_rain = lerpf(_rain, wet, minf(1.0, delta * 3.0))
+	var bits := SculptedGift.loose(_loose, clock, _rain)
+	for title in bits:
+		joints[title].position = bits[title][0]
+		joints[title].scale = Vector3.ONE * float(bits[title][1])
+
+
+## Every other foot steps together. A foot reaches out from the body, so a step is
+## partly a turn around the body and partly a stretch.
+func _step_foot(k: int) -> void:
+	var i := 2 + k % 2
+	var root: Node3D = joints["foot_%d_0" % k]
+	var way: Vector3 = (joints["foot_%d_1" % k] as Node3D).position
+	way = Vector3(way.x, 0, way.z).normalized()
+	var hinge := way.cross(Vector3.UP)
+	var stride := _legs[i].rotation.x
+	var lift := _bend[i] * 0.42
+	root.quaternion = Quaternion(Vector3.UP, stride * way.x * 0.75) * Quaternion(hinge, lift - stride * way.z * 0.55)
+	var j := 1
+	while joints.has("foot_%d_%d" % [k, j]):
+		var wave := sin(clock * 1.7 + k * 1.3 - j * 0.9) * 0.11 if _plan.has("swings") else 0.0
+		joints["foot_%d_%d" % [k, j]].quaternion = Quaternion(hinge, maxf(wave, -0.06) + lift * (0.5 if _plan.has("swings") else -0.55))
+		j += 1

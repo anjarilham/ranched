@@ -8,10 +8,20 @@ const SCULPTED := {
 	"bramble": preload("res://scripts/creatures/bramble_shape.gd"),
 	"lantern_fox": preload("res://scripts/creatures/lantern_fox_shape.gd"),
 	"drum_hopper": preload("res://scripts/creatures/drum_hopper_shape.gd"),
+	"juggler_octopus": preload("res://scripts/creatures/juggler_octopus_shape.gd"),
+	"cottage_crab": preload("res://scripts/creatures/cottage_crab_shape.gd"),
+	"grumble_cloud": preload("res://scripts/creatures/grumble_cloud_shape.gd"),
 }
 
 var monster_id: String = ""
 var species_kind: String = "bramble"
+## The creature it was combined with, if any: it gives its colours and its part.
+## Set it before `setup`. Both must have a PALETTE, a PLAN and a GIFT.
+var mixed_with := ""
+## What it is doing in a fight, for bodies that pose their own arms.
+var act := ""
+## How it lies when beaten: how far it rolls over and how high its middle is then.
+var lies := [1.42, 0.42]
 var mats: RanchMaterials
 
 var body_root: Node3D
@@ -22,6 +32,8 @@ var legs: Array[Node3D] = []
 var has_arms := false
 ## It jumps along with both feet at once.
 var hops := false
+## It walks sideways on the ranch.
+var sidles := false
 var face: CreatureFace
 ## How it is doing, as MonsterData.mood() tells it. Shows in its face and posture.
 var mood := "calm"
@@ -53,9 +65,10 @@ func setup(id: String, display_name: String, kind: String, materials: RanchMater
 
 	has_arms = species_kind in ["bramble", "drum_hopper"]
 	hops = species_kind == "drum_hopper"
+	sidles = species_kind == "cottage_crab"
 	match species_kind:
 		_ when SCULPTED.has(species_kind):
-			SculptedBody.new().build(self, species_kind, SCULPTED[species_kind].bones(), mats)
+			SculptedBody.new().build(self, species_kind, SCULPTED[species_kind], mats, mixed_with)
 			if species_kind == "drum_hopper":
 				face.nature = {"lid": -0.14, "brow": 0.5, "slant": -0.2, "smile": 0.55}
 		"cinder":
@@ -217,6 +230,9 @@ func _step_walk(delta: float) -> void:
 	var move_dist := minf(dist, _walk_speed * delta)
 	position += dir * move_dist
 	var target_yaw := atan2(dir.x, dir.z)
+	if sidles:
+		# A crab hurries sideways, looking over its shoulder.
+		target_yaw += 1.15
 	body_root.rotation.y = lerp_angle(body_root.rotation.y, target_yaw, minf(1.0, delta * 10.0))
 
 	# Lively walking bob & leg stride

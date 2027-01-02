@@ -50,14 +50,14 @@ func _run() -> void:
 
 	for i in range(CreatureRig.SCULPTED.size()):
 		await _find_glare(i)
-	await _look("front", 35.0, Vector3(0, 2.8, 18.0))
-	await _look("side", 90.0, Vector3(0, 1.8, 18.0))
-	await _look("back", 215.0, Vector3(0, 3.4, 18.0))
+	await _look("front", 35.0, Vector3(0, 3.6, 29.0))
+	await _look("side", 90.0, Vector3(0, 2.4, 29.0))
+	await _look("back", 215.0, Vector3(0, 4.4, 29.0))
 	for r in _rigs:
 		r.set_process(false)
 		for i in range(4):
 			r.legs[i].rotation.x = 0.45 * (1.0 if i % 2 == 0 else -1.0)
-	await _look("walk", 65.0, Vector3(0, 2.4, 18.0))
+	await _look("walk", 65.0, Vector3(0, 3.2, 29.0))
 	# Each one large.
 	_camera.fov = 22.0
 	for r in _rigs:
@@ -70,7 +70,7 @@ func _run() -> void:
 	for r in _main.creatures.values():
 		r.visible = false
 	for i in range(_rigs.size()):
-		_rigs[i].position = home + Vector3((i % 3 - 1) * 2.9 + (i / 3) * 1.0, 0, (i / 3) * 2.6 - 1.0)
+		_rigs[i].position = home + Vector3((i % 3 - 1) * 2.9 + (i / 3) * 1.0, 0, (i / 3) * 2.6 - 3.0)
 		_rigs[i].body_root.rotation.y = deg_to_rad(20.0 + i * 9.0)
 		for leg in _rigs[i].legs:
 			leg.rotation.x = 0.0
@@ -85,12 +85,20 @@ func _run() -> void:
 ## Turns a sculpted creature all the way round. A broken colour shows as a white flare.
 func _find_glare(who: int) -> void:
 	var worst := 0
-	for i in range(_rigs.size()):
-		_rigs[i].visible = i == who
+	var rig := _rigs[who]
+	# A white creature is white all over, so it is looked at in another's colours.
+	var tinted := rig.species_kind == "grumble_cloud"
+	if tinted:
+		rig = CreatureRig.new()
+		rig.mixed_with = "juggler_octopus"
+		root.add_child(rig)
+		rig.setup("tinted", "", "grumble_cloud", _main.mats, _rigs[who].position)
+	for r in _rigs:
+		r.visible = r == rig
 	for turn in range(16):
-		_rigs[who].body_root.rotation.y = TAU * turn / 16.0
-		_camera.position = _rigs[who].position + Vector3(0, 1.8, 7.0)
-		_camera.look_at(_rigs[who].position + Vector3(0, 1.2, 0))
+		rig.body_root.rotation.y = TAU * turn / 16.0
+		_camera.position = rig.position + Vector3(0, 1.8, 7.0)
+		_camera.look_at(rig.position + Vector3(0, 1.2, 0))
 		for i in range(2):
 			await process_frame
 		await RenderingServer.frame_post_draw
@@ -104,12 +112,14 @@ func _find_glare(who: int) -> void:
 	for r in _rigs:
 		r.visible = true
 	print("  most white points from any side: %d" % worst)
-	_expect(worst < 12, "no white flares on %s from any side" % _rigs[who].species_kind)
+	_expect(worst < 12, "no white flares on %s from any side" % rig.species_kind)
+	if tinted:
+		rig.free()
 
 
 func _add(rig: CreatureRig, kind: String, i: int) -> void:
 	root.add_child(rig)
-	rig.setup(kind, "", kind, _main.mats, STAGE + Vector3((i - 3) * 2.5, 0, 0))
+	rig.setup(kind, "", kind, _main.mats, STAGE + Vector3((i - (CreatureRig.SCULPTED.size() + LightBeast.KINDS.size() - 1) / 2.0) * 2.5, 0, 0))
 	_rigs.append(rig)
 
 

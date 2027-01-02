@@ -2,7 +2,8 @@ class_name CreatureFace
 extends Node
 ## What a creature's face shows. It moves whichever of these parts the body has:
 ## lid, low (lower lid), brow, eye, pupil, lip and ear, each with _l and _r, and jaw
-## or maw. Sculpted and simple creatures share it, so a feeling added here works
+## or maw. Drawn faces (drawn_face.gd) have dot, shut and glee eyes, corner, chin
+## and tongue instead, and a crab has its eyes on a stalk. Sculpted and simple creatures share it, so a feeling added here works
 ## on all of them.
 
 ## How each feeling looks:
@@ -121,8 +122,31 @@ func _apply(delta: float) -> void:
 			_joints["pupil_" + side].scale = Vector3(_now["pupil"], _now["pupil"], 1.0)
 	var open: float = _now["jaw"]
 	_turn("jaw", Vector3(open + sin(_clock * 2.2) * 0.025, 0, 0))
+	for side in ["l", "r"]:
+		var s := -1.0 if side == "l" else 1.0
+		if _joints.has("dot_" + side):
+			_draw_eye(side, maxf(_now["lid"], shut))
+		if _joints.has("corner_" + side):
+			_joints["corner_" + side].position = _rest["corner_" + side] + Vector3(0, clampf(_now["smile"], -1.1, 1.2) * (0.045 if _now["smile"] > 0.0 else 0.062), 0)
+		# Stalks droop when it is unhappy and lean in when it is angry.
+		_turn("stalk_" + side, Vector3(maxf(0.0, -float(_now["smile"])) * 0.30 + sin(_clock * 1.9 + s) * 0.04, 0, s * (_now["slant"] * 0.16 + sin(_clock * 1.3 + s) * 0.05)))
+	if _joints.has("chin"):
+		var gape := clampf(open * 1.45, 0.0, 1.15)
+		_joints["chin"].position = (_rest["mouth"] as Vector3).lerp(_rest["chin"], gape)
+		_joints["tongue"].scale = Vector3(clampf(gape * 1.6, 0.02, 1.0), maxf(gape, 0.02), clampf(gape * 1.6, 0.02, 1.0))
 	if _joints.has("maw"):
 		_joints["maw"].scale = Vector3(1.0 - open * 0.20, 0.10 + open * 0.95, 1.0)
+
+
+## A drawn eye: a dark dot that narrows, or a curved line when it is shut.
+func _draw_eye(side: String, lid: float) -> void:
+	var gleeful: bool = _now["low"] > 0.42 and _now["smile"] > 0.25
+	var closed := lid > 0.62 and not gleeful
+	var open := clampf(1.0 - lid * 1.15, 0.25, 1.25)
+	var wide: float = lerpf(1.0, _now["pupil"], 0.45)
+	(_joints["dot_" + side] as Node3D).scale = Vector3.ONE * 0.02 if gleeful or closed else Vector3(wide, open, 1.0)
+	(_joints["shut_" + side] as Node3D).scale = Vector3.ONE * (1.0 if closed else 0.02)
+	(_joints["glee_" + side] as Node3D).scale = Vector3.ONE * (1.0 if gleeful else 0.02)
 
 
 func _turn(part: String, to: Vector3) -> void:

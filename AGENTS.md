@@ -23,7 +23,8 @@ G=$(ls "$LOCALAPPDATA"/Microsoft/WinGet/Packages/GodotEngine*/*console.exe)
 | City | `"$G" --path . -s tests/capture_city.gd -- <folder> <part>` with part `day`, `menus`, `night` or `speed` | about 10 s each |
 | Arena | `"$G" --path . -s tests/capture_arena.gd -- <folder> <part>` with part `bramble`, `cinder`, `tidecoil`, `ailments`, `flow` or `speed` | 15 to 45 s each |
 | Creature shapes | `"$G" --headless --path . -s tools/bake_creatures.gd` after changing a sculpted one, then `"$G" --path . -s tests/capture_creatures.gd -- <folder>` | about 10 s each |
-| Faces | `"$G" --path . -s tests/capture_faces.gd -- <folder>` | about 15 s |
+| Faces | `"$G" --path . -s tests/capture_faces.gd -- <folder> [creature ...]` | about 3 s each |
+| Combined creatures | `"$G" --path . -s tests/capture_mixes.gd -- <folder> <part>` with part `sheet` (every pair) or `poses` | about 15 s each |
 | Ranch look | `"$G" --path . -- --capture-dir=<folder>` | a few seconds |
 
 - The parts do not depend on each other. Start them in the background together and `wait`. Run `speed` alone, because other windows lower its FPS number.
@@ -42,7 +43,7 @@ G=$(ls "$LOCALAPPDATA"/Microsoft/WinGet/Packages/GodotEngine*/*console.exe)
   - When a creature loses too often without orders, see which moves it uses and at which distance before changing any power. Stronger moves also help coached fights; better instincts mostly help the others.
 - `scripts/main.gd`: connects the rules, the ranch, the HUD and the city. Keep it thin.
 - `scripts/ranch_*.gd`: the 3D ranch. Positions are in `ranch_layout.gd`, shapes in `ranch_builder.gd`.
-- `scripts/creature_rig.gd`: a creature's body and how it walks and rests, with Bramble, Cinder and Tidecoil. `scripts/creatures/`: the newer creatures, one file per body plan. `CreatureRig.SCULPTED` lists the detailed ones. The Lantern fox, the Drum hopper and the slim four-legged group in `light_beast.gd` are only shown in the capture scripts so far: they have no species, moves or place on the ranch yet.
+- `scripts/creature_rig.gd`: a creature's body and how it walks and rests, with Bramble, Cinder and Tidecoil. `scripts/creatures/`: the newer creatures, one file per body plan. `CreatureRig.SCULPTED` lists the detailed ones. The Lantern fox, the Drum hopper, the Juggler octopus, the Cottage crab, the Grumble cloud and the slim four-legged group in `light_beast.gd` are only shown in the capture scripts so far: they have no species, moves or place on the ranch yet.
 - `scripts/creature_face.gd`: every feeling a face can show, for all creatures. On the ranch `MonsterData.mood()` picks it, in a fight `ArenaFighter.feeling()` does. Add a feeling to `FEELINGS` there.
 - `scripts/city/`: the 3D city.
   - `city_layout.gd`: where everything stands, and the list of places. Start here to move or add something.
@@ -71,10 +72,19 @@ There are no hand-made model files. Scenery and simple creatures are built in co
 ### Sculpting a detailed creature
 Bramble is the example. The look to aim for is an inked comic: painted colour, black in the folds, tapering pen strokes, hatched shadow edges.
 1. Write `scripts/creatures/<name>_shape.gd` like `bramble_shape.gd`: `bones()`, then `sculpt()` with soft shapes (`limb`, `ball`, `box`, and `cut` for mouths and sockets) and hard bits (`spike`, `plate_on`, `orb`). `plate_on` and `spike_on` find the skin themselves, so add them after the soft shapes.
-2. Keep the bone names `head`, `jaw`, `lid_l`, `lid_r`, `tail`, `tail_tip`, `leg_fl` and `shin_fl` (and `fr`, `bl`, `br`): `sculpted_body.gd` moves them. `low_`, `eye_`, `pupil_`, `brow_` and `lip_` bones (each `l` and `r`) are optional and give it more expression. For arms instead of front legs, set `has_arms` in `creature_rig.gd`: the elbows then fold forward and attacks raise both fists. A creature without four limbs needs `sculpted_body.gd` extended first.
+2. Keep the bone names `head`, `jaw`, `lid_l`, `lid_r`, `tail`, `tail_tip`, `leg_fl` and `shin_fl` (and `fr`, `bl`, `br`): `sculpted_body.gd` moves them. `low_`, `eye_`, `pupil_`, `brow_` and `lip_` bones (each `l` and `r`) are optional and give it more expression. For arms instead of front legs, set `has_arms` in `creature_rig.gd`: the elbows then fold forward and attacks raise both fists. A creature without four limbs has a `PLAN` instead: see "A creature that can be combined".
 3. A small `k` leaves a crease where two shapes meet, and creases fill with ink. A small `soft` stops a bone from pulling its neighbours: use it for the head and jaw. Set `fur = 1.0` on furry shapes, or they get pebbled skin.
 4. Add it to `SHAPES` in `tools/bake_creatures.gd` and `SCULPTED` in `creature_rig.gd`, and bake with `-- <name>`. For a jumper set `hops` there; `CreatureFace.nature` gives a creature its own resting face. `ear_l`, `ear_r` and `lantern` bones swing by themselves. Never edit the `.res` file; commit it with the shape.
 5. The ink, hatching and wear are in `shaders/beast.gdshader` and are the same for every creature.
+
+### A creature that can be combined
+Two creatures make a new one: the body of the first in the colours of the second, carrying the second's signature part. `CreatureRig.mixed_with`, set before `setup`, shows one. `cottage_crab_shape.gd` is the example. Build every new creature this way; Bramble, the fox and the hopper still have to be converted.
+1. `PALETTE`: its main, second and accent colour. Call `c.paint_as(1)`, `(2)` or `(3)` before the shapes in those colours and `(0)` before what never changes: eyes, mouth, teeth. Lighter and darker shades of them are carried over too.
+2. `GIFT`, `gift_bones()` and `gift()`: the part it is known for, made around its own origin with its floor at y = 0. `worn` sits on the body, `above` floats over it, `juggled` flies between the hands. The plain creature wears its own part the same way, unless its plan says `bare`.
+3. `PLAN`: how it moves and where a part is worn (`top`: bone, place, size, tilt). The keys and the bone names that move by themselves (`foot_`, `arm_`, `hand_`, `nip_`, `dangle_`, `drop_`) are listed at the top of `sculpted_body.gd`. Every body needs `hand_l` and `hand_r`, or it cannot juggle.
+4. `clean` in the plan is the bright paint without wear and cracks, for cheerful creatures. Without it, a creature is inked like Bramble. The part takes the style of its wearer.
+5. Cheerful creatures use `drawn_face.gd`: dots for eyes and a mouth that bends and opens. Give the places of eye, brow, mouth and chin on the skin in `bones()`, and the same x and y in `sculpt()`.
+6. Look at the whole `sheet`: a part must sit well on every other body.
 
 ### Adding a creature's simple shape
 1. Find its body plan: heavy four-legged, light four-legged, two-legged runner, serpent, winged or low crawler. Creatures with the same plan share a file and its legs.
@@ -100,6 +110,9 @@ Bramble is the example. The look to aim for is an inked comic: painted colour, b
 
 ## Known traps
 
+- `touch` and `spot` meet the first thing on their line, so aim from where nothing is in the way (a line to the crab's shell met its claws). When they meet nothing, the point flies off and the baking tool reports it.
+- The ink line has the same width at any size: something shrunk to nothing leaves a black dot. Hide it inside another shape instead.
+- The white flare check cannot work on a white creature. `capture_creatures.gd` looks at the cloud in another's colours.
 - White flares on a model mean a shader took a power of a negative number: colours run slightly out of range at triangle edges. Clamp first. `capture_creatures.gd` checks for it.
 - Never use a dictionary that changes as a key in another dictionary: the lookup fails once it has changed. Give it an id.
 - `GameState.run_practice_spar` is the old one-roll fight. The balance tests still use it; the game plays `start_practice_battle`.
@@ -121,6 +134,7 @@ Keep to these unless they say otherwise. The reasons and details are in `docs/de
 - Creatures with low Wits pick their own moves. Only sharp ones can be told which move to use.
 - Ailments are rare, and a creature's traits matter.
 - Creatures show expressions that change with mood and action. Keep the eyes small and set into the head: the player rejected big, bulging, white cartoon eyes. Choose one of the four kinds in `scripts/creatures/creature_eyes.gd` by character; some creatures may have none. Bramble has `brown`.
+- Combining: body of one, colours and signature part of the other. Both combined creatures vanish. Retirement is separate and only comes with old age.
 - Monster Rancher is an inspiration for the roster: one clear outline and idea per creature, small eyes, funny and fierce ones side by side. Never copy its creatures.
 - The roster will have about 30 species. Pictures the player makes are concepts: build them in the ranch's style.
 - All creature models, old and new, are first versions. More detail comes later, in one pass over all of them. Bramble has been done first, as the example (a stone-fisted ape; the player rejected a horned, plated version): inked and painted, in the spirit of Borderlands, without copying its creatures.
