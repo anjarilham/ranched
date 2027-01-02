@@ -380,8 +380,10 @@ func _show_shots() -> void:
 			node.rotation = Vector3(0.55 + sin(t * 9.0) * 0.35, node.rotation.y + t * 7.0, 0.5)
 		elif look in ["coin", "coins"]:
 			node.rotation.x = t * 11.0
-		elif look == "petals":
+		elif look in ["petals", "rockets", "bubbles"]:
 			node.rotation.z = t * 6.0
+		elif look == "cracker":
+			node.rotation.x = t * 9.0
 		if look == "thunder":
 			# Falls out of the sky onto where the other one stood, and stands there a moment.
 			node.position = Vector3(s["to"].x, lerpf(6.0, 0.0, minf(1.0, t / 0.4)), s["to"].y)
@@ -393,7 +395,7 @@ func _show_shots() -> void:
 			if node.position.distance_to(mouth) > 0.1:
 				node.look_at(mouth)
 			(node.get_child(0) as Node3D).scale.z = maxf(0.01, node.position.distance_to(mouth))
-		elif look in ["balls", "pages", "coins", "boil"]:
+		elif look in ["balls", "pages", "coins", "boil", "rockets", "suds"]:
 			node.scale = Vector3.ONE * lerpf(0.7, 1.25, t)
 		elif look != "wave":
 			node.scale = Vector3.ONE * clampf(float(s["move"]["power"]) / 11.0, 0.8, 2.6)
@@ -403,6 +405,8 @@ func _show_shots() -> void:
 			match look:
 				"ember":
 					world.trail(node.position - Vector3(0, 0.6, 0), Color(1.0, 0.50, 0.12), true)
+				"rocket", "rockets", "cracker":
+					world.trail(node.position - Vector3(way.x, 0, way.y).normalized() * 0.5, Color(1.0, 0.62, 0.20), true)
 				"bolt", "thunder":
 					world.trail(node.position, Color(1.0, 0.86, 0.34), true)
 				"smoke":

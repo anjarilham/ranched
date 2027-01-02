@@ -23,7 +23,7 @@ G=$(ls "$LOCALAPPDATA"/Microsoft/WinGet/Packages/GodotEngine*/*console.exe)
 | Old age | `"$G" --path . -s tests/capture_farewell.gd -- <folder>` (the rules are in the sim tests) | about 25 s |
 | Fight rules | `"$G" --headless --path . -s tests/run_battle_tests.gd -- <part>` with part `rules` or a species, such as `Cragback` or `"Juggler Octopus"` | about 5 s each |
 | City | `"$G" --path . -s tests/capture_city.gd -- <folder> <part>` with part `day`, `menus`, `lab` (buying creatures, and six on the ranch), `waking` (creatures from files, about 35 s), `combining`, `combining_six` (on a full ranch), `night` or `speed` | about 10 s each |
-| Arena | `"$G" --path . -s tests/capture_arena.gd -- <folder> <part>` with part `bramble`, `cinder`, `tidecoil`, `juggler_octopus`, `cottage_crab`, `grumble_cloud`, `dough_pup`, `little_raptor`, `barn_chick`, `pond_frog`, `boxing_hare`, `blossom_tree`, `story_book`, `tea_pot`, `treasure_chest`, `grandfather_clock`, `moves` (every move of each creature, or only of those named after it; split them over windows), `learned` (the move that comes with each part, or only of the givers named), `ailments`, `flow` or `speed`; a week after a creature picks the rival: 5 for Grit, 9 for Craglord | 15 to 45 s each |
+| Arena | `"$G" --path . -s tests/capture_arena.gd -- <folder> <part>` with part `bramble`, `cinder`, `tidecoil`, `juggler_octopus`, `cottage_crab`, `grumble_cloud`, `dough_pup`, `little_raptor`, `barn_chick`, `pond_frog`, `boxing_hare`, `blossom_tree`, `story_book`, `tea_pot`, `treasure_chest`, `grandfather_clock`, `fuse_ferret`, `reef_hood`, `tub_noodle`, `moves` (every move of each creature, or only of those named after it; split them over windows), `learned` (the move that comes with each part, or only of the givers named), `ailments`, `flow` or `speed`; a week after a creature picks the rival: 5 for Grit, 9 for Craglord | 15 to 45 s each |
 | Creature shapes | `"$G" --headless --path . -s tools/bake_creatures.gd` after changing a sculpted one, then `"$G" --path . -s tests/capture_creatures.gd -- <folder>` | about 10 s each |
 | Faces | `"$G" --path . -s tests/capture_faces.gd -- <folder> [creature ...]` | about 3 s each |
 | Combined creatures | `"$G" --path . -s tests/capture_mixes.gd -- <folder> <part>` with part `sheet` (every pair) or `poses`, and bodies after it to do only those: two or three in each window | 30 s for three bodies |
@@ -92,8 +92,9 @@ Bramble is the example. The look to aim for is an inked comic: painted colour, b
 ### A creature that can be combined
 Two creatures make a new one: the body of the first in the colours of the second, carrying the second's signature part. `CreatureRig.mixed_with`, set before `setup`, shows one. `cottage_crab_shape.gd` is the example. Build every new creature this way; the fox and the hopper still have to be converted. `bramble_shape.gd` shows it for a creature on four ordinary legs: its `PLAN` only says where a part is worn.
 1. `PALETTE`: its main, second and accent colour. Call `c.paint_as(1)`, `(2)` or `(3)` before the shapes in those colours and `(0)` before what never changes: eyes, mouth, teeth. Lighter and darker shades of them are carried over too.
-2. `GIFT`, `gift_bones()` and `gift()`: the part it is known for, made around its own origin with its floor at y = 0. `worn` sits on the body, `above` floats over it, `juggled` flies between the hands. The plain creature wears its own part the same way, unless its plan says `bare`.
+2. `GIFT`, `gift_bones()` and `gift()`: the part it is known for, made around its own origin with its floor at y = 0. `worn` sits on the body, `above` floats over it, `juggled` flies between the hands. In a gift, `puff_` bones rise, `moon_` and `fish_` bones circle (fish look where they swim) and `spark` flashes. The plain creature wears its own part the same way, unless its plan says `bare`.
 3. `PLAN`: how it moves and where a part is worn (`top`: bone, place, size, tilt). The keys and the bone names that move by themselves (`foot_`, `arm_`, `hand_`, `nip_`, `dangle_`, `drop_`) are listed at the top of `sculpted_body.gd`. Every body needs `hand_l` and `hand_r`, or it cannot juggle.
+   It may be worn on the back instead of the head: give `top` the bone `body`, as the Fuse ferret does.
 4. `clean` in the plan is the bright paint without wear and cracks, for cheerful creatures. Without it, a creature is inked like Bramble. The part takes the style of its wearer.
 5. Cheerful creatures use `drawn_face.gd`: dots for eyes and a mouth that bends and opens. Give the places of eye, brow, mouth and chin on the skin in `bones()`, and the same x and y in `sculpt()`.
 6. Look at the whole `sheet`: a part must sit well on every other body.
@@ -106,7 +107,7 @@ Plain on purpose: one clear outline, two or three colours, no props. The Dough p
 4. Keep `clean` on. Ink cracks and hatching make a plain creature busy.
 5. In a fight the camera sees the creature's -x side. Put there what it is known by: the book shows its pages, not its spine.
 6. Keep a face out of the shadow of what hangs over it, and on a colour light enough for its eyes to show.
-7. `boxes` in the plan makes arms of two parts, with the fists up, that punch in turn. A `hatch` bone is a lid that opens upwards with the `jaw`, and a `pendulum` swings.
+7. `boxes` in the plan makes arms of two parts, with the fists up, that punch in turn. `hood_l` and `hood_r` are fins that fold back at rest. A `hatch` bone is a lid that opens upwards with the `jaw`, and a `pendulum` swings.
 8. To part two halves that open, `cut` a gap of at least 4 cm right through: with a thinner one, skin stretches across the opening.
 
 ### How big a creature is
@@ -160,7 +161,9 @@ A part that is passed on by combining brings its own move: `BattleMoves.PART_MOV
 - Never let a check touch the player's save. `main.gd` only loads and saves when it is the running game itself. A script that adds the scene gets `save_path` "", and no title; set `save_path` to a test file to check saving.
 - `touch` and `spot` meet the first thing on their line, so aim from where nothing is in the way (a line to the crab's shell met its claws). When they meet nothing, the point flies off and the baking tool reports it.
 - The ink line has the same width at any size: something shrunk to nothing leaves a black dot. Hide it inside another shape instead.
-- The white flare check cannot work on a white creature. `capture_creatures.gd` looks at the cloud in another's colours.
+- Old logs and pictures in a folder look like new results. Save each run in a new one.
+- White things that are not flares, such as foam, still fail the white flare check: paint them a little darker. The check cannot work on a white creature. `capture_creatures.gd` looks at the cloud in another's colours.
+- A new creature's main colour must be far from all others, or combined ones look alike: add up the differences in red, green and blue with every other `MAIN` and keep that above 0.4. When two stay too close, put more of the accent colour on it, like the ferret's bandana. Near black, dot eyes disappear.
 - Brows that are lowered on a round forehead sink into it, and long tufts above an eye hide it. Check `capture_faces.gd` for every feeling, not only the calm one.
 - A pose that leans the whole body pushes long necks and hopping feet into the ground. `ArenaFighter.step` treats `glides` and `hops` apart.
 - White flares on a model mean a shader took a power of a negative number: colours run slightly out of range at triangle edges. Clamp first. `capture_creatures.gd` checks for it.

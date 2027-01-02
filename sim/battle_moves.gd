@@ -136,6 +136,27 @@ const SETS := {
 		{"id": "spring_forward", "name": "Spring Forward", "band": "mid", "kind": "rush", "cost": 25, "power": 11.0, "knock": 1.2, "windup": 0.45, "look": "horn"},
 		{"id": "strike_twelve", "name": "Strike Twelve", "band": "close", "kind": "strike", "cost": 55, "power": 40.0, "knock": 3.0, "windup": 0.75, "look": "roar", "ailment": "stunned"},
 	],
+	# Lights it, throws it, runs. The best of it goes off far away.
+	"Fuse Ferret": [
+		{"id": "match_jab", "name": "Match Jab", "band": "close", "kind": "strike", "cost": 14, "power": 8.5, "knock": 0.6, "windup": 0.22, "look": "horn"},
+		{"id": "firecracker", "name": "Firecracker", "band": "mid", "kind": "shot", "cost": 23, "power": 11.0, "knock": 1.6, "windup": 0.35, "look": "cracker", "ailment": "rattled"},
+		{"id": "bottle_rocket", "name": "Bottle Rocket", "band": "far", "kind": "shot", "cost": 18, "power": 9.0, "knock": 0.8, "windup": 0.38, "look": "rocket"},
+		{"id": "big_finish", "name": "Big Finish", "band": "far", "kind": "shot", "cost": 55, "power": 38.0, "knock": 3.0, "windup": 0.75, "look": "rockets", "ailment": "burning"},
+	],
+	# Glides in, opens its hood, and strikes. Nothing from afar.
+	"Reef Hood": [
+		{"id": "fang_strike", "name": "Fang Strike", "band": "close", "kind": "strike", "cost": 17, "power": 10.0, "knock": 0.5, "windup": 0.24, "look": "bite", "ailment": "slowed"},
+		{"id": "hood_flare", "name": "Hood Flare", "band": "close", "kind": "strike", "cost": 23, "power": 10.5, "knock": 3.0, "windup": 0.38, "look": "roar", "ailment": "rattled"},
+		{"id": "reef_lash", "name": "Reef Lash", "band": "mid", "kind": "rush", "cost": 24, "power": 11.0, "knock": 1.2, "windup": 0.38, "look": "spin"},
+		{"id": "riptide", "name": "Riptide", "band": "mid", "kind": "leap", "cost": 55, "power": 38.0, "knock": 2.4, "windup": 0.65, "look": "bite", "ailment": "rooted"},
+	],
+	# Would rather not get up. Helpless once you lean into the tub.
+	"Tub Noodle": [
+		{"id": "tub_bump", "name": "Tub Bump", "band": "mid", "kind": "rush", "cost": 26, "power": 9.5, "knock": 2.4, "windup": 0.45, "look": "slam"},
+		{"id": "soap_slick", "name": "Soap Slick", "band": "mid", "kind": "shot", "cost": 20, "power": 9.5, "knock": 0.6, "windup": 0.40, "look": "bubbles", "ailment": "slowed"},
+		{"id": "bubble_stream", "name": "Bubble Stream", "band": "far", "kind": "shot", "cost": 18, "power": 9.0, "knock": 0.6, "windup": 0.40, "look": "bubbles"},
+		{"id": "bath_time", "name": "Bath Time", "band": "mid", "kind": "shot", "cost": 55, "power": 38.0, "knock": 3.0, "windup": 0.75, "look": "suds", "ailment": "rattled"},
+	],
 	"Moss": [
 		{"id": "tusk_hook", "name": "Tusk Hook", "band": "close", "kind": "strike", "cost": 16, "power": 9.5, "knock": 1.0, "windup": 0.35, "look": "horn"},
 		{"id": "moss_roll", "name": "Moss Roll", "band": "mid", "kind": "rush", "cost": 24, "power": 9.5, "knock": 0.8, "windup": 0.45, "look": "spin", "ailment": "rooted"},
@@ -174,6 +195,9 @@ const PART_MOVES := {
 	"juggler_octopus": {"id": "spare_ball", "name": "Spare Ball", "band": "far", "kind": "shot", "cost": 18, "power": 9.0, "knock": 0.6, "windup": 0.35, "look": "ball"},
 	"cottage_crab": {"id": "hearth_smoke", "name": "Hearth Smoke", "band": "far", "kind": "shot", "cost": 20, "power": 9.0, "knock": 0.6, "windup": 0.45, "look": "smoke"},
 	"grumble_cloud": {"id": "cloud_spark", "name": "Cloud Spark", "band": "mid", "kind": "shot", "cost": 23, "power": 11.0, "knock": 0.8, "windup": 0.35, "look": "bolt"},
+	"fuse_ferret": {"id": "pocket_rocket", "name": "Pocket Rocket", "band": "far", "kind": "shot", "cost": 18, "power": 9.0, "knock": 0.8, "windup": 0.38, "look": "rocket"},
+	"reef_hood": {"id": "coral_jab", "name": "Coral Jab", "band": "close", "kind": "strike", "cost": 16, "power": 9.5, "knock": 1.0, "windup": 0.28, "look": "horn"},
+	"tub_noodle": {"id": "soap_bubbles", "name": "Soap Bubbles", "band": "mid", "kind": "shot", "cost": 20, "power": 9.5, "knock": 0.6, "windup": 0.40, "look": "bubbles", "ailment": "slowed"},
 	# From the basic ones: nothing to carry, just a knack.
 	"dough_pup": {"id": "friendly_shove", "name": "Friendly Shove", "band": "mid", "kind": "rush", "cost": 24, "power": 10.0, "knock": 2.0, "windup": 0.4, "look": "horn"},
 	"little_raptor": {"id": "quick_bite", "name": "Quick Bite", "band": "close", "kind": "strike", "cost": 15, "power": 9.0, "knock": 0.5, "windup": 0.2, "look": "bite"},
@@ -188,7 +212,7 @@ const PART_MOVES := {
 }
 
 ## Where each kind of creature likes to fight.
-const FAVOURITE_BAND := {"Cragback": "close", "Embercrest": "mid", "Streamwyrm": "far", "Juggler Octopus": "mid", "Cottage Crab": "close", "Grumble Cloud": "mid", "Dough Pup": "close", "Little Raptor": "close", "Barn Chick": "close", "Pond Frog": "mid", "Boxing Hare": "close", "Blossom Tree": "close", "Story Book": "far", "Tea Pot": "mid", "Treasure Chest": "close", "Grandfather Clock": "close", "Moss": "close", "Grit": "far", "Craglord": "close", "": "close"}
+const FAVOURITE_BAND := {"Cragback": "close", "Embercrest": "mid", "Streamwyrm": "far", "Juggler Octopus": "mid", "Cottage Crab": "close", "Grumble Cloud": "mid", "Dough Pup": "close", "Little Raptor": "close", "Barn Chick": "close", "Pond Frog": "mid", "Boxing Hare": "close", "Blossom Tree": "close", "Story Book": "far", "Tea Pot": "mid", "Treasure Chest": "close", "Grandfather Clock": "close", "Fuse Ferret": "far", "Reef Hood": "close", "Tub Noodle": "mid", "Moss": "close", "Grit": "far", "Craglord": "close", "": "close"}
 
 
 static func set_name(monster: MonsterData) -> String:

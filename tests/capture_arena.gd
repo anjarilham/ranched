@@ -4,7 +4,7 @@ extends SceneTree
 ## reach the fight. Saves pictures along the way. Needs a window. The parts are
 ## independent, so run them side by side, except speed, which wants the computer
 ## to itself:
-## godot --path . -s tests/capture_arena.gd -- <folder> <bramble|cinder|tidecoil|juggler_octopus|cottage_crab|grumble_cloud|dough_pup|little_raptor|barn_chick|pond_frog|boxing_hare|blossom_tree|story_book|tea_pot|treasure_chest|grandfather_clock [week]|moves [creature ...]|learned [giver ...]|ailments|flow|speed>
+## godot --path . -s tests/capture_arena.gd -- <folder> <bramble|cinder|tidecoil|juggler_octopus|cottage_crab|grumble_cloud|dough_pup|little_raptor|barn_chick|pond_frog|boxing_hare|blossom_tree|story_book|tea_pot|treasure_chest|grandfather_clock|fuse_ferret|reef_hood|tub_noodle [week]|moves [creature ...]|learned [giver ...]|ailments|flow|speed>
 
 ## Creature, night, and the longest to film before skipping to the end.
 const PARTS := {
@@ -24,9 +24,12 @@ const PARTS := {
 	"tea_pot": ["tea_pot", false, 40.0],
 	"treasure_chest": ["treasure_chest", false, 40.0],
 	"grandfather_clock": ["grandfather_clock", false, 40.0],
+	"fuse_ferret": ["fuse_ferret", false, 40.0],
+	"reef_hood": ["reef_hood", false, 40.0],
+	"tub_noodle": ["tub_noodle", false, 40.0],
 	"speed": ["cinder", true, 25.0],
 }
-const BODIES := ["bramble", "cinder", "tidecoil", "juggler_octopus", "cottage_crab", "grumble_cloud"] + BASIC
+const BODIES := ["bramble", "cinder", "tidecoil", "juggler_octopus", "cottage_crab", "grumble_cloud", "fuse_ferret", "reef_hood", "tub_noodle"] + BASIC
 const BASIC := ["dough_pup", "little_raptor", "barn_chick", "pond_frog", "boxing_hare", "blossom_tree", "story_book", "tea_pot", "treasure_chest", "grandfather_clock"]
 
 var _main: Node

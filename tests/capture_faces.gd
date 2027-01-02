@@ -6,7 +6,7 @@ extends SceneTree
 const STAGE := Vector3(0, 300, 0)
 const TILE := Vector2i(240, 190)
 ## Head height and distance of the camera for each.
-const WHO := {"bramble": [1.42, 3.0], "lantern_fox": [1.56, 2.0], "drum_hopper": [1.64, 2.6], "juggler_octopus": [1.12, 2.3], "cottage_crab": [0.74, 2.3], "grumble_cloud": [1.20, 2.5], "cinder": [1.08, 2.4], "tidecoil": [1.62, 2.4], "dough_pup": [1.14, 2.6], "little_raptor": [1.56, 2.3], "barn_chick": [1.18, 2.5], "pond_frog": [0.96, 2.5], "boxing_hare": [1.16, 2.5], "blossom_tree": [0.95, 2.6], "story_book": [0.95, 2.8], "tea_pot": [0.74, 2.8], "treasure_chest": [0.86, 3.0], "grandfather_clock": [1.42, 2.4], "Moss": [1.10, 2.9]}
+const WHO := {"bramble": [1.42, 3.0], "lantern_fox": [1.56, 2.0], "drum_hopper": [1.64, 2.6], "juggler_octopus": [1.12, 2.3], "cottage_crab": [0.74, 2.3], "grumble_cloud": [1.20, 2.5], "cinder": [1.08, 2.4], "tidecoil": [1.62, 2.4], "dough_pup": [1.14, 2.6], "little_raptor": [1.56, 2.3], "barn_chick": [1.18, 2.5], "pond_frog": [0.96, 2.5], "boxing_hare": [1.16, 2.5], "blossom_tree": [0.95, 2.6], "story_book": [0.95, 2.8], "tea_pot": [0.74, 2.8], "treasure_chest": [0.86, 3.0], "grandfather_clock": [1.42, 2.4], "fuse_ferret": [1.26, 2.1], "reef_hood": [1.44, 2.7], "tub_noodle": [1.40, 2.5], "Moss": [1.10, 2.9]}
 
 var _failed := 0
 

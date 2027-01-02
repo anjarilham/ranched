@@ -80,6 +80,12 @@ func _process(delta: float) -> void:
 		if title.begins_with("moon_"):
 			var at: Vector3 = _rest[title]
 			set_bone_pose_position(_bits[title], at.rotated(Vector3.UP, _clock * 0.9) + Vector3(0, sin(_clock * 1.6 + at.x * 9.0) * 0.03, 0))
+		if title.begins_with("fish_"):
+			# They swim round, always looking ahead.
+			var at: Vector3 = _rest[title]
+			var turned := _clock * 0.8
+			set_bone_pose_position(_bits[title], at.rotated(Vector3.UP, turned) + Vector3(0, sin(_clock * 2.1 + at.y * 20.0) * 0.035, 0))
+			set_bone_pose_rotation(_bits[title], Quaternion(Vector3.UP, turned + sin(_clock * 9.0) * 0.12))
 		if title == "spark":
 			# Mostly small, with a flash now and then.
 			var flash := 1.0 if fmod(_clock, 2.6) < 0.5 and fmod(_clock * 9.0, 2.0) < 1.3 else 0.45

@@ -45,6 +45,12 @@ const STOCK := {
 		["Trove", "Does Not Share"], ["Hinges", "Creaks on Purpose"], ["Coffer", "Counts Its Coins"], ["Doubloon", "Dreams of the Sea"], ["Plunder", "Full of Surprises"], ["Hoard", "Trusts Nobody"]]},
 	"Grandfather Clock": {"note": "Sharp enough to be told its moves. Never hurries.", "names": [
 		["Tock", "Always on Time"], ["Horace", "Tells Long Stories"], ["Chimes", "Loud on the Hour"], ["Noon", "Naps at Twelve"], ["Tempus", "Older and Wiser"], ["Pendle", "Will Not Be Rushed"]]},
+	"Fuse Ferret": {"note": "Quick and full of rockets. Strongest from afar, but frail.", "names": [
+		["Fizz", "Never Thinks Twice"], ["Squib", "All Talk, Some Bang"], ["Wick", "Burns at Both Ends"], ["Popper", "Loves a Loud Noise"], ["Cinch", "Has a Plan, Honest"], ["Tinder", "Easily Set Off"]]},
+	"Reef Hood": {"note": "A fierce hunter that strikes up close. Nothing from afar.", "names": [
+		["Coralie", "Stares First"], ["Brack", "Holds a Grudge"], ["Venna", "Patient as the Tide"], ["Scylle", "Proud of Its Crown"], ["Shoal", "Talks to Its Fish"], ["Krait", "Counts Its Enemies"]]},
+	"Tub Noodle": {"note": "Tough, gentle and hard to hurry. Helpless up close.", "names": [
+		["Soak", "Five More Minutes"], ["Udon", "Goes With the Flow"], ["Lather", "Hums in the Bath"], ["Puddles", "Splashes Everyone"], ["Sudsy", "Clean and Proud of It"], ["Dozer", "Asleep Before Noon"]]},
 }
 
 

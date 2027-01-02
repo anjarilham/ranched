@@ -17,6 +17,7 @@ extends Skeleton3D
 ##   flame_<i>      fire, which burns low when it is tired
 ##   hatch          a lid that opens as far as the `jaw` does, but upwards
 ##   pendulum       swings once a second, and stops when it sleeps
+##   hood_<l,r>     fins beside the neck: folded back to rest, spread in a fight
 ##   ear_, whisk_   <l,r>, which trail behind; `treat` is a thing in its paws
 ## PLAN: hops, glides (no bobbing), tail ("up" or "floor"), juggles_at (where the
 ## right hand goes to juggle), clean (bright paint), nod (how much of a nod its head makes), swings
@@ -54,6 +55,7 @@ var _stir := 0.0
 var _laid := 0.0
 var _heat := 1.0
 var _ticking := 1.0
+var _folded := 0.4
 ## How far each fist is out, for those that box, and whose turn it is.
 var _punch := {"l": 0.0, "r": 0.0}
 var _lead := "l"
@@ -259,6 +261,17 @@ func _follow_plan(delta: float) -> void:
 	if joints.has("pendulum"):
 		_ticking = lerpf(_ticking, 0.0 if out else 1.0, minf(1.0, delta * 2.0))
 		joints["pendulum"].rotation.z = sin(clock * PI) * 0.24 * _ticking
+	if joints.has("hood_l"):
+		# Spread wide to threaten or to cheer, folded away to sleep.
+		var fold: float = {"calm": 0.55, "asleep": 1.15, "fainted": 1.05, "tired": 0.85, "weary": 0.75, "sulky": 0.80, "worried": 0.75, "hurt": 0.60, "scared": 0.95, "unimpressed": 0.70}.get(_rig.face.shown(), 0.30)
+		if _rig.act == "brace":
+			fold = -0.10
+		elif _rig.act in ["strike", "push"]:
+			# A fight is seen from the side, where a hood quite open is only a line.
+			fold = 0.55
+		_folded = lerpf(_folded, fold, minf(1.0, delta * 8.0))
+		for s in [-1.0, 1.0]:
+			joints["hood_l" if s < 0.0 else "hood_r"].rotation.y = s * (_folded + sin(clock * 1.9) * 0.05)
 	if joints.has("neck_0"):
 		_bend_neck(delta, out)
 	if joints.has("ring_0"):

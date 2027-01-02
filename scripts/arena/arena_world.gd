@@ -430,6 +430,32 @@ func make_shot(look: String) -> MeshInstance3D:
 			# Rings of sound, one behind the other.
 			for i in range(3):
 				b.torus(kind, _xf(Vector3(0, 0, -0.34 * i)), 0.50 - 0.13 * i, 0.055, 20, 6, Color(0.95, 0.74, 0.32).lightened(0.18 * i))
+		"rocket", "rockets":
+			# Nose first, with fire behind. The big one is the whole rack at once.
+			for i in range(1 if look == "rocket" else 7):
+				var at := Vector3.ZERO if look == "rocket" else _round(TAU * i / 7.0 * 2.0, 0.34 + 0.16 * (i % 3), 0.0) + Vector3(0, 0, -0.38 * (i % 4))
+				var along := Transform3D(Basis(Vector3.RIGHT, PI / 2), at)
+				var col: Color = [Color(0.86, 0.20, 0.17), Color(0.22, 0.48, 0.72), Color(0.95, 0.72, 0.22)][i % 3]
+				b.cylinder(kind, along, 0.11, 0.11, 0.48, 12, col)
+				b.cylinder(kind, along, 0.122, 0.122, 0.08, 12, Color(0.98, 0.93, 0.80))
+				b.cylinder(kind, along * _xf(Vector3(0, 0.34, 0)), 0.01, 0.155, 0.24, 12, Color(0.98, 0.93, 0.80))
+				b.rock(kind, _xf(at + Vector3(0, 0, -0.36)), Vector3(0.12, 0.12, 0.20), Color(1.0, 0.56, 0.14), i + 4, 0.15)
+				b.rock(kind, _xf(at + Vector3(0, 0, -0.54)), Vector3(0.07, 0.07, 0.17), Color(1.0, 0.84, 0.36), i + 6, 0.15)
+		"cracker":
+			# A string of firecrackers, already going off.
+			for i in range(5):
+				var at := Vector3(0.13 * (1.0 if i % 2 == 0 else -1.0), 0.10 * sin(i * 2.0), 0.30 - 0.19 * i)
+				b.cylinder(kind, Transform3D(Basis.from_euler(Vector3(0, 0, 0.9 if i % 2 == 0 else -0.9)), at), 0.075, 0.075, 0.30, 10, Color(0.86, 0.20, 0.17).lightened(0.14 * (i % 2)))
+			for i in range(8):
+				b.rock(kind, _xf(_round(TAU * i / 8.0, 0.36 + 0.10 * (i % 2), 0.0) + Vector3(0, 0, 0.16 * (i % 3) - 0.2)), Vector3.ONE * (0.055 + 0.02 * (i % 2)), Color(1.0, 0.82, 0.30), i, 0.15)
+		"bubbles":
+			for i in range(7):
+				b.rock(kind, _xf(_round(TAU * i / 7.0 * 2.0, 0.10 + 0.07 * (i % 3), 0.0) + Vector3(0, 0, 0.3 - 0.20 * i)), Vector3.ONE * (0.10 + 0.045 * (i % 3)), Color(0.66, 0.90, 1.0).lightened(0.18 * (i % 2)), 4, 0.0)
+		"suds":
+			# A wall of foam, with bubbles round it.
+			for i in range(26):
+				var at := _round(TAU * i / 26.0 * 5.0, 0.18 + 0.15 * (i % 5), 0.0) + Vector3(0, 0, 0.16 * (i % 3) - 0.16)
+				b.rock(kind, _xf(at), Vector3.ONE * (0.20 + 0.05 * (i % 3)), Color(0.90, 0.95, 0.98) if i % 4 != 3 else Color(0.60, 0.88, 1.0), 4, 0.0)
 		"page", "pages":
 			# One loose page, or a whole chapter.
 			for i in range(1 if look == "page" else 9):

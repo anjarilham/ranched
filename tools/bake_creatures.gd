@@ -21,6 +21,9 @@ const SHAPES := {
 	"tea_pot": preload("res://scripts/creatures/tea_pot_shape.gd"),
 	"treasure_chest": preload("res://scripts/creatures/treasure_chest_shape.gd"),
 	"grandfather_clock": preload("res://scripts/creatures/grandfather_clock_shape.gd"),
+	"fuse_ferret": preload("res://scripts/creatures/fuse_ferret_shape.gd"),
+	"reef_hood": preload("res://scripts/creatures/reef_hood_shape.gd"),
+	"tub_noodle": preload("res://scripts/creatures/tub_noodle_shape.gd"),
 }
 
 
