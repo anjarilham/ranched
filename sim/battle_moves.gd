@@ -45,6 +45,27 @@ const SETS := {
 		{"id": "water_jet", "name": "Water Jet", "band": "far", "kind": "shot", "cost": 21, "power": 9.0, "knock": 1.0, "windup": 0.40, "look": "water", "ailment": "slowed"},
 		{"id": "tide_wave", "name": "Tide Wave", "band": "far", "kind": "shot", "cost": 55, "power": 38.0, "knock": 3.0, "windup": 0.75, "look": "wave", "ailment": "slowed"},
 	],
+	# Keeps its distance and throws things. Helpless once you are upon it.
+	"Juggler Octopus": [
+		{"id": "ball_toss", "name": "Ball Toss", "band": "far", "kind": "shot", "cost": 18, "power": 9.0, "knock": 0.6, "windup": 0.35, "look": "ball"},
+		{"id": "curveball", "name": "Curveball", "band": "mid", "kind": "shot", "cost": 24, "power": 11.0, "knock": 1.8, "windup": 0.40, "look": "ball"},
+		{"id": "cartwheel", "name": "Cartwheel", "band": "mid", "kind": "rush", "cost": 22, "power": 10.0, "knock": 4.0, "windup": 0.35, "look": "spin"},
+		{"id": "grand_finale", "name": "Grand Finale", "band": "far", "kind": "shot", "cost": 55, "power": 38.0, "knock": 2.8, "windup": 0.75, "look": "balls", "ailment": "rattled"},
+	],
+	# A slow wall: something for every distance, and a house to land on you with.
+	"Cottage Crab": [
+		{"id": "claw_snap", "name": "Claw Snap", "band": "close", "kind": "strike", "cost": 15, "power": 9.0, "knock": 0.6, "windup": 0.30, "look": "bite"},
+		{"id": "scuttle_pinch", "name": "Scuttle Pinch", "band": "mid", "kind": "rush", "cost": 25, "power": 11.0, "knock": 0.3, "windup": 0.45, "look": "bite", "ailment": "rooted"},
+		{"id": "chimney_puff", "name": "Chimney Puff", "band": "far", "kind": "shot", "cost": 20, "power": 9.0, "knock": 0.6, "windup": 0.45, "look": "smoke"},
+		{"id": "house_drop", "name": "House Drop", "band": "mid", "kind": "leap", "cost": 55, "power": 37.0, "knock": 2.6, "windup": 0.70, "look": "slam", "ailment": "stunned"},
+	],
+	# A small storm: it has to drift near before it can let go.
+	"Grumble Cloud": [
+		{"id": "thunderclap", "name": "Thunderclap", "band": "close", "kind": "strike", "cost": 24, "power": 11.0, "knock": 3.0, "windup": 0.40, "look": "roar", "ailment": "rattled"},
+		{"id": "cold_shower", "name": "Cold Shower", "band": "mid", "kind": "shot", "cost": 20, "power": 9.0, "knock": 0.6, "windup": 0.40, "look": "water", "ailment": "slowed"},
+		{"id": "spark", "name": "Spark", "band": "mid", "kind": "shot", "cost": 24, "power": 11.5, "knock": 0.8, "windup": 0.35, "look": "bolt"},
+		{"id": "thunderbolt", "name": "Thunderbolt", "band": "mid", "kind": "shot", "cost": 55, "power": 38.0, "knock": 2.4, "windup": 0.75, "look": "thunder", "ailment": "stunned"},
+	],
 	"Moss": [
 		{"id": "tusk_hook", "name": "Tusk Hook", "band": "close", "kind": "strike", "cost": 16, "power": 9.5, "knock": 1.0, "windup": 0.35, "look": "horn"},
 		{"id": "moss_roll", "name": "Moss Roll", "band": "mid", "kind": "rush", "cost": 24, "power": 9.5, "knock": 0.8, "windup": 0.45, "look": "spin", "ailment": "rooted"},
@@ -74,7 +95,7 @@ const SETS := {
 }
 
 ## Where each kind of creature likes to fight.
-const FAVOURITE_BAND := {"Cragback": "close", "Embercrest": "mid", "Streamwyrm": "far", "Moss": "close", "Grit": "far", "Craglord": "close", "": "close"}
+const FAVOURITE_BAND := {"Cragback": "close", "Embercrest": "mid", "Streamwyrm": "far", "Juggler Octopus": "mid", "Cottage Crab": "close", "Grumble Cloud": "mid", "Moss": "close", "Grit": "far", "Craglord": "close", "": "close"}
 
 
 static func set_name(monster: MonsterData) -> String:

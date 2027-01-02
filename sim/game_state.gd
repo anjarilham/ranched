@@ -10,6 +10,8 @@ var selected_food: String = "plain"
 var active_monster_id: String = "bramble"
 var monsters: Dictionary = {}
 var monster_order: Array[String] = ["bramble", "cinder", "tidecoil"]
+## Ids of the creatures at the Creature Hall that have no home yet.
+var looking_for_home: Array[String] = ["juggler_octopus", "cottage_crab", "grumble_cloud"]
 var acted_this_week: Dictionary = {}
 # Maps monster_id -> {"action_id": String, "food_id": String, "food_cost": int, "used_fallback_food": bool, "station": String}
 var dispatched_this_week: Dictionary = {}
@@ -78,6 +80,24 @@ func select_monster(monster_id: String) -> bool:
 		return false
 	active_monster_id = monster_id
 	return true
+
+
+## Takes in a creature from the Creature Hall. It joins this week's work at once.
+func adopt(monster_id: String) -> Dictionary:
+	if not looking_for_home.has(monster_id):
+		return {"ok": false, "error": "No such creature is looking for a home."}
+	if coins < CreatureHall.ADOPT_COST:
+		return {"ok": false, "error": "You need %d coins." % CreatureHall.ADOPT_COST}
+	coins -= CreatureHall.ADOPT_COST
+	looking_for_home.erase(monster_id)
+	var m := CreatureHall.make(monster_id)
+	monsters[monster_id] = m
+	monster_order.append(monster_id)
+	active_monster_id = monster_id
+	history.push_front("%s moved in from the Creature Hall." % m.display_name)
+	if history.size() > 8:
+		history.resize(8)
+	return {"ok": true, "monster_id": monster_id, "coins": coins}
 
 
 func select_food(food_id: String) -> bool:

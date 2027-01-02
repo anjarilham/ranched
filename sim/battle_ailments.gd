@@ -28,6 +28,8 @@ const IMMUNE := {
 	"Ironhide": "stunned",
 	"Embercrest": "burning",
 	"Deep Focus": "rattled",
+	"Slippery": "slowed",
+	"Weightless": "rooted",
 	"Moss": "rooted",
 	"Grit": "burning",
 	"Craglord": "stunned",
@@ -37,6 +39,7 @@ const IMMUNE := {
 const SHAKES_OFF := {
 	"Quickfoot": {"slowed": 0.5, "rooted": 0.5},
 	"Windstride": {"slowed": 0.5},
+	"Homebody": {"": 0.6},
 	"Devoted": {"rattled": 0.5},
 	"Scholar": {"rattled": 0.7},
 	"Steady": {"": 0.75},

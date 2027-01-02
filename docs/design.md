@@ -28,11 +28,17 @@
 - **Cinder** (*Embercrest*): Lean rust-and-gold crested runner with a flaming tail plume. High Agility, mischievous.
 - **Tidecoil** (*Streamwyrm*): Coiled slate-blue scaled serpent who loves napping in the Rest Barn straw. High Wits, calm and observant.
 
+## Creatures at the Creature Hall
+Three more wait in Willowford for a home, 30 coins each. They move in at once and work like the others, so the ranch holds up to six. The week ends when all of them have acted.
+- **Pip** (*Juggler Octopus*): a showoff that never stops juggling. Quick and fairly sharp. Throws from mid range and afar, helpless up close.
+- **Hobb** (*Cottage Crab*): house-proud, tough and slow, with a move for every distance. Its signature is to jump and land on you, house and all.
+- **Drizzle** (*Grumble Cloud*): a tender grump. Strong and strong-willed, but soft. Thunder close and at mid range, nothing from afar.
+
 ---
 
 ## The City
 Willowford is a 3D town in the same look as the ranch. Visiting is free and does not use up the week.
-- **Open now:** Market Square (choose this week's food), Cup Arena (compare your creature with the next rival, and watch a practice fight), Creature Hall (your creatures so far), Ranch Road (home).
+- **Open now:** Market Square (choose this week's food), Cup Arena (compare your creature with the next rival, and watch a practice fight), Creature Hall (take in new creatures, which wait outside it, and see your own), Ranch Road (home).
 - **Closed for now:** Healer's Cottage, Carpenter, Old Library, Tavern.
 - **Cup weeks:** the city is shown at night, with lit windows and a full arena.
 
@@ -40,13 +46,13 @@ Willowford is a 3D town in the same look as the ranch. Visiting is free and does
 
 ## Fights
 Creatures roam the ring by themselves in real time, for about a minute. You shout orders, at most one every 3 seconds, and time slows briefly when your voice returns.
-- **Distance decides what:** every move works only close (under 3.5 m), at mid range or far (over 7 m). Each creature starts with 4 moves, and not every creature has a move for every distance. Bramble has nothing far, Tidecoil nothing close, Cinder something everywhere. Among the rivals, Moss has nothing far, Grit nothing close, and Craglord is dangerous anywhere.
+- **Distance decides what:** every move works only close (under 3.5 m), at mid range or far (over 7 m). Each creature starts with 4 moves, and not every creature has a move for every distance. Bramble has nothing far, Tidecoil nothing close, Cinder and Hobb something everywhere, Pip nothing close, and Drizzle nothing far. Among the rivals, Moss has nothing far, Grit nothing close, and Craglord is dangerous anywhere.
 - **Energy decides when:** it refills over time, slower while rushing. Every move costs some, even when it misses. Running dry leaves a creature winded and open.
 - **Orders:** get closer, take space, attack (the best move possible right now), save up. Each creature's signature move is worth saving for.
 - **Wits and Bond:** Wits decide whether an order is understood, Bond whether it is followed. From 10 Wits a creature can be told exactly which move to use; below that it chooses for itself.
 - **The fence:** being knocked into it hurts more, and there is no more space to take.
 - **Ailments:** some hits leave one behind: Slowed, Rooted (cannot walk, charge or dodge), Stunned, Burning, or Rattled (mishears orders and acts at random). They are rare: a small chance on a few small moves, a good chance on signature moves, one at a time, and a 5 second rest after each. Saving up shakes them off twice as fast.
-- **Nature and traits:** Bramble's Ironhide cannot be stunned, Cinder never burns, and Tidecoil's Deep Focus cannot be rattled and makes it keep to its own distance: it backs off briskly and wastes less energy on moves along the way. Quickfoot halves Slowed and Rooted. Traits earned on the ranch help too: Devoted and Scholar against Rattled, Steady against everything.
+- **Nature and traits:** Bramble's Ironhide cannot be stunned, Cinder never burns, and Tidecoil's Deep Focus cannot be rattled and makes it keep to its own distance: it backs off briskly and wastes less energy on moves along the way. Quickfoot halves Slowed and Rooted. Pip is too Slippery to be slowed, Drizzle is Weightless and cannot be rooted, and Hobb, a Homebody, shakes off everything sooner. Traits earned on the ranch help too: Devoted and Scholar against Rattled, Steady against everything.
 - **Stats:** Might is damage, Agility speed and dodging, Wits accuracy, Vigor health and energy, Guard less damage and knock-back, Will quicker recovery. Tired creatures start with less energy.
 - Practice fights have no prizes. Cup fights are not open yet.
 

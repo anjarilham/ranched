@@ -1,7 +1,7 @@
 extends SceneTree
 ## Opens the real game, visits the 3D city by day and on a cup night, and saves
 ## pictures. Needs a window. The parts are independent, so run them side by side:
-## godot --path . -s tests/capture_city.gd -- <folder> <day|menus|night|speed>
+## godot --path . -s tests/capture_city.gd -- <folder> <day|menus|hall|night|speed>
 
 var _main: Node
 var _dir := "user://city"
@@ -83,6 +83,61 @@ func _part_menus() -> void:
 		root.push_input(move, true)
 	_button(Vector2(940, 440), false)
 	_expect(_main.city._menu_place.is_empty() and _main.city._map._wanted_pan.x > 1.0, "dragging moves the view and opens no menu")
+
+
+## Taking in all three from the Creature Hall, and how the full ranch looks.
+func _part_hall() -> void:
+	_main.state.coins = 70
+	_press(KEY_T)
+	await _arrived()
+	await _save("hall_waiting")
+	_press(KEY_3)
+	await _seconds(1.2)
+	await _save("hall_menu")
+	for id in ["juggler_octopus", "cottage_crab"]:
+		_click("Adopt")
+		await _seconds(0.3)
+		_expect(_main.state.monster_order.has(id), "%s is taken in" % id)
+	_expect(_main.state.coins == 10 and _click("Adopt") == false, "without coins nobody else can be taken in")
+	_main.state.coins = 30
+	_press(KEY_3)
+	await _seconds(0.3)
+	_click("Adopt")
+	await _seconds(0.5)
+	_expect(_main.state.monster_order.size() == 6, "all three live on the ranch now")
+	await _save("hall_all_taken")
+	_press(KEY_ESCAPE)
+	await _seconds(0.3)
+	_press(KEY_ESCAPE)
+	await _seconds(2.6)
+	_expect(_main.creatures.size() == 6 and _main._is_any_busy(), "they walk in along the road")
+	await _save("ranch_walk_in")
+	await _seconds(6.5)
+	_expect(not _main._is_any_busy(), "and reach their places")
+	await _save("ranch_home")
+	for action in [KEY_5, KEY_6, KEY_7]:
+		var week: int = _main.state.week
+		for i in range(6):
+			_press(action)
+		_expect(_main.state.dispatched_count_this_week() == 6, "six can be sent at once")
+		if action == KEY_5:
+			await _seconds(1.3)
+			await _save("ranch_on_the_way")
+		_press(KEY_ENTER)
+		await _seconds(0.6)
+		_expect(_main.state.week == week + 1, "the week ends when all six are done")
+		_main.camera.set_view("whole", true)
+		await _seconds(0.2)
+		await _save("ranch_six_%s" % {KEY_5: "spar", KEY_6: "rest", KEY_7: "play"}[action])
+
+
+## Clicks the first usable button whose text starts like this.
+func _click(text: String) -> bool:
+	for btn in _main.city._menu.find_children("*", "Button", true, false):
+		if btn.text.begins_with(text) and not btn.disabled and not btn.is_queued_for_deletion():
+			btn.pressed.emit()
+			return true
+	return false
 
 
 func _part_night() -> void:

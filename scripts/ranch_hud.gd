@@ -41,6 +41,7 @@ var _fps_label: Label
 var _shuffle_btn: Button
 var _view_btns: Dictionary = {}
 var _monster_btns: Dictionary = {}
+var _monster_row: HBoxContainer
 var _food_btns: Dictionary = {}
 var _action_btns: Dictionary = {}
 var _action_sub_labels: Dictionary = {}
@@ -179,6 +180,7 @@ func refresh(state: GameState, view_name: String, shuffle_on: bool) -> void:
 
 	for key in _view_btns.keys():
 		_apply_toggle_style(_view_btns[key], key == view_name)
+	_add_monster_buttons(state)
 	for key in _monster_btns.keys():
 		var m_key := str(key)
 		var m_btn: Button = _monster_btns[key]
@@ -515,7 +517,7 @@ func _build_top_center_bar(root: Control) -> void:
 	_shuffle_btn.pressed.connect(func() -> void: shuffle_toggled.emit())
 	h.add_child(_shuffle_btn)
 
-	for pair in [["whole", "WHOLE"], ["left", "LEFT ANGLE"], ["right", "RIGHT ANGLE"]]:
+	for pair in [["whole", "WHOLE"], ["left", "LEFT"], ["right", "RIGHT"]]:
 		var btn := _button(pair[1], 13)
 		var v_id: String = pair[0]
 		btn.pressed.connect(func() -> void: view_requested.emit(v_id))
@@ -524,11 +526,23 @@ func _build_top_center_bar(root: Control) -> void:
 
 	h.add_child(VSeparator.new())
 
-	for mpair in [["bramble", "Bramble"], ["cinder", "Cinder"], ["tidecoil", "Tidecoil"]]:
-		var m_id: String = mpair[0]
-		var btn := _button(mpair[1], 15, m_id)
+	_monster_row = HBoxContainer.new()
+	_monster_row.add_theme_constant_override("separation", 6)
+	h.add_child(_monster_row)
+	# In the middle while it fits there, but never over the week board.
+	var place := func() -> void: panel.position.x = maxf(256.0, (root.size.x - panel.size.x) * 0.5)
+	panel.resized.connect(place)
+	root.resized.connect(func() -> void: place.call_deferred())
+
+
+## A button for each creature on the ranch, in the order they came.
+func _add_monster_buttons(state: GameState) -> void:
+	for m_id in state.monster_order:
+		if _monster_btns.has(m_id):
+			continue
+		var btn := _button((state.monsters[m_id] as MonsterData).display_name, 15, m_id)
 		btn.pressed.connect(func() -> void: monster_selected.emit(m_id))
-		h.add_child(btn)
+		_monster_row.add_child(btn)
 		_monster_btns[m_id] = btn
 
 

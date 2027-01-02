@@ -10,6 +10,7 @@ func _init() -> void:
 	_run_concurrent_week_tests()
 	_run_station_and_pair_tests()
 	_test_moods()
+	_test_adoption()
 	_run_soak_test()
 	print("SIM_TESTS_SUMMARY passed=%d failed=%d" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
@@ -270,6 +271,24 @@ func _run_soak_test() -> void:
 				return
 
 	_assert(true, "300-week randomized soak test preserved all invariants")
+
+
+func _test_adoption() -> void:
+	var rng := RandomNumberGenerator.new()
+	var state := GameState.create_default()
+	var first: String = state.looking_for_home[0]
+	_assert(not bool(state.adopt("bramble")["ok"]), "A creature you have cannot be adopted")
+	_assert(bool(state.adopt(first)["ok"]) and state.coins == 40 - CreatureHall.ADOPT_COST, "Adopting costs coins")
+	_assert(state.active_monster_id == first and state.monster_order.size() == 4 and not state.looking_for_home.has(first), "The newcomer joins the ranch")
+	_assert(not bool(state.adopt(first)["ok"]) and not bool(state.adopt(state.looking_for_home[0])["ok"]), "Not twice, and not without coins")
+	for id in state.monster_order:
+		_assert(state.week == 1, "The week waits for all four")
+		state.select_monster(id)
+		state.perform_week_action("play", rng)
+	_assert(state.week == 2, "The week ends when all four have acted")
+	for id in CreatureHall.RESIDENTS:
+		var m := CreatureHall.make(id)
+		_assert(SpeciesCatalog.SPECIES.has(m.species) and BattleMoves.SETS.has(m.species) and BattleMoves.FAVOURITE_BAND.has(m.species), "%s has stats and moves" % m.display_name)
 
 
 func _test_moods() -> void:

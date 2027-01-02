@@ -9,21 +9,35 @@ var hud: RanchHud
 var city: CityScreen
 var arena: ArenaScreen
 var creatures: Dictionary = {}
+## Taken in while the player was in the city; they walk in once the ranch shows again.
+var _newcomers: Array[String] = []
 
 var _capture_dir: String = ""
 var _capture_frames: int = 0
 var _fps_samples: Array[float] = []
 
 const STATION_SLOTS := {
-	"bramble": Vector3(-0.85, 0.0, 0.35),
-	"cinder": Vector3(0.85, 0.0, 0.35),
-	"tidecoil": Vector3(0.0, 0.0, -0.75),
+	"bramble": Vector3(-1.1, 0.0, 0.6),
+	"cinder": Vector3(1.1, 0.0, 0.6),
+	"tidecoil": Vector3(0.0, 0.0, -0.9),
+	"juggler_octopus": Vector3(-2.1, 0.0, -0.8),
+	"cottage_crab": Vector3(2.1, 0.0, -0.8),
+	"grumble_cloud": Vector3(0.0, 0.0, 2.1),
 }
 
 const BARN_STALLS := {
 	"bramble": "barn_left",
 	"tidecoil": "barn_middle",
 	"cinder": "barn_right",
+	"juggler_octopus": "barn_front_left",
+	"cottage_crab": "barn_front_right",
+	"grumble_cloud": "barn_front",
+}
+
+## Where each creature first stands on the ranch.
+const HOMES := {
+	"bramble": "bridge", "cinder": "pond", "tidecoil": "barn_middle",
+	"juggler_octopus": "pond_bank", "cottage_crab": "west_meadow", "grumble_cloud": "south_meadow",
 }
 
 
@@ -59,7 +73,8 @@ func _ready() -> void:
 	city = CityScreen.new()
 	add_child(city)
 	city.entered.connect(func() -> void: _set_ranch_shown(false))
-	city.left.connect(func() -> void: _set_ranch_shown(true))
+	city.left.connect(_on_city_left)
+	city.adopted.connect(_on_adopted)
 	city.food_selected.connect(_on_food_selected)
 	city.practice_requested.connect(_on_practice_requested)
 
@@ -111,20 +126,42 @@ func _setup_environment_and_lights() -> void:
 
 
 func _spawn_creatures() -> void:
-	var starts := {
-		"bramble": [ranch.stations["bridge"], false],
-		"cinder": [ranch.stations["pond"], false],
-		"tidecoil": [ranch.stations["barn_middle"], true],
-	}
 	for m_id in state.monster_order:
-		var m_data: MonsterData = state.monsters[m_id]
-		var rig := CreatureRig.new()
-		add_child(rig)
-		var start_info: Array = starts[m_id]
-		rig.setup(m_id, m_data.display_name, m_id, mats, start_info[0], start_info[1])
-		rig.activity_finished.connect(_on_creature_activity_finished)
-		creatures[m_id] = rig
-		rig.mood = m_data.mood()
+		_spawn_creature(m_id, ranch.stations[HOMES[m_id]], m_id == "tidecoil")
+
+
+func _spawn_creature(m_id: String, at: Vector3, sleeping: bool = false) -> CreatureRig:
+	var m_data: MonsterData = state.monsters[m_id]
+	var rig := CreatureRig.new()
+	add_child(rig)
+	rig.setup(m_id, m_data.display_name, m_id, mats, at, sleeping)
+	rig.activity_finished.connect(_on_creature_activity_finished)
+	rig.mood = m_data.mood()
+	creatures[m_id] = rig
+	return rig
+
+
+func _on_adopted(monster_id: String) -> void:
+	if bool(state.adopt(monster_id)["ok"]):
+		_newcomers.append(monster_id)
+
+
+## Newcomers come in by the long road, and have a look at the meadow.
+func _on_city_left() -> void:
+	for i in range(_newcomers.size()):
+		var m_id := _newcomers[i]
+		var road: Array[Vector3] = []
+		for p in RanchLayout.ROAD_IN:
+			road.append(RanchLayout.at(p[0], p[1]))
+		var rig := _spawn_creature(m_id, road[0] - Vector3(i * 2.6, 0, 0))
+		road.append(ranch.stations[HOMES[m_id]])
+		rig.send_to_activity(road, "play")
+	if not _newcomers.is_empty():
+		var names := _newcomers.map(func(id: String) -> String: return (state.monsters[id] as MonsterData).display_name)
+		hud.show_toast("%s moved in!" % ", ".join(names))
+	_newcomers.clear()
+	_sync_selected_creature()
+	_set_ranch_shown(true)
 
 
 func _sync_selected_creature() -> void:
@@ -215,7 +252,7 @@ func _on_creature_activity_finished(monster_id: String) -> void:
 		_show_feelings(monster_id, result)
 		var msg := str(result.get("log_entry", ""))
 		if bool(result.get("week_advanced", false)):
-			msg += "  —  All 3 done! Week %d begins." % state.week
+			msg += "  —  All %d done! Week %d begins." % [state.monster_order.size(), state.week]
 		hud.show_toast(msg)
 
 

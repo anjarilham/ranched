@@ -7,6 +7,7 @@ signal entered()
 signal left()
 signal food_selected(food_id: String)
 signal practice_requested()
+signal adopted(monster_id: String)
 
 const TITLE := Color(0.98, 0.92, 0.74)
 const PAPER := Color(0.88, 0.78, 0.57)
@@ -18,6 +19,8 @@ var _map_holder: Control
 var _map: CityWorld
 var _map_is_night := false
 var _signs: Dictionary = {}
+## Creatures without a home, waiting in front of the Creature Hall.
+var _waiting: Dictionary = {}
 var _header: Label
 var _coins: Label
 var _hint: PanelContainer
@@ -115,11 +118,13 @@ func _arrive() -> void:
 		for board in _signs.values():
 			(board as Control).queue_free()
 		_signs.clear()
+		_waiting.clear()
 		_map = CityWorld.new()
 		_map_is_night = night
 		add_child(_map)
 		_map.build(night)
 		_build_signs()
+		_seat_waiting()
 	_map.visible = true
 	_map.process_mode = Node.PROCESS_MODE_INHERIT
 	_map.camera.make_current()
@@ -127,6 +132,17 @@ func _arrive() -> void:
 	_refresh_frame()
 	_root.visible = true
 	entered.emit()
+
+
+func _seat_waiting() -> void:
+	for i in range(_state.looking_for_home.size()):
+		var id: String = _state.looking_for_home[i]
+		var rig := CreatureRig.new()
+		_map.add_child(rig)
+		rig.setup(id, CreatureHall.RESIDENTS[id]["display_name"], id, _map.mats, CityLayout.at(CityLayout.WAITING[id]))
+		rig.scale *= CityLayout.WAITING_SIZE
+		rig.mood = "happy" if id != "grumble_cloud" else "calm"
+		_waiting[id] = rig
 
 
 func _build_signs() -> void:
@@ -408,23 +424,64 @@ func _fill_arena(v: VBoxContainer) -> void:
 
 
 func _fill_hall(v: VBoxContainer) -> void:
-	v.add_child(_words("The keepers have your creatures in their book.", UiSkin.SOFT))
+	if not _state.looking_for_home.is_empty():
+		v.add_child(_words("Looking for a home:", UiSkin.GOLD, 18))
+	for id in _state.looking_for_home.duplicate():
+		_add_resident(v, id)
+	v.add_child(_words("Yours:", UiSkin.GOLD, 18))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 20)
+	v.add_child(grid)
 	for id in _state.monster_order:
 		var m: MonsterData = _state.monsters[id]
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
-		var face := TextureRect.new()
-		face.texture = UiSkin.icon(id)
-		face.custom_minimum_size = Vector2(40, 40)
-		face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		row.add_child(face)
-		var lines := VBoxContainer.new()
-		lines.add_theme_constant_override("separation", -3)
-		lines.add_child(_label(m.display_name, 18, UiSkin.GOLD))
-		lines.add_child(_label("%s, %s" % [m.species, m.personality.to_lower()], 15))
-		row.add_child(lines)
-		v.add_child(row)
-	v.add_child(_words("No new creatures are looking for a home yet.", UiSkin.SOFT, 15))
+		grid.add_child(_creature_row(id, m.display_name, [m.species, m.personality.to_lower()]))
+	if _state.looking_for_home.is_empty():
+		v.add_child(_words("No creatures are looking for a home now.", UiSkin.SOFT, 15))
+
+
+func _creature_row(id: String, title: String, about: Array) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	var face := TextureRect.new()
+	face.texture = UiSkin.icon(id)
+	face.custom_minimum_size = Vector2(40, 40)
+	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	row.add_child(face)
+	var lines := VBoxContainer.new()
+	lines.add_theme_constant_override("separation", -3)
+	lines.add_child(_label(title, 18, UiSkin.GOLD))
+	for line in about:
+		lines.add_child(_label(line, 15))
+	row.add_child(lines)
+	return row
+
+
+func _add_resident(v: VBoxContainer, id: String) -> void:
+	var who: Dictionary = CreatureHall.RESIDENTS[id]
+	var row := _creature_row(id, "%s the %s" % [who["display_name"], who["species"]], [who["note"]])
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(gap)
+	var can: bool = _state.coins >= CreatureHall.ADOPT_COST
+	var btn := Button.new()
+	btn.text = "Adopt, %d coins" % CreatureHall.ADOPT_COST
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.disabled = not can
+	btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	btn.custom_minimum_size = Vector2(150, 38)
+	btn.add_theme_font_size_override("font_size", 16)
+	UiSkin.dress(btn, UiSkin.PICKED if can else UiSkin.PLAIN, can)
+	btn.modulate = Color.WHITE if can else Color(0.62, 0.60, 0.58)
+	btn.pressed.connect(func() -> void:
+		adopted.emit(id)
+		_waiting[id].queue_free()
+		_waiting.erase(id)
+		_refresh_frame()
+		open_place("hall")
+		_say("%s is on the way to your ranch!" % who["display_name"]))
+	row.add_child(btn)
+	v.add_child(row)
 
 
 # ------------------------------------------------------------------ the trip

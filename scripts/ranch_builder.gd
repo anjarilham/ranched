@@ -315,8 +315,13 @@ func _barn_xf() -> Transform3D:
 func _build_rest_barn() -> void:
 	var barn := _barn_xf()
 	var size := RanchLayout.BARN_SCALE
-	# Resting creatures take the west stall; the middle one has its regular sleeper.
+	# A stall each for the first three; the others lie down in front.
 	stations["barn"] = barn * Vector3(-2.75, 0.0, 1.85)
+	stations["barn_left"] = stations["barn"]
+	stations["barn_right"] = barn * Vector3(2.75, 0.0, 1.85)
+	stations["barn_front_left"] = barn * Vector3(-1.5, 0.0, 3.5)
+	stations["barn_front"] = barn * Vector3(0.0, 0.0, 4.1)
+	stations["barn_front_right"] = barn * Vector3(1.5, 0.0, 3.5)
 	stations["barn_middle"] = barn * Vector3(0.0, 0.0, 1.85)
 
 	# Straw-littered floor, back wall and side walls.

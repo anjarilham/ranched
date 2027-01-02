@@ -385,7 +385,7 @@ func trail(p: Vector3, tint: Color, glowing: bool) -> void:
 
 ## Something thrown or spat. The fight moves it.
 func make_shot(look: String) -> MeshInstance3D:
-	var kind := "glow" if look == "ember" else "flat"
+	var kind := "glow" if look in ["ember", "bolt", "thunder"] else "flat"
 	var b := MeshBatch.new()
 	match look:
 		"wave":
@@ -401,6 +401,29 @@ func make_shot(look: String) -> MeshInstance3D:
 		"ember":
 			b.rock(kind, Transform3D.IDENTITY, Vector3.ONE * 0.26, Color(1.0, 0.56, 0.14), 4, 0.15)
 			b.rock(kind, _xf(Vector3(0, 0, -0.28)), Vector3(0.16, 0.16, 0.30), Color(1.0, 0.82, 0.36), 6, 0.15)
+		"ball", "balls":
+			for i in range(1 if look == "ball" else 6):
+				var at := Vector3.ZERO if look == "ball" else _round(TAU * i / 6.0, 0.62, 0.22 * (i % 2)) + Vector3(0, 0, -0.1 * i)
+				b.rock(kind, _xf(at), Vector3.ONE * 0.27, [Color(1.0, 0.78, 0.26), Color(0.30, 0.82, 0.74), Color(1.0, 0.42, 0.36)][i % 3], 4, 0.0)
+				b.cylinder(kind, _xf(at), 0.285, 0.285, 0.08, 14, Color(1.0, 0.96, 0.86))
+		"smoke":
+			for i in range(6):
+				b.rock(kind, _xf(_round(TAU * i / 6.0, 0.24, 0.10 * (i % 3)) + Vector3(0, 0, -0.22 * (i % 3))), Vector3.ONE * (0.24 + 0.05 * (i % 3)), Color(0.74, 0.71, 0.74).lightened(0.10 * (i % 3)), i, 0.10)
+		"bolt", "thunder":
+			# A zigzag: flat on its way across, upright when it falls.
+			var long := 0.34 if look == "bolt" else 1.15
+			var thick := 0.13 if look == "bolt" else 0.30
+			for i in range(4):
+				var from := Vector3(0.5 * long * (1.0 if i % 2 == 0 else -1.0) * 0.7, 0, -i * long)
+				var to := Vector3(-from.x, 0, -(i + 1.0) * long)
+				if look == "thunder":
+					from = Vector3(from.x, -from.z, 0)
+					to = Vector3(to.x, -to.z, 0)
+				var along := (to - from).normalized()
+				var side := along.cross(Vector3.UP if look == "bolt" else Vector3.BACK).normalized()
+				for layer in [[1.0, Color(1.0, 0.74, 0.16)], [0.55, Color(1.0, 0.95, 0.62)]]:
+					var w: float = thick * layer[0] * (0.55 + i * 0.22)
+					b.box(kind, Transform3D(Basis(side, along, side.cross(along)), (from + to) * 0.5 + Vector3(0, 0.02, 0.02) * (2.0 - layer[0])), Vector3(w, from.distance_to(to) + w * 0.6, w * (1.0 if layer[0] == 1.0 else 2.1)), layer[1])
 		_:
 			b.rock(kind, Transform3D.IDENTITY, Vector3(0.36, 0.30, 0.34), Color(0.56, 0.52, 0.46), 5, 0.22)
 			b.rock(kind, _xf(Vector3(0.38, -0.18, -0.30)), Vector3.ONE * 0.15, Color(0.50, 0.46, 0.40), 8, 0.22)

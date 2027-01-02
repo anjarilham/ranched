@@ -90,6 +90,9 @@ const PATHS := [
 	[1.4, [[-80, 250], [60, 268], [170, 262], [200, 300]]],
 ]
 
+## How a newcomer walks in from the city: along the long road, then to its home.
+const ROAD_IN := [[-80, 528], [40, 470], [120, 432], [200, 400]]
+
 # Bare earth: centre pixel, then half width and half height in pixels.
 const DIRT_PATCHES := [
 	[[754, 206], 100, 50],
@@ -109,7 +112,10 @@ const PONDS := [
 const STATION_PIXELS := {
 	"bridge": [580, 378],
 	"pond": [455, 452],
-	"meadow": [470, 418],
+	"meadow": [455, 420],
+	"pond_bank": [375, 444],
+	"west_meadow": [340, 400],
+	"south_meadow": [470, 560],
 	"might": [752, 218],
 	"agility": [986, 214],
 	"sparring": [888, 322],

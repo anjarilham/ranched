@@ -23,6 +23,10 @@ const PLACES := {
 	"tavern": {"name": "Tavern", "open": false, "scale": 1.1, "spot": Vector2(508, 672), "box": Vector3(3.5, 3.5, 2.3), "sign": Vector2(508, 696)},
 }
 
+## Where creatures without a home wait, in front of the Creature Hall.
+const WAITING := {"juggler_octopus": Vector2(862, 496), "cottage_crab": Vector2(938, 516), "grumble_cloud": Vector2(1146, 530)}
+const WAITING_SIZE := 0.75
+
 const RIVER := [[276, -120], [300, -20], [366, 110], [350, 250], [376, 400], [354, 534], [404, 660], [396, 760], [420, 900]]
 ## Where the road from the gate crosses the water.
 const BRIDGE := [Vector2(302, 556), Vector2(408, 507)]

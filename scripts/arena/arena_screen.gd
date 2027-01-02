@@ -11,7 +11,7 @@ signal again_requested()
 signal finished(battle: Battle)
 
 const CREAM := Color(0.98, 0.92, 0.74)
-const TRAILS := {"cinder": [Color(1.0, 0.50, 0.12), true], "tidecoil": [Color(0.62, 0.84, 0.90), false]}
+const TRAILS := {"cinder": [Color(1.0, 0.50, 0.12), true], "tidecoil": [Color(0.62, 0.84, 0.90), false], "grumble_cloud": [Color(0.62, 0.80, 0.98), false]}
 const ORDERS := [["closer", "Q", "Get closer"], ["space", "W", "Take space"], ["attack", "E", "Attack"], ["save", "R", "Save up"]]
 const ORDER_KEYS := {KEY_Q: "closer", KEY_W: "space", KEY_E: "attack", KEY_R: "save"}
 const BAND_NAMES := {"close": "Close", "mid": "Mid", "far": "Far"}
@@ -350,9 +350,16 @@ func _show_shots() -> void:
 		var high := 0.0 if look == "wave" else 0.95 + sin(t * PI) * (1.9 if look == "rock" else 0.35)
 		node.position = Vector3(at.x, high, at.y)
 		node.rotation.y = atan2(way.x, way.y)
-		if look == "rock":
+		if look in ["rock", "ball", "balls"]:
 			node.rotation.x = t * 9.0
-		if look != "wave":
+		if look == "thunder":
+			# Falls out of the sky onto where the other one stood, and stands there a moment.
+			node.position = Vector3(s["to"].x, lerpf(6.0, 0.0, minf(1.0, t / 0.4)), s["to"].y)
+		elif look == "smoke":
+			node.scale = Vector3.ONE * lerpf(0.5, 1.3, t)
+		elif look == "balls":
+			node.scale = Vector3.ONE * lerpf(0.7, 1.25, t)
+		elif look != "wave":
 			node.scale = Vector3.ONE * clampf(float(s["move"]["power"]) / 11.0, 0.8, 2.6)
 		else:
 			node.scale = Vector3.ONE * smoothstep(0.0, 0.25, t) * 1.15
@@ -360,6 +367,10 @@ func _show_shots() -> void:
 			match look:
 				"ember":
 					world.trail(node.position - Vector3(0, 0.6, 0), Color(1.0, 0.50, 0.12), true)
+				"bolt", "thunder":
+					world.trail(node.position, Color(1.0, 0.86, 0.34), true)
+				"smoke":
+					world.trail(node.position - Vector3(0, 0.3, 0), Color(0.78, 0.76, 0.78), false)
 				"water", "wave":
 					world.trail(node.position - Vector3(0, 0.5, 0), Color(0.62, 0.84, 0.90), false)
 
@@ -385,7 +396,7 @@ func _show_event(e: Dictionary) -> void:
 				_film("leap", _fighter(who), 0.9)
 			elif e["move"]["kind"] == "rush":
 				_film("chase", _fighter(who), 0.8)
-			elif e["move"]["look"] == "wave":
+			elif e["move"]["look"] in ["wave", "balls", "thunder"]:
 				_film("crane", null, 1.2)
 		"hit":
 			_show_hit(e)
