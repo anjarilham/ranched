@@ -16,6 +16,8 @@ var arrivals: int = 0
 var gifts: Array[Dictionary] = []
 ## Retired creatures, the latest last: {"id", "name", "species", "weeks", "generation"}.
 var remembered: Array[Dictionary] = []
+## Fingerprints of the files that have already given their creature: see Waking.
+var woken: Array[String] = []
 var acted_this_week: Dictionary = {}
 # Maps monster_id -> {"action_id": String, "food_id": String, "food_cost": int, "used_fallback_food": bool, "station": String}
 var dispatched_this_week: Dictionary = {}
@@ -127,15 +129,47 @@ func creature_price() -> int:
 func buy_creature(species: String) -> Dictionary:
 	if not Lab.STOCK.has(species):
 		return {"ok": false, "error": "The Lab does not make those."}
-	if monster_order.size() >= Lab.MAX_CREATURES:
-		return {"ok": false, "error": "Your ranch is full."}
 	var price := creature_price()
-	if coins < price:
-		return {"ok": false, "error": "You need %d coins." % price}
+	var trouble := _cannot_take_in(price)
+	if trouble != "":
+		return {"ok": false, "error": trouble}
+	var who := Lab.name_for(species, _names_here(), remembered.map(func(r: Dictionary) -> String: return r["name"]))
+	var m := MonsterData.create({"species": species, "display_name": who[0], "personality": who[1], "bond": 28})
+	return _move_in(m, price)
+
+
+## Why the sleeper in this file (from Waking.read) cannot be woken now, or "".
+func waking_trouble(found: Dictionary) -> String:
+	if woken.has(found["print"]):
+		return "This file has already given its creature to your ranch."
+	return _cannot_take_in(Waking.PRICE)
+
+
+## Wakes the creature that sleeps in a file. Each file does this once per ranch.
+func wake_creature(found: Dictionary) -> Dictionary:
+	var trouble := waking_trouble(found)
+	if trouble != "":
+		return {"ok": false, "error": trouble}
+	woken.append(found["print"])
+	var who := Waking.sleeper(found["kind"], found["print"])
+	var change := _move_in(Waking.wake(who, _names_here()), Waking.PRICE)
+	change["about"] = Waking.describe(who)
+	return change
+
+
+func _names_here() -> Array:
+	return monsters.values().map(func(m: MonsterData) -> String: return m.display_name)
+
+
+func _cannot_take_in(price: int) -> String:
+	if monster_order.size() >= Lab.MAX_CREATURES:
+		return "Your ranch is full."
+	return "You need %d coins." % price if coins < price else ""
+
+
+func _move_in(m: MonsterData, price: int) -> Dictionary:
 	coins -= price
 	arrivals += 1
-	var who := Lab.name_for(species, monsters.values().map(func(m: MonsterData) -> String: return m.display_name), remembered.map(func(r: Dictionary) -> String: return r["name"]))
-	var m := MonsterData.create({"species": species, "display_name": who[0], "personality": who[1], "bond": 28})
 	m.id = "%s_%d" % [m.body(), arrivals]
 	var gift: Dictionary = {} if gifts.is_empty() else gifts.pop_front()
 	if not gift.is_empty():

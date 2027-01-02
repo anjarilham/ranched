@@ -11,6 +11,7 @@ func _init() -> void:
 	_run_station_and_pair_tests()
 	_test_moods()
 	_test_lab()
+	_test_waking()
 	_test_retirement()
 	_run_soak_test()
 	print("SIM_TESTS_SUMMARY passed=%d failed=%d" % [_passed, _failed])
@@ -298,6 +299,74 @@ func _test_lab() -> void:
 	for species in Lab.STOCK:
 		_assert(SpeciesCatalog.SPECIES.has(species) and SpeciesCatalog.SPECIES[species].has("body") and BattleMoves.SETS.has(species) and BattleMoves.FAVOURITE_BAND.has(species), "%s has stats, a body and moves" % species)
 		_assert(Lab.STOCK[species]["names"].size() >= Lab.MAX_CREATURES, "%s has names enough" % species)
+
+
+func _test_waking() -> void:
+	var folder := "user://waking_test"
+	DirAccess.make_dir_recursive_absolute(folder)
+	var put := func(title: String, bytes: PackedByteArray) -> String:
+		var file := FileAccess.open(folder.path_join(title), FileAccess.WRITE)
+		file.store_buffer(bytes)
+		file.close()
+		return folder.path_join(title)
+	var song := Waking.read(put.call("Song.MP3", "la la la".to_utf8_buffer()))
+	_assert(song["ok"] and song["kind"] == "music" and song["name"] == "Song.MP3", "A file is read, and its kind known")
+	_assert(FileAccess.get_file_as_string(folder + "/Song.MP3") == "la la la", "and left as it was")
+	var copy := Waking.read(put.call("copy.mp3", "la la la".to_utf8_buffer()))
+	_assert(copy["print"] == song["print"] and Waking.sleeper("music", copy["print"]) == Waking.sleeper("music", song["print"]), "The same contents give the same creature")
+	_assert(Waking.read(put.call("other.mp3", "la la lo".to_utf8_buffer()))["print"] != song["print"], "Other contents do not")
+	# These must never change by accident: players count on their files.
+	_assert(song["print"] == "595767fe11c347d252f61a07b9e4aa76", "The fingerprint is the same on every computer: %s" % song["print"])
+	_assert(Waking.sleeper("music", song["print"]) == {"species": "Cottage Crab", "mixed_with": "", "name": "Amber", "nature": "Dreams of Numbers", "swaps": [["agility", "might"], ["guard", "vigor"]]}, "and so is the creature: %s" % JSON.stringify(Waking.sleeper("music", song["print"])))
+	var large := PackedByteArray()
+	large.resize(Waking.SLICE * 3 + 5000)
+	var first := Waking.read(put.call("large.bin", large))
+	large[large.size() - 3] = 7
+	var second := Waking.read(put.call("large.bin", large))
+	_assert(first["ok"] and first["kind"] == "other" and first["print"] != second["print"], "A change at the end of a large file is noticed")
+	for bad in [put.call("empty.txt", PackedByteArray()), folder, folder + "/not_there.txt"]:
+		var answer := Waking.read(bad)
+		_assert(not answer["ok"] and answer["error"] != "", "%s cannot be woken: %s" % [bad, answer.get("error", "")])
+	for file in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder.path_join(file))
+	DirAccess.remove_absolute(folder)
+
+	# Many files of every kind.
+	var looks := {}
+	for kind in Waking.KINDS:
+		var of_species := {}
+		for i in range(600):
+			var who := Waking.sleeper(kind, "%x" % i)
+			of_species[who["species"]] = of_species.get(who["species"], 0) + 1
+			looks[who["species"] + who["mixed_with"]] = true
+			var m := Waking.wake(who, [])
+			var plain := MonsterData.create({"species": who["species"]})
+			var fair := m.wits == plain.wits and m.traits == plain.traits and m.might + m.agility == plain.might + plain.agility and m.vigor + m.guard_stat + m.will_stat == plain.vigor + plain.guard_stat + plain.will_stat
+			if not fair or mini(m.might, m.agility) < mini(4, mini(plain.might, plain.agility)) or m.max_lifespan_weeks != plain.max_lifespan_weeks or m.mixed_with == m.body():
+				_assert(false, "No file gives a stronger creature: %s" % str(who))
+		var most: int = of_species[Waking.KINDS[kind]["species"]]
+		_assert(most > 300 and most < 420 and of_species.size() == Lab.STOCK.size(), "A %s leans towards its species, with surprises: %s" % [kind, str(of_species)])
+	_assert(looks.size() == 12, "There are twelve looks: %d" % looks.size())
+	for body in SpeciesCatalog.PARTS:
+		var facts: Dictionary = CreatureRig.SCULPTED[body].get_script_constant_map()
+		_assert(facts.has("PALETTE") and facts.has("PLAN") and facts.has("GIFT"), "%s can be mixed" % body)
+	for species in Lab.STOCK:
+		for who in Lab.STOCK[species]["names"]:
+			_assert(not Waking.NAMES.has(who[0]), "%s is not also a name for the woken" % who[0])
+
+	var state := GameState.create_default()
+	_assert(not state.wake_creature(song)["ok"] and state.woken.is_empty(), "Waking costs more than the first coins")
+	state.coins = 200
+	state.gifts.append({"from": "Old Moss", "stats": {"might": 9}, "bond": 12, "trait": "Devoted", "generation": 2})
+	var woken := state.wake_creature(song)
+	var m: MonsterData = state.monsters[woken["monster_id"]]
+	_assert(woken["ok"] and state.coins == 150 and state.active_monster_id == m.id and m.traits.has("Devoted") and m.generation == 2, "A woken creature moves in, and gets the waiting gift")
+	_assert(not state.wake_creature(copy)["ok"] and state.coins == 150, "A file works once on a ranch, whatever it is called")
+	var twin := Waking.wake(Waking.sleeper("music", song["print"]), [m.display_name])
+	_assert(twin.display_name != m.display_name, "Two on one ranch never share a name")
+	state.wake_creature({"kind": "other", "print": "a"})
+	state.wake_creature({"kind": "other", "print": "b"})
+	_assert(state.monster_order.size() == 6 and not state.wake_creature({"kind": "other", "print": "c"})["ok"] and state.woken.size() == 3, "A full ranch wakes nobody, and the file is not used up")
 
 
 func _test_retirement() -> void:

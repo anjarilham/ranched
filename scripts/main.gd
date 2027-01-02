@@ -76,6 +76,8 @@ func _ready() -> void:
 	city.entered.connect(func() -> void: _set_ranch_shown(false))
 	city.left.connect(_on_city_left)
 	city.creature_bought.connect(_on_creature_bought)
+	city.waking.wake_requested.connect(_on_wake_requested)
+	get_window().files_dropped.connect(_on_files_dropped)
 	city.food_selected.connect(_on_food_selected)
 	city.practice_requested.connect(_on_practice_requested)
 
@@ -206,6 +208,7 @@ func _home_of(m_id: String) -> String:
 func _spawn_creature(m_id: String, at: Vector3, sleeping: bool = false) -> CreatureRig:
 	var m_data: MonsterData = state.monsters[m_id]
 	var rig := CreatureRig.new()
+	rig.mixed_with = m_data.mixed_with
 	add_child(rig)
 	rig.setup(m_id, m_data.display_name, m_data.body(), mats, at, sleeping)
 	rig.activity_finished.connect(_on_creature_activity_finished)
@@ -281,6 +284,27 @@ func _on_creature_bought(species: String) -> void:
 	if bool(deal["ok"]):
 		_newcomers.append(deal["monster_id"])
 		_save()
+
+
+func _on_wake_requested(found: Dictionary) -> void:
+	var change := state.wake_creature(found)
+	if bool(change["ok"]):
+		_newcomers.append(change["monster_id"])
+		_save()
+		city.waking.show_creature(state.monsters[change["monster_id"]], change)
+
+
+## A file dropped anywhere in the game is taken to the Lab.
+func _on_files_dropped(files: PackedStringArray) -> void:
+	if files.is_empty() or title.visible or farewell.visible or arena.is_open():
+		return
+	if city.is_open():
+		city.bring(files[0])
+	elif _is_any_busy():
+		hud.show_toast("Wait until the creatures finish walking, then bring your file again.")
+	else:
+		city.bring(files[0])
+		_on_city_requested("lab")
 
 
 func _on_city_left() -> void:

@@ -155,7 +155,9 @@ func _set_stage(at_night: bool) -> void:
 	foe = ArenaFighter.new()
 	world.add_child(mine)
 	world.add_child(foe)
-	mine.setup(CreatureRig.new(), _kind, world.mats)
+	var body := CreatureRig.new()
+	body.mixed_with = battle.fighters[0].data.mixed_with
+	mine.setup(body, _kind, world.mats)
 	foe.setup(RivalRig.new(), battle.fighters[1].data.display_name, world.mats)
 	world.finish()
 	mine.position = Vector3(-ArenaWorld.RING + 0.4, 0, 0)

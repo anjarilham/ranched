@@ -6,6 +6,8 @@ var display_name: String = ""
 var species: String = ""
 var personality: String = ""
 var home_zone: String = "bridge"
+## The body whose colours and part it wears, or "" when it looks like its species.
+var mixed_with: String = ""
 
 # Core 6 combat & raising stats
 var might: int = 10
@@ -46,6 +48,7 @@ static func create(config: Dictionary) -> MonsterData:
 	m.species = str(config.get("species", "Beast"))
 	m.personality = str(config.get("personality", "Curious"))
 	m.home_zone = str(config.get("home_zone", "bridge"))
+	m.mixed_with = str(config.get("mixed_with", ""))
 
 	var profile := SpeciesCatalog.get_profile(m.species)
 	var base_stats: Dictionary = profile.get("base_stats", {})
@@ -93,6 +96,14 @@ static func create(config: Dictionary) -> MonsterData:
 ## The name of its body in CreatureRig, and of its icon.
 func body() -> String:
 	return str(SpeciesCatalog.get_profile(species).get("body", ""))
+
+
+## What is special about its looks, or "".
+func look() -> String:
+	for species_name in SpeciesCatalog.SPECIES:
+		if mixed_with != "" and SpeciesCatalog.SPECIES[species_name].get("body", "") == mixed_with:
+			return "in the colours of a %s, with its %s" % [species_name, SpeciesCatalog.PARTS.get(mixed_with, "looks")]
+	return ""
 
 
 func favorite_food_id() -> String:
@@ -303,6 +314,7 @@ func to_dict() -> Dictionary:
 		"species": species,
 		"personality": personality,
 		"home_zone": home_zone,
+		"mixed_with": mixed_with,
 		"might": might,
 		"agility": agility,
 		"wits": wits,

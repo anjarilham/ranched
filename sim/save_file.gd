@@ -19,6 +19,7 @@ static func pack(state: GameState) -> Dictionary:
 	data["remembered"] = state.remembered.duplicate(true)
 	data["gifts"] = state.gifts.duplicate(true)
 	data["arrivals"] = state.arrivals
+	data["woken"] = Array(state.woken)
 	for id in state.monsters:
 		data["monsters"][id] = (state.monsters[id] as MonsterData).to_dict()
 	# Whoever is still on the way to its work has not done it yet: it stays home,
@@ -48,6 +49,8 @@ static func unpack(data: Dictionary) -> GameState:
 	state.history.assign(data["history"])
 	# Saves from before there were retirement and the Lab have none of these.
 	state.arrivals = int(data.get("arrivals", 0))
+	for fingerprint in data.get("woken", []):
+		state.woken.append(str(fingerprint))
 	for gift in data.get("gifts", []):
 		state.gifts.append(Retirement.gift_from(gift))
 	for r in data.get("remembered", []):

@@ -37,6 +37,17 @@ Three species are only found there at first:
 
 ---
 
+### Waking creatures from files
+In the Lab's back room a creature can be woken from any file on the computer, for 50 coins. Drop a file on the game window, or choose one.
+- **The kind of file leans towards a species**, about 6 times in 10: music to the Juggler Octopus, pictures to Embercrest, documents to the Cottage Crab, programs to Cragback, videos to Streamwyrm, everything else to the Grumble Cloud.
+- **Its contents decide the rest:** species, name, nature, two small swaps between stats, and its looks. An octopus, crab or cloud may wear the colours and part of another, which the Lab does not sell: twelve looks so far, more once the first three creatures can be mixed too.
+- **Fair:** the same file gives the same creature on every computer, and works once per ranch. None gives a stronger one. Wits are never swapped, because they decide whether a creature can be told its moves.
+- **Private:** files are only read, never changed or sent anywhere. Only a fingerprint is saved, not the file's name.
+- Until the roster is final, a file may give something else after an update. Creatures already on the ranch never change.
+- Ideas for later: a picture gives its own colours, and a few special files hide something rare.
+
+---
+
 ## Old age
 A creature is a Whelp, then in its Prime, a Veteran and at last an Elder, over 44 to 56 weeks. Overwork and burnout shorten its life. Elders learn slowly but understand orders best. Whelps are smaller, and elders walk slowly.
 - **Retiring:** an elder can be retired whenever you like. After its last week it says farewell: it walks out along the road to live in peace in the hills, and nobody dies.
@@ -53,9 +64,9 @@ One ranch, saved by itself after every finished activity, new creature and pract
 
 ## The City
 Willowford is a 3D town in the same look as the ranch. Visiting is free and does not use up the week.
-- **Open now:** Market Square (choose this week's food), Cup Arena (compare your creature with the next rival, and watch a practice fight), Creature Hall (see your own creatures and remember the retired), The Lab (buy new creatures), Ranch Road (home).
+- **Open now:** Market Square (choose this week's food), Cup Arena (compare your creature with the next rival, and watch a practice fight), Creature Hall (see your own creatures and remember the retired), The Lab (buy new creatures, or wake one from a file), Ranch Road (home).
 - **Closed for now:** Healer's Cottage, Carpenter, Tavern.
-- **Next in the Lab:** waking a creature from any file on your computer. The type of file leans towards a species, and its contents decide the rest. The same file always gives the same creature, none gives a stronger one, and each works once per ranch and costs coins. Files are only read, never changed or sent anywhere. Until the roster is final, a file may give something else after an update; creatures already on the ranch never change. Combining comes to the Lab after that.
+- **Next in the Lab:** combining two creatures.
 - **Cup weeks:** the city is shown at night, with lit windows and a full arena.
 
 ---

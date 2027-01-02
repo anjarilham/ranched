@@ -21,6 +21,10 @@ var _map_is_night := false
 var _signs: Dictionary = {}
 ## Opened by itself on arrival.
 var _first_place := ""
+## The back room of the Lab.
+var waking: WakingScreen
+## A file to wake once the city is reached.
+var _brought := ""
 var _header: Label
 var _coins: Label
 var _hint: PanelContainer
@@ -59,6 +63,10 @@ func _ready() -> void:
 	_trip.visible = false
 	_trip.draw.connect(_draw_trip)
 	add_child(_trip)
+
+	waking = WakingScreen.new()
+	waking.closed.connect(_on_waking_closed)
+	add_child(waking)
 
 
 func is_open() -> bool:
@@ -100,6 +108,33 @@ func step_aside(aside: bool) -> void:
 	_map.process_mode = Node.PROCESS_MODE_DISABLED if aside else Node.PROCESS_MODE_INHERIT
 	if not aside:
 		_map.camera.make_current()
+
+
+## A file for the Lab, straight to the room where it is woken.
+func bring(path: String) -> void:
+	if waking.visible:
+		waking.take(path)
+	elif not visible or (_trip.visible and not _trip_home):
+		_brought = path
+	elif not _trip.visible:
+		_open_waking(path)
+
+
+func _open_waking(path: String = "") -> void:
+	_close_menu()
+	_root.visible = false
+	_map.visible = false
+	_map.process_mode = Node.PROCESS_MODE_DISABLED
+	waking.open(_state, path)
+
+
+func _on_waking_closed() -> void:
+	_map.visible = true
+	_map.process_mode = Node.PROCESS_MODE_INHERIT
+	_map.camera.make_current()
+	_root.visible = true
+	_refresh_frame()
+	open_place("lab")
 
 
 func open_place(id: String) -> void:
@@ -444,7 +479,7 @@ func _fill_hall(v: VBoxContainer) -> void:
 	v.add_child(grid)
 	for id in _state.monster_order:
 		var m: MonsterData = _state.monsters[id]
-		grid.add_child(_creature_row(m.species, m.display_name, [m.species, m.personality.to_lower()]))
+		grid.add_child(_creature_row(m.species, m.display_name, [m.species + (" in new colours" if m.mixed_with != "" else ""), m.personality.to_lower()]))
 	v.add_child(_words("Remembered:", UiSkin.GOLD, 18))
 	if _state.remembered.is_empty():
 		v.add_child(_words("Nobody has retired yet. Those who do are honoured here.", UiSkin.SOFT, 15))
@@ -488,6 +523,15 @@ func _fill_lab(v: VBoxContainer) -> void:
 		btn.pressed.connect(_buy.bind(species))
 		row.add_child(btn)
 		v.add_child(row)
+	var back_room := Button.new()
+	back_room.text = "Wake a creature from a file"
+	back_room.focus_mode = Control.FOCUS_NONE
+	back_room.custom_minimum_size = Vector2(0, 42)
+	back_room.add_theme_font_override("font", UiSkin.BOLD)
+	back_room.add_theme_font_size_override("font_size", 18)
+	UiSkin.dress(back_room, UiSkin.PICKED, true)
+	back_room.pressed.connect(_open_waking)
+	v.add_child(back_room)
 	if not _state.gifts.is_empty():
 		var gift: Dictionary = _state.gifts[0]
 		v.add_child(_words("The gift of %s waits for the next one: %s." % [gift["from"], Retirement.describe(gift)], UiSkin.GOLD))
@@ -550,6 +594,10 @@ func _end_trip() -> void:
 	_trip.visible = false
 	if _trip_home:
 		visible = false
+	elif _brought != "":
+		var path := _brought
+		_brought = ""
+		_open_waking(path)
 	elif _first_place != "":
 		open_place(_first_place)
 

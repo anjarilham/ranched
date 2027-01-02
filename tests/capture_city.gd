@@ -1,7 +1,7 @@
 extends SceneTree
 ## Opens the real game, visits the 3D city by day and on a cup night, and saves
 ## pictures. Needs a window. The parts are independent, so run them side by side:
-## godot --path . -s tests/capture_city.gd -- <folder> <day|menus|lab|night|speed>
+## godot --path . -s tests/capture_city.gd -- <folder> <day|menus|lab|waking|night|speed>
 
 var _main: Node
 var _dir := "user://city"
@@ -139,6 +139,86 @@ func _part_lab() -> void:
 		_main.camera.set_view("whole", true)
 		await _seconds(0.2)
 		await _save("ranch_six_%s" % {KEY_5: "spar", KEY_6: "rest", KEY_7: "play"}[action])
+
+
+## Files dropped on the ranch and in the city: one that cannot be woken, two that
+## can, and how the woken walk in, train and fight.
+func _part_waking() -> void:
+	var files := {}
+	for title in ["empty.txt", "holiday song.mp3", "a very long file name that nobody would ever type by hand, version 3, final, really final.zip"]:
+		files[title] = ProjectSettings.globalize_path(_dir).path_join(title)
+		var file := FileAccess.open(files[title], FileAccess.WRITE)
+		if title != "empty.txt":
+			# A number is added until someone with mixed looks sleeps in it.
+			file.store_string("%s %d" % [title, _mixed_seed(title)])
+		file.close()
+	var names := files.keys()
+	var state: GameState = _main.state
+	root.files_dropped.emit(PackedStringArray([files[names[1]]]))
+	await _seconds(0.3)
+	while _main.city.waking._stage != "held":
+		await process_frame
+	var screen: WakingScreen = _main.city.waking
+	await _seconds(0.8)
+	_press(KEY_ENTER)
+	_expect(state.monster_order.size() == 3 and state.coins == 40, "without coins it sleeps on")
+	await _save("waking_poor")
+	state.coins = 200
+	root.files_dropped.emit(PackedStringArray([files[names[0]]]))
+	await _seconds(0.5)
+	_expect(screen._stage == "empty", "an empty file is turned away")
+	await _save("waking_empty")
+	for i in [1, 2]:
+		root.files_dropped.emit(PackedStringArray([files[names[i]]]))
+		await _seconds(0.9)
+		await _save("waking_held_%d" % i)
+		_press(KEY_ENTER)
+		await _seconds(1.2)
+		await _save("waking_glow_%d" % i)
+		_press(KEY_ESCAPE)
+		_expect(screen.visible, "it cannot be left half awake")
+		await _seconds(1.3)
+		await _save("waking_drain_%d" % i)
+		while screen._stage != "awake":
+			await process_frame
+		await _seconds(0.9)
+		await _save("waking_awake_%d" % i)
+		_expect(state.monster_order.size() == 3 + i and state.get_active_monster().mixed_with != "", "somebody woke up: %s" % state.get_active_monster().look())
+	_expect(state.coins == 100, "both were paid for")
+	root.files_dropped.emit(PackedStringArray([files[names[1]]]))
+	await _seconds(0.5)
+	await _save("waking_again")
+	_press(KEY_ENTER)
+	_expect(state.monster_order.size() == 5, "a file works once")
+	_press(KEY_ESCAPE)
+	await _seconds(1.2)
+	_expect(_main.city._menu_place == "lab" and _main.city._root.visible, "back in the Lab")
+	await _save("waking_lab_menu")
+	_press(KEY_3)
+	await _seconds(0.8)
+	await _save("waking_hall")
+	_press(KEY_ESCAPE)
+	await _seconds(0.3)
+	_press(KEY_ESCAPE)
+	await _seconds(9.5)
+	_expect(_main.creatures.size() == 5 and _main.creatures[state.active_monster_id].mixed_with == state.get_active_monster().mixed_with, "they live on the ranch in their own looks")
+	await _save("waking_ranch")
+	_press(KEY_P)
+	await _seconds(4.0)
+	_expect(_main.arena.mine.rig.mixed_with == state.get_active_monster().mixed_with, "and fight in them")
+	await _save("waking_fight")
+	for path in files.values():
+		DirAccess.remove_absolute(path)
+
+
+func _mixed_seed(title: String) -> int:
+	var i := 0
+	while true:
+		var words := "%s %d" % [title, i]
+		if Waking.sleeper(Waking.kind_of(title), ("%d:%s" % [words.to_utf8_buffer().size(), words]).sha256_text().left(32))["mixed_with"] != "":
+			return i
+		i += 1
+	return 0
 
 
 ## Clicks the first usable button whose text starts like this.

@@ -54,6 +54,8 @@ var _is_selected: bool = false
 func setup(id: String, display_name: String, kind: String, materials: RanchMaterials, start_pos: Vector3, start_sleeping: bool = false) -> void:
 	monster_id = id
 	species_kind = kind
+	if not SCULPTED.has(mixed_with):
+		mixed_with = ""
 	mats = materials
 	position = start_pos
 	_is_sleeping = start_sleeping
@@ -126,6 +128,11 @@ func setup(id: String, display_name: String, kind: String, materials: RanchMater
 func show_age(stage: String) -> void:
 	scale = Vector3.ONE * (0.98 if stage == "Whelp" else 1.18)
 	_walk_speed = 3.6 if stage == "Elder" else 5.4
+
+
+func wake_up() -> void:
+	_is_sleeping = false
+	sleep_label.visible = false
 
 
 func set_selected(selected: bool) -> void:

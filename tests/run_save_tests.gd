@@ -58,6 +58,8 @@ func _play(state: GameState, weeks: int, seed_value: int) -> void:
 
 func _test_everything_is_covered() -> void:
 	var state := _played(9)
+	state.coins = 90
+	state.wake_creature({"kind": "music", "print": "0123456789abcdef"})
 	state.monsters["tidecoil"].age_weeks = 90
 	state.retire("tidecoil")
 	var data := SaveFile.pack(state)
@@ -67,11 +69,13 @@ func _test_everything_is_covered() -> void:
 	_expect(SaveFile.unpack(old) != null, "a save from before retirement still loads")
 	old.erase("gifts")
 	old.erase("arrivals")
+	old.erase("woken")
 	old["looking_for_home"] = ["juggler_octopus"]
 	var older := SaveFile.unpack(old)
 	_expect(older != null and older.gifts.is_empty() and older.arrivals == 0, "a save from before the Lab still loads")
 	var same_gift := SaveFile.unpack(JSON.parse_string(JSON.stringify(data)))
-	_expect(state.gifts.size() == 1 and JSON.stringify(same_gift.gifts) == JSON.stringify(state.gifts) and same_gift.arrivals == 1, "the waiting gift is kept")
+	_expect(state.gifts.size() == 1 and JSON.stringify(same_gift.gifts) == JSON.stringify(state.gifts) and same_gift.arrivals == 2, "the waiting gift is kept")
+	_expect(same_gift.woken == state.woken and same_gift.woken.size() == 1, "files that were used are remembered")
 	var nobody := GameState.create_default()
 	for id in ["bramble", "cinder", "tidecoil"]:
 		nobody.monsters[id].age_weeks = 90

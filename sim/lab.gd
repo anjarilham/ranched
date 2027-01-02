@@ -1,7 +1,7 @@
 class_name Lab
 extends RefCounted
-## The Lab in the city, where every new creature comes from. For now it sells
-## standard ones; waking them from files and combining will be added here.
+## The Lab in the city, where every new creature comes from: the standard ones it
+## sells. Waking them from files is in waking.gd; combining will come too.
 
 const PRICE := 30
 ## As many as there are places on the ranch: see main.gd.
