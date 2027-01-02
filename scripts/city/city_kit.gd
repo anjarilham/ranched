@@ -387,7 +387,8 @@ func carpenter(f: Transform3D) -> void:
 	_lamp_light(f * Vector3(-0.3, 0.9, 0.9), 3.4, 2.0)
 
 
-func library(f: Transform3D) -> void:
+## The old library, with the Lab moved in: glass tanks, brass pipes and a still.
+func lab(f: Transform3D) -> void:
 	var wall := Color(0.70, 0.68, 0.62)
 	var roof := Color(0.29, 0.33, 0.49)
 	_gabled(_shift(f, 0, 0, -1.15), 3.1, 1.9, 1.75, 1.0, wall, roof, "stone", "shingle", false)
@@ -396,8 +397,26 @@ func library(f: Transform3D) -> void:
 	_gabled(_shift(f, 0, 0, -0.35) * _xf(Vector3.ZERO, 90), 0.7, 1.15, 1.85, 0.62, wall.lightened(0.07), roof, "stone", "shingle", false)
 	_door(f, 0.52, 0.98, Color(0.30, 0.21, 0.17))
 	_batch.cylinder("plain", f * _xf(Vector3(0, 1.58, 0.0), 0, 90), 0.27, 0.27, 0.10, 16, STONE)
-	_batch.cylinder("glow" if night else "flat", f * _xf(Vector3(0, 1.58, 0.03), 0, 90), 0.20, 0.20, 0.10, 16, Color(1.0, 0.74, 0.36) if night else Color(0.44, 0.62, 0.68))
+	_batch.cylinder("glow" if night else "flat", f * _xf(Vector3(0, 1.58, 0.03), 0, 90), 0.20, 0.20, 0.10, 16, Color(0.50, 0.95, 0.62) if night else Color(0.40, 0.72, 0.56))
 	_tower(_shift(f, 1.78, 0, -1.6), 0.48, 3.5, 1.15, wall, roof, Color(0.36, 0.48, 0.68))
+	var brass := Color(0.78, 0.56, 0.24)
+	# Tanks along the front, each with something growing in it.
+	for t in [[-1.02, 0.34, 1.05, Color(0.36, 0.86, 0.60)], [-1.78, 0.10, 1.45, Color(0.64, 0.50, 0.95)], [1.00, 0.34, 0.90, Color(0.98, 0.66, 0.30)]]:
+		var at := _shift(f, t[0], 0, t[1])
+		_batch.cylinder("plain", at * _xf(Vector3(0, 0.10, 0)), 0.34, 0.38, 0.20, 14, brass.darkened(0.25))
+		_batch.cylinder("glow", at * _xf(Vector3(0, 0.20 + t[2] * 0.5, 0)), 0.26, 0.26, t[2], 14, t[3])
+		_batch.rock("flat", at * _xf(Vector3(0.02, 0.20 + t[2] * 0.42, 0.20)), Vector3(0.11, 0.15, 0.08), t[3].darkened(0.55), 3, 0.05)
+		for i in range(2):
+			_batch.cylinder("plain", at * _xf(Vector3(0, 0.22 + t[2] * i, 0)), 0.285, 0.285, 0.05, 14, brass)
+		_batch.cylinder("plain", at * _xf(Vector3(0, 0.30 + t[2], 0)), 0.10, 0.28, 0.18, 14, brass)
+		_beam(at * Vector3(0, 0.34 + t[2], 0), at * Vector3(0, 0.62 + t[2], 0), 0.08, brass)
+		_beam(at * Vector3(0, 0.60 + t[2], 0), f * Vector3(t[0], 0.60 + t[2], -0.35), 0.08, brass)
+	# A copper still on the roof, steaming.
+	_batch.cylinder("plain", f * _xf(Vector3(-0.95, 2.45, -1.15)), 0.30, 0.34, 0.50, 14, Color(0.76, 0.42, 0.26))
+	_batch.rock("plain", f * _xf(Vector3(-0.95, 2.74, -1.15)), Vector3(0.30, 0.24, 0.30), Color(0.80, 0.46, 0.28), 2, 0.0)
+	_beam(f * Vector3(-0.95, 2.9, -1.15), f * Vector3(-0.95, 3.25, -1.15), 0.10, brass)
+	_beam(f * Vector3(-0.95, 3.22, -1.15), f * Vector3(-1.45, 3.05, -1.0), 0.08, brass)
+	chimneys.append(f * Vector3(-0.95, 3.35, -1.15))
 	_lamp_light(f * Vector3(0, 1.1, 0.9), 3.6, 2.0)
 
 

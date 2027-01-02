@@ -15,8 +15,10 @@ static func pack(state: GameState) -> Dictionary:
 	for key in PLAIN:
 		data[key] = state.get(key)
 	data["monster_order"] = Array(state.monster_order)
-	data["looking_for_home"] = Array(state.looking_for_home)
 	data["history"] = Array(state.history)
+	data["remembered"] = state.remembered.duplicate(true)
+	data["gifts"] = state.gifts.duplicate(true)
+	data["arrivals"] = state.arrivals
 	for id in state.monsters:
 		data["monsters"][id] = (state.monsters[id] as MonsterData).to_dict()
 	# Whoever is still on the way to its work has not done it yet: it stays home,
@@ -33,7 +35,7 @@ static func pack(state: GameState) -> Dictionary:
 static func unpack(data: Dictionary) -> GameState:
 	if int(data.get("version", 0)) < 1 or int(data["version"]) > VERSION:
 		return null
-	for pair in [["monsters", TYPE_DICTIONARY], ["acted_this_week", TYPE_DICTIONARY], ["week_station_log", TYPE_DICTIONARY], ["monster_order", TYPE_ARRAY], ["looking_for_home", TYPE_ARRAY], ["history", TYPE_ARRAY]]:
+	for pair in [["monsters", TYPE_DICTIONARY], ["acted_this_week", TYPE_DICTIONARY], ["week_station_log", TYPE_DICTIONARY], ["monster_order", TYPE_ARRAY], ["history", TYPE_ARRAY]]:
 		if typeof(data.get(pair[0])) != pair[1]:
 			return null
 	var state := GameState.new()
@@ -43,8 +45,13 @@ static func unpack(data: Dictionary) -> GameState:
 		# JSON knows only one kind of number.
 		state.set(key, int(data[key]) if state.get(key) is int else str(data[key]))
 	state.monster_order.assign(data["monster_order"])
-	state.looking_for_home.assign(data["looking_for_home"])
 	state.history.assign(data["history"])
+	# Saves from before there were retirement and the Lab have none of these.
+	state.arrivals = int(data.get("arrivals", 0))
+	for gift in data.get("gifts", []):
+		state.gifts.append(Retirement.gift_from(gift))
+	for r in data.get("remembered", []):
+		state.remembered.append({"id": str(r["id"]), "name": str(r["name"]), "species": str(r["species"]), "weeks": int(r["weeks"]), "generation": int(r["generation"])})
 	for id in state.monster_order:
 		if typeof(data["monsters"].get(id)) != TYPE_DICTIONARY:
 			return null
@@ -53,7 +60,8 @@ static func unpack(data: Dictionary) -> GameState:
 			state.acted_this_week[id] = true
 		if data["week_station_log"].has(id):
 			state.week_station_log[id] = str(data["week_station_log"][id])
-	if not state.monsters.has(state.active_monster_id) or state.week < 1 or state.week > GameState.TOTAL_WEEKS or state.coins < 0:
+	var nobody := state.monsters.is_empty() and state.active_monster_id == ""
+	if not (nobody or state.monsters.has(state.active_monster_id)) or state.week < 1 or state.week > GameState.TOTAL_WEEKS or state.coins < 0:
 		return null
 	state._sync_rival_for_week()
 	return state

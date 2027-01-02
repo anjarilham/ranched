@@ -31,8 +31,8 @@ func _run() -> void:
 	_expect(not FileAccess.file_exists(PATH), "closing at the title saves nothing")
 	_press(KEY_ENTER)
 	_expect(not _main.title.visible and _main.hud.visible, "Enter starts it")
-	_main.city.adopted.emit("grumble_cloud")
-	_expect(FileAccess.file_exists(PATH), "taking in a creature is saved")
+	_main.city.creature_bought.emit("Grumble Cloud")
+	_expect(FileAccess.file_exists(PATH), "buying a creature is saved")
 	_main._on_city_left()
 	for id in _main.state.monster_order.duplicate():
 		_press(KEY_7)
@@ -47,7 +47,7 @@ func _run() -> void:
 
 	await _start()
 	var s: GameState = _main.state
-	_expect(s.week == 2 and s.monster_order.size() == 4 and _main.creatures.has("grumble_cloud") and not s.looking_for_home.has("grumble_cloud"), "it all comes back")
+	_expect(s.week == 2 and s.monster_order.size() == 4 and _main.creatures.has("grumble_cloud_1"), "it all comes back")
 	_expect(s.dispatched_count_this_week() == 0 and s.coins == coins + 20, "who was on the way is home, its food paid back")
 	await _seconds(0.8)
 	await _save("title_continue")
@@ -57,7 +57,6 @@ func _run() -> void:
 	await _save("ranch_continued")
 	_main.city.open(s, true)
 	await _seconds(0.5)
-	_expect(_main.city._waiting.size() == 2, "the city knows who has left the Creature Hall")
 	_main.city.close(true)
 	await _seconds(0.3)
 	_press(KEY_ESCAPE)
@@ -71,9 +70,6 @@ func _run() -> void:
 	await _seconds(1.2)
 	_expect(_main.state.week == 1 and _main.creatures.size() == 3 and _main.hud._monster_btns.size() == 3, "a new ranch has the first three")
 	await _save("ranch_new")
-	_main.city.open(_main.state, true)
-	await _seconds(0.5)
-	_expect(_main.city._waiting.size() == 3, "all three wait in the city again")
 	_expect(_stamp() == mine, "the player's own save was not touched")
 	_clean()
 	print("SAVE_PICTURES failed=%d" % _failed)

@@ -112,16 +112,22 @@ func _film() -> void:
 	await _save("%s_result" % _part)
 
 
-## Picks a creature, taking it in from the Creature Hall first if need be.
-func _bring(id: String) -> void:
-	_main.state.coins = 100
-	_main.state.adopt(id)
-	_expect(_main.state.select_monster(id), "%s can be chosen" % id)
+## Picks a creature by its body, buying it at the Lab first if need be.
+func _bring(body: String) -> void:
+	var state: GameState = _main.state
+	for id in state.monster_order:
+		if state.monsters[id].body() == body:
+			state.select_monster(id)
+			return
+	state.coins = 100
+	for species in Lab.STOCK:
+		if SpeciesCatalog.SPECIES[species]["body"] == body:
+			_expect(bool(state.buy_creature(species)["ok"]), "%s can be bought" % species)
 
 
-## Every move of the creatures from the Creature Hall, one picture each.
+## Every move of the three later creatures, one picture each.
 func _moves() -> void:
-	for id in CreatureHall.RESIDENTS:
+	for id in ["juggler_octopus", "cottage_crab", "grumble_cloud"]:
 		_bring(id)
 		_main.rng.seed = 12
 		_main._fight_in_arena()

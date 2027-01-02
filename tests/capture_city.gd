@@ -1,7 +1,7 @@
 extends SceneTree
 ## Opens the real game, visits the 3D city by day and on a cup night, and saves
 ## pictures. Needs a window. The parts are independent, so run them side by side:
-## godot --path . -s tests/capture_city.gd -- <folder> <day|menus|hall|night|speed>
+## godot --path . -s tests/capture_city.gd -- <folder> <day|menus|lab|night|speed>
 
 var _main: Node
 var _dir := "user://city"
@@ -85,27 +85,37 @@ func _part_menus() -> void:
 	_expect(_main.city._menu_place.is_empty() and _main.city._map._wanted_pan.x > 1.0, "dragging moves the view and opens no menu")
 
 
-## Taking in all three from the Creature Hall, and how the full ranch looks.
-func _part_hall() -> void:
+## Buying three at the Lab, two of them alike, and how the full ranch looks.
+func _part_lab() -> void:
 	_main.state.coins = 70
+	_main.state.gifts.append({"from": "Old Moss", "stats": {"might": 9, "guard": 6}, "bond": 12, "trait": "Devoted", "generation": 2})
 	_press(KEY_T)
 	await _arrived()
-	await _save("hall_waiting")
-	_press(KEY_3)
+	await _save("lab_outside")
+	_press(KEY_5)
 	await _seconds(1.2)
-	await _save("hall_menu")
-	for id in ["juggler_octopus", "cottage_crab"]:
-		_click("Adopt")
-		await _seconds(0.3)
-		_expect(_main.state.monster_order.has(id), "%s is taken in" % id)
-	_expect(_main.state.coins == 10 and _click("Adopt") == false, "without coins nobody else can be taken in")
-	_main.state.coins = 30
-	_press(KEY_3)
+	await _save("lab_menu")
+	_main.city._buy("Cragback")
 	await _seconds(0.3)
-	_click("Adopt")
+	var state: GameState = _main.state
+	_expect(state.monster_order.size() == 4 and state.get_active_monster().display_name == "Thistle" and state.get_active_monster().traits.has("Devoted") and state.gifts.is_empty(), "a second Cragback comes along, with the gift")
+	await _save("lab_bought")
+	_main.city._buy("Cottage Crab")
+	_expect(state.coins == 10 and _click("30") == false, "without coins nobody else can be bought")
+	state.coins = 30
+	_press(KEY_5)
+	await _seconds(0.3)
+	_main.city._buy("Grumble Cloud")
 	await _seconds(0.5)
-	_expect(_main.state.monster_order.size() == 6, "all three live on the ranch now")
-	await _save("hall_all_taken")
+	_expect(state.monster_order.size() == 6, "six live on the ranch now")
+	state.coins = 99
+	_press(KEY_5)
+	await _seconds(0.3)
+	_expect(_click("30") == false, "and that is all there is room for")
+	await _save("lab_full")
+	_press(KEY_3)
+	await _seconds(1.0)
+	await _save("hall")
 	_press(KEY_ESCAPE)
 	await _seconds(0.3)
 	_press(KEY_ESCAPE)

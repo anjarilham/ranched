@@ -8,10 +8,16 @@ signal view_requested(view_name: String)
 signal shuffle_toggled()
 signal practice_requested()
 signal city_requested()
+signal farewell_requested()
+signal lab_requested()
 
 var _week_title: Label
 var _coins_label: Label
 var _stage_label: Label
+var _farewell_btn: Button
+## Boards that say nothing while nobody lives here, and the one shown instead.
+var _needs_creature: Array[Control] = []
+var _empty_board: PanelContainer
 var _col_active: Label
 var _col_rival: Label
 var _might_active: Label
@@ -80,7 +86,7 @@ func show_toast(text: String, duration: float = 4.2) -> void:
 
 func set_preview_action(action_id: String) -> void:
 	_hovered_action_id = action_id
-	if _last_state:
+	if _last_state and _last_state.get_active_monster():
 		_refresh_preview_line(_last_state)
 
 
@@ -96,7 +102,14 @@ func _sync_action_buttons_enabled() -> void:
 
 func refresh(state: GameState, view_name: String, shuffle_on: bool) -> void:
 	_last_state = state
+	_add_monster_buttons(state)
 	var m := state.get_active_monster()
+	for board in _needs_creature:
+		board.visible = m != null
+	_empty_board.visible = m == null
+	if m == null:
+		_farewell_btn.visible = false
+		return
 	var rival := state.rival
 	var cup := state.next_cup()
 	var done_count := state.acted_count_this_week()
@@ -111,6 +124,10 @@ func refresh(state: GameState, view_name: String, shuffle_on: bool) -> void:
 
 	var wear_txt := " (-%dw)" % m.lifespan_wear_weeks if m.lifespan_wear_weeks > 0 else ""
 	_stage_label.text = "%s • %s • Wk %d/%d%s" % [m.species, m.life_stage(), m.age_weeks, m.effective_lifespan_weeks(), wear_txt]
+	var old := Retirement.may_retire(m)
+	_stage_label.add_theme_color_override("font_color", Color(0.95, 0.62, 0.46) if old else UiSkin.GOLD)
+	_farewell_btn.visible = old
+	_farewell_btn.text = "RETIRE %s" % m.display_name.to_upper()
 
 	_col_active.text = m.display_name
 	_col_rival.text = rival.display_name
@@ -180,7 +197,6 @@ func refresh(state: GameState, view_name: String, shuffle_on: bool) -> void:
 
 	for key in _view_btns.keys():
 		_apply_toggle_style(_view_btns[key], key == view_name)
-	_add_monster_buttons(state)
 	for key in _monster_btns.keys():
 		var m_key := str(key)
 		var m_btn: Button = _monster_btns[key]
@@ -310,6 +326,26 @@ func _build_ui() -> void:
 	_build_city_button(root)
 	_build_controls_legend(root)
 	_build_toast(root)
+	_build_empty_board(root)
+
+
+func _build_empty_board(root: Control) -> void:
+	_empty_board = _board(root, Vector2(0.5, 1.0), Rect2(360, 560, 560, 130), 18)
+	_empty_board.visible = false
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	_empty_board.add_child(v)
+	for line in [["It is quiet here", 26, Color(0.98, 0.92, 0.74)], ["Nobody lives on your ranch now. The Lab will give you a creature for free.", 16, UiSkin.TEXT]]:
+		var l := _label(line[0], line[1], line[2], line[1] > 20)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(l)
+	var btn := _button("GO TO THE LAB", 17)
+	btn.add_theme_font_override("font", UiSkin.BOLD)
+	btn.custom_minimum_size = Vector2(240, 38)
+	btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_apply_toggle_style(btn, true)
+	btn.pressed.connect(func() -> void: lab_requested.emit())
+	v.add_child(btn)
 
 
 func _apply_toggle_style(btn: Button, active: bool) -> void:
@@ -402,6 +438,7 @@ func _stat_row(grid: GridContainer, title: String, size: int) -> Array[Label]:
 
 func _build_top_left_panel(root: Control) -> void:
 	var panel := _board(root, Vector2.ZERO, Rect2(16, 16, 232, 0), 12)
+	_needs_creature.append(panel)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 3)
 	panel.add_child(v)
@@ -482,7 +519,16 @@ func _build_top_left_panel(root: Control) -> void:
 	practice_btn.add_child(cap)
 	practice_btn.pressed.connect(func() -> void: practice_requested.emit())
 	root.add_child(practice_btn)
-	var place := func() -> void: practice_btn.position = panel.position + Vector2(0, panel.size.y + 8)
+	_needs_creature.append(practice_btn)
+	_farewell_btn = _button("RETIRE", 15)
+	_farewell_btn.add_theme_font_override("font", UiSkin.BOLD)
+	_farewell_btn.custom_minimum_size = Vector2(232, 32)
+	_farewell_btn.visible = false
+	_farewell_btn.pressed.connect(func() -> void: farewell_requested.emit())
+	root.add_child(_farewell_btn)
+	var place := func() -> void:
+		practice_btn.position = panel.position + Vector2(0, panel.size.y + 8)
+		_farewell_btn.position = practice_btn.position + Vector2(0, 42)
 	panel.resized.connect(place)
 	place.call_deferred()
 
@@ -546,7 +592,8 @@ func _add_monster_buttons(state: GameState) -> void:
 	for m_id in state.monster_order:
 		if _monster_btns.has(m_id):
 			continue
-		var btn := _button((state.monsters[m_id] as MonsterData).display_name, 15, m_id)
+		var m: MonsterData = state.monsters[m_id]
+		var btn := _button(m.display_name, 15, m.body())
 		btn.pressed.connect(func() -> void: monster_selected.emit(m_id))
 		_monster_row.add_child(btn)
 		_monster_btns[m_id] = btn
@@ -592,6 +639,7 @@ func _build_top_right_calendar(root: Control) -> void:
 
 func _build_bottom_dock(root: Control) -> void:
 	var panel := _board(root, Vector2(0.5, 1.0), Rect2(32, 534, 1008, 180), 9)
+	_needs_creature.append(panel)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 4)
 	panel.add_child(v)

@@ -36,6 +36,13 @@ var resting := false:
 	set(value):
 		resting = value
 		_dragging = false
+## Stays close to this one, wherever it walks, until it is null again.
+var follow: Node3D:
+	set(value):
+		follow = value
+		_dragging = false
+		if value == null:
+			set_view(current_view)
 var _clock := 0.0
 var _rest := 0.0
 
@@ -105,7 +112,7 @@ func _process(delta: float) -> void:
 		move.y -= 1.0
 	if Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S):
 		move.y += 1.0
-	if move.length_squared() > 0.01 and not resting:
+	if move.length_squared() > 0.01 and not resting and follow == null:
 		move = move.normalized() * 14.0 * delta * _zoom
 		_desired_target.x = clampf(_desired_target.x + move.x, -26.0, 28.0)
 		_desired_target.z = clampf(_desired_target.z + move.y, -18.0, 20.0)
@@ -116,7 +123,11 @@ func _process(delta: float) -> void:
 			_shuffle_timer = 5.0
 			cycle_view()
 
-	var t := minf(1.0, delta * 6.5)
+	if is_instance_valid(follow):
+		_desired_target = follow.position + Vector3(0, -1.2, 0)
+		_desired_zoom = 0.36
+
+	var t := minf(1.0, delta * (2.6 if follow else 6.5))
 	_target = _target.lerp(_desired_target, t)
 	_base_offset = _base_offset.lerp(_desired_offset, t)
 	_zoom = lerpf(_zoom, _desired_zoom, t)

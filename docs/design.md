@@ -28,23 +28,34 @@
 - **Cinder** (*Embercrest*): Lean rust-and-gold crested runner with a flaming tail plume. High Agility, mischievous.
 - **Tidecoil** (*Streamwyrm*): Coiled slate-blue scaled serpent who loves napping in the Rest Barn straw. High Wits, calm and observant.
 
-## Creatures at the Creature Hall
-Three more wait in Willowford for a home, 30 coins each. They move in at once and work like the others, so the ranch holds up to six. The week ends when all of them have acted.
+## The Lab
+Every new creature comes from the Lab, in what used to be the Old Library. It sells standard young creatures of all six species for 30 coins each. They move in at once; the ranch holds six, and several may be of one species, each with its own name and nature. The week ends when all of them have acted. With nobody left on the ranch, the Lab gives one for free.
+Three species are only found there at first:
 - **Pip** (*Juggler Octopus*): a showoff that never stops juggling. Quick and fairly sharp. Throws from mid range and afar, helpless up close.
 - **Hobb** (*Cottage Crab*): house-proud, tough and slow, with a move for every distance. Its signature is to jump and land on you, house and all.
 - **Drizzle** (*Grumble Cloud*): a tender grump. Strong and strong-willed, but soft. Thunder close and at mid range, nothing from afar.
 
 ---
 
+## Old age
+A creature is a Whelp, then in its Prime, a Veteran and at last an Elder, over 44 to 56 weeks. Overwork and burnout shorten its life. Elders learn slowly but understand orders best. Whelps are smaller, and elders walk slowly.
+- **Retiring:** an elder can be retired whenever you like. After its last week it says farewell: it walks out along the road to live in peace in the hills, and nobody dies.
+- **Its gift:** the elder leaves a free place, and a gift for the next creature you bring home, whatever its species: about an eighth of what it gained in each stat, some of its bond and the last good trait it earned (Devoted, Scholar or Steady). Each newcomer gets one gift, the oldest first.
+- The Creature Hall remembers everyone who retired.
+- Combining is something else: there both creatures vanish, at any age.
+
+---
+
 ## Saving
-One ranch, saved by itself after every finished activity, adoption and practice fight, and on closing. The title offers Continue, New game (asks first) and Quit; Esc brings it back. A creature still on its way when you close has not done its work yet, and its food is paid back.
+One ranch, saved by itself after every finished activity, new creature and practice fight, and on closing. The title offers Continue, New game (asks first) and Quit; Esc brings it back. A creature still on its way when you close has not done its work yet, and its food is paid back.
 
 ---
 
 ## The City
 Willowford is a 3D town in the same look as the ranch. Visiting is free and does not use up the week.
-- **Open now:** Market Square (choose this week's food), Cup Arena (compare your creature with the next rival, and watch a practice fight), Creature Hall (take in new creatures, which wait outside it, and see your own), Ranch Road (home).
-- **Closed for now:** Healer's Cottage, Carpenter, Old Library, Tavern.
+- **Open now:** Market Square (choose this week's food), Cup Arena (compare your creature with the next rival, and watch a practice fight), Creature Hall (see your own creatures and remember the retired), The Lab (buy new creatures), Ranch Road (home).
+- **Closed for now:** Healer's Cottage, Carpenter, Tavern.
+- **Next in the Lab:** waking a creature from any file on your computer. The type of file leans towards a species, and its contents decide the rest. The same file always gives the same creature, none gives a stronger one, and each works once per ranch and costs coins. Files are only read, never changed or sent anywhere. Until the roster is final, a file may give something else after an update; creatures already on the ranch never change. Combining comes to the Lab after that.
 - **Cup weeks:** the city is shown at night, with lit windows and a full arena.
 
 ---
@@ -73,5 +84,5 @@ Two monsters are combined into one new one.
 
 ## Competitions & Future Steps
 - **Cup fights (Step 6):** The same live fights, with prizes and a place in the Cup. **Wits (Intelligence)** governs how accurately they understand the call, and **Bond** governs how loyally they follow it under pressure (producing distinct, funny reactions when either is low).
-- **Classic Generations & Saving (Step 4):** Full aging stages, retirement legacy bonuses, and new creature discovery.
+- **Classic Generations (Step 4):** New creature discovery.
 - **Architecture Rule:** All simulation rules live in `sim/` (pure GDScript `RefCounted` classes with zero graphics dependencies) and are tested headlessly before every push.

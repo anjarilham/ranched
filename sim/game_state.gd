@@ -10,8 +10,12 @@ var selected_food: String = "plain"
 var active_monster_id: String = "bramble"
 var monsters: Dictionary = {}
 var monster_order: Array[String] = ["bramble", "cinder", "tidecoil"]
-## Ids of the creatures at the Creature Hall that have no home yet.
-var looking_for_home: Array[String] = ["juggler_octopus", "cottage_crab", "grumble_cloud"]
+## How many creatures have come from the Lab. Makes every id different.
+var arrivals: int = 0
+## What elders left behind for the next newcomers, the oldest first: see Retirement.gift_of.
+var gifts: Array[Dictionary] = []
+## Retired creatures, the latest last: {"id", "name", "species", "weeks", "generation"}.
+var remembered: Array[Dictionary] = []
 var acted_this_week: Dictionary = {}
 # Maps monster_id -> {"action_id": String, "food_id": String, "food_cost": int, "used_fallback_food": bool, "station": String}
 var dispatched_this_week: Dictionary = {}
@@ -71,8 +75,9 @@ static func create_default() -> GameState:
 	return state
 
 
+## Null when nobody lives on the ranch.
 func get_active_monster() -> MonsterData:
-	return monsters[active_monster_id]
+	return monsters.get(active_monster_id)
 
 
 func select_monster(monster_id: String) -> bool:
@@ -82,22 +87,66 @@ func select_monster(monster_id: String) -> bool:
 	return true
 
 
-## Takes in a creature from the Creature Hall. It joins this week's work at once.
-func adopt(monster_id: String) -> Dictionary:
-	if not looking_for_home.has(monster_id):
-		return {"ok": false, "error": "No such creature is looking for a home."}
-	if coins < CreatureHall.ADOPT_COST:
-		return {"ok": false, "error": "You need %d coins." % CreatureHall.ADOPT_COST}
-	coins -= CreatureHall.ADOPT_COST
-	looking_for_home.erase(monster_id)
-	var m := CreatureHall.make(monster_id)
-	monsters[monster_id] = m
-	monster_order.append(monster_id)
-	active_monster_id = monster_id
-	history.push_front("%s moved in from the Creature Hall." % m.display_name)
+## Creatures whose last week is over.
+func due_to_retire() -> Array[String]:
+	return monster_order.filter(func(id: String) -> bool: return Retirement.is_due(monsters[id]))
+
+
+## An elder leaves for good. Its gift waits for the next newcomer.
+func retire(monster_id: String) -> Dictionary:
+	if not monsters.has(monster_id) or is_dispatched_this_week(monster_id) or not Retirement.may_retire(monsters[monster_id]):
+		return {"ok": false, "error": "It is not time for that."}
+	var elder: MonsterData = monsters[monster_id]
+	var gift := Retirement.gift_of(elder)
+	gifts.append(gift)
+	monsters.erase(monster_id)
+	monster_order.erase(monster_id)
+	acted_this_week.erase(monster_id)
+	week_station_log.erase(monster_id)
+	remembered.append({"id": elder.id, "name": elder.display_name, "species": elder.species, "weeks": mini(elder.age_weeks, elder.effective_lifespan_weeks()), "generation": elder.generation})
+	history.push_front("%s retired to the hills." % elder.display_name)
 	if history.size() > 8:
 		history.resize(8)
-	return {"ok": true, "monster_id": monster_id, "coins": coins}
+	# The week may have been waiting for nobody else.
+	var week_advanced := not monster_order.is_empty() and all_acted_this_week()
+	if week_advanced:
+		_begin_next_week()
+	elif active_monster_id == monster_id:
+		var free := next_unassigned_monster_id()
+		active_monster_id = free if free != "" or monster_order.is_empty() else monster_order[0]
+	return {"ok": true, "elder": elder, "gift": gift, "week_advanced": week_advanced}
+
+
+## With nobody left to earn coins, the Lab helps out for free.
+func creature_price() -> int:
+	return 0 if monster_order.is_empty() else Lab.PRICE
+
+
+## A standard creature from the Lab. It gets the oldest waiting gift, and joins
+## this week's work at once.
+func buy_creature(species: String) -> Dictionary:
+	if not Lab.STOCK.has(species):
+		return {"ok": false, "error": "The Lab does not make those."}
+	if monster_order.size() >= Lab.MAX_CREATURES:
+		return {"ok": false, "error": "Your ranch is full."}
+	var price := creature_price()
+	if coins < price:
+		return {"ok": false, "error": "You need %d coins." % price}
+	coins -= price
+	arrivals += 1
+	var who := Lab.name_for(species, monsters.values().map(func(m: MonsterData) -> String: return m.display_name), remembered.map(func(r: Dictionary) -> String: return r["name"]))
+	var m := MonsterData.create({"species": species, "display_name": who[0], "personality": who[1], "bond": 28})
+	m.id = "%s_%d" % [m.body(), arrivals]
+	var gift: Dictionary = {} if gifts.is_empty() else gifts.pop_front()
+	if not gift.is_empty():
+		Retirement.give(gift, m)
+	monsters[m.id] = m
+	monster_order.append(m.id)
+	active_monster_id = m.id
+	history.push_front("%s moved in from the Lab." % m.display_name)
+	if history.size() > 8:
+		history.resize(8)
+	return {"ok": true, "monster_id": m.id, "gift": gift, "coins": coins}
 
 
 func select_food(food_id: String) -> bool:
@@ -335,22 +384,9 @@ func complete_dispatched_action(monster_id: String, rng: RandomNumberGenerator) 
 	if history.size() > 8:
 		history.resize(8)
 
-	var week_advanced := false
-	if all_acted_this_week():
-		week_advanced = true
-		acted_this_week.clear()
-		dispatched_this_week.clear()
-		week_station_log.clear()
-		week += 1
-		if week > TOTAL_WEEKS:
-			week = 1
-			season += 1
-			history.push_front("Season %d started! Your monsters kept their growth." % season)
-			if history.size() > 8:
-				history.resize(8)
-		_sync_rival_for_week()
-		if not monster_order.is_empty():
-			active_monster_id = monster_order[0]
+	var week_advanced := all_acted_this_week()
+	if week_advanced:
+		_begin_next_week()
 	else:
 		if active_monster_id == monster_id:
 			var next_free := next_unassigned_monster_id()
@@ -369,6 +405,21 @@ func complete_dispatched_action(monster_id: String, rng: RandomNumberGenerator) 
 	result["coins"] = coins
 	result["log_entry"] = entry
 	return result
+
+
+func _begin_next_week() -> void:
+	acted_this_week.clear()
+	dispatched_this_week.clear()
+	week_station_log.clear()
+	week += 1
+	if week > TOTAL_WEEKS:
+		week = 1
+		season += 1
+		history.push_front("Season %d started! Your monsters kept their growth." % season)
+		if history.size() > 8:
+			history.resize(8)
+	_sync_rival_for_week()
+	active_monster_id = monster_order[0]
 
 
 func perform_week_action(action_id: String, rng: RandomNumberGenerator) -> Dictionary:

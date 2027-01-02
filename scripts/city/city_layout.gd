@@ -19,13 +19,13 @@ const PLACES := {
 	"road": {"name": "Ranch Road", "key": "4", "open": true, "scale": 1.3, "spot": Vector2(160, 606), "box": Vector3(4.7, 3.6, 1.6), "sign": Vector2(160, 646)},
 	"healer": {"name": "Healer's Cottage", "open": false, "scale": 1.25, "spot": Vector2(176, 330), "box": Vector3(4.0, 2.9, 2.4), "sign": Vector2(176, 352)},
 	"carpenter": {"name": "Carpenter", "open": false, "scale": 1.0, "spot": Vector2(868, 650), "box": Vector3(3.8, 2.3, 1.9), "sign": Vector2(868, 674)},
-	"library": {"name": "Old Library", "open": false, "scale": 1.5, "spot": Vector2(1092, 262), "box": Vector3(6.2, 5.6, 3.3), "sign": Vector2(1092, 286)},
+	"lab": {"name": "The Lab", "key": "5", "open": true, "scale": 1.5, "spot": Vector2(1092, 262), "box": Vector3(6.2, 5.6, 3.3), "sign": Vector2(1092, 286)},
 	"tavern": {"name": "Tavern", "open": false, "scale": 1.1, "spot": Vector2(508, 672), "box": Vector3(3.5, 3.5, 2.3), "sign": Vector2(508, 696)},
 }
 
-## Where creatures without a home wait, in front of the Creature Hall.
-const WAITING := {"juggler_octopus": Vector2(862, 496), "cottage_crab": Vector2(938, 516), "grumble_cloud": Vector2(1146, 530)}
-const WAITING_SIZE := 0.75
+## Creatures playing in front of the Lab, by their body.
+const LAB_YARD := {"juggler_octopus": Vector2(1016, 306), "cottage_crab": Vector2(1152, 318), "grumble_cloud": Vector2(1192, 292)}
+const YARD_SIZE := 0.75
 
 const RIVER := [[276, -120], [300, -20], [366, 110], [350, 250], [376, 400], [354, 534], [404, 660], [396, 760], [420, 900]]
 ## Where the road from the gate crosses the water.

@@ -90,6 +90,11 @@ static func create(config: Dictionary) -> MonsterData:
 	return m
 
 
+## The name of its body in CreatureRig, and of its icon.
+func body() -> String:
+	return str(SpeciesCatalog.get_profile(species).get("body", ""))
+
+
 func favorite_food_id() -> String:
 	var profile := SpeciesCatalog.get_profile(species)
 	return str(profile.get("favorite_food", "plain"))
@@ -101,6 +106,11 @@ func effective_lifespan_weeks() -> int:
 
 func remaining_lifespan_weeks() -> int:
 	return maxi(0, effective_lifespan_weeks() - age_weeks)
+
+
+## Weeks it can still work, this one included. At 0 it is time to retire.
+func weeks_left() -> int:
+	return maxi(0, effective_lifespan_weeks() - age_weeks + 1)
 
 
 func life_stage() -> String:

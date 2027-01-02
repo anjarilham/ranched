@@ -20,15 +20,16 @@ G=$(ls "$LOCALAPPDATA"/Microsoft/WinGet/Packages/GodotEngine*/*console.exe)
 |---|---|---|
 | `sim/` | `"$G" --headless --path . -s tests/run_sim_tests.gd` and `tests/run_long_tests.gd` | under 1 s each |
 | Saving | `"$G" --headless --path . -s tests/run_save_tests.gd`, and `"$G" --path . -s tests/capture_save.gd -- <folder>` for the title | 1 s and 15 s |
+| Old age | `"$G" --path . -s tests/capture_farewell.gd -- <folder>` (the rules are in the sim tests) | about 25 s |
 | Fight rules | `"$G" --headless --path . -s tests/run_battle_tests.gd -- <part>` with part `rules` or a species, such as `Cragback` or `"Juggler Octopus"` | about 5 s each |
-| City | `"$G" --path . -s tests/capture_city.gd -- <folder> <part>` with part `day`, `menus`, `hall` (taking in creatures, and six on the ranch), `night` or `speed` | about 10 s each |
-| Arena | `"$G" --path . -s tests/capture_arena.gd -- <folder> <part>` with part `bramble`, `cinder`, `tidecoil`, `juggler_octopus`, `cottage_crab`, `grumble_cloud`, `moves` (every move of the Hall creatures), `ailments`, `flow` or `speed` | 15 to 45 s each |
+| City | `"$G" --path . -s tests/capture_city.gd -- <folder> <part>` with part `day`, `menus`, `lab` (buying creatures, and six on the ranch), `night` or `speed` | about 10 s each |
+| Arena | `"$G" --path . -s tests/capture_arena.gd -- <folder> <part>` with part `bramble`, `cinder`, `tidecoil`, `juggler_octopus`, `cottage_crab`, `grumble_cloud`, `moves` (every move of the octopus, crab and cloud), `ailments`, `flow` or `speed` | 15 to 45 s each |
 | Creature shapes | `"$G" --headless --path . -s tools/bake_creatures.gd` after changing a sculpted one, then `"$G" --path . -s tests/capture_creatures.gd -- <folder>` | about 10 s each |
 | Faces | `"$G" --path . -s tests/capture_faces.gd -- <folder> [creature ...]` | about 3 s each |
 | Combined creatures | `"$G" --path . -s tests/capture_mixes.gd -- <folder> <part>` with part `sheet` (every pair) or `poses` | about 15 s each |
 | Ranch look | `"$G" --path . -- --capture-dir=<folder>` | a few seconds |
 
-- The parts do not depend on each other. Start them in the background together and `wait`. Run `speed` alone, because other windows lower its FPS number.
+- The parts do not depend on each other. Start them in the background together and `wait`. Run `speed` alone, because other windows lower its FPS number. Open at most five windows at once: filmed fights depend on frame timing, and under heavy load one can end too soon for the "they roam" check.
 - The capture commands open a real window, so they do not work with `--headless`.
 - **Look at the saved pictures after any visual change.** A passing script does not mean it looks right.
 - Search the output for `ERROR` too. Godot prints script and drawing errors and still exits with 0.
@@ -42,8 +43,10 @@ G=$(ls "$LOCALAPPDATA"/Microsoft/WinGet/Packages/GodotEngine*/*console.exe)
   - `battle_ailments.gd`: stun, slow and the rest, with chances, immunities and what each trait does about them.
   - After any change to these, read the win rates the fight tests print. Good coaching must win clearly more than none, and bad coaching clearly less.
   - When a creature loses too often without orders, see which moves it uses and at which distance before changing any power. Stronger moves also help coached fights; better instincts mostly help the others.
-- `sim/creature_hall.gd`: creatures the player can take in, and the price. `GameState.adopt` does it.
+- `sim/lab.gd`: the species the Lab sells, the price, and the names and natures it gives. `GameState.buy_creature` does it. Waking creatures from files and combining belong there too.
 - `sim/save_file.gd`: saving and loading. **Anything new in `GameState` must be added to `pack` and `unpack`, and anything new in `MonsterData` to `to_dict` and `create`.** The save tests fail for what was forgotten. Old saves must stay readable: give new values a default, and raise `VERSION` only when that is not enough.
+- `sim/retirement.gd`: who may retire, and the gift it leaves. `GameState.retire` makes the change; the gift waits in `gifts` for the next newcomer. A story scene for a retirement belongs there too.
+- `scripts/farewell_screen.gd`: the goodbye on the ranch.
 - `scripts/title_screen.gd`: the title and its menu.
 - `scripts/main.gd`: connects the rules, the ranch, the HUD and the city. Keep it thin.
 - `scripts/ranch_*.gd`: the 3D ranch. Positions are in `ranch_layout.gd`, shapes in `ranch_builder.gd`.
@@ -97,12 +100,12 @@ Two creatures make a new one: the body of the first in the colours of the second
 4. Look at it from the side: it must be recognisable by its outline alone.
 
 ### Making a creature playable
-A creature's `id` is also the name of its body in `CreatureRig`.
-1. Rules: stats and trait in `SpeciesCatalog.SPECIES`, 4 moves and a `FAVOURITE_BAND` in `battle_moves.gd`, what its trait resists in `battle_ailments.gd`, and an entry in `CreatureHall.RESIDENTS` and `GameState.looking_for_home`.
-2. View: `STATION_SLOTS`, `BARN_STALLS` and `HOMES` in `main.gd`, a place in `CityLayout.WAITING`, and an icon in `UiSkin.icon`. Optional: `TRAILS` in `arena_screen.gd`.
+Its species names its body in `CreatureRig` (`"body"` in `SpeciesCatalog`), which is also the name of its icon.
+1. Rules: stats and trait in `SpeciesCatalog.SPECIES`, 4 moves and a `FAVOURITE_BAND` in `battle_moves.gd`, what its trait resists in `battle_ailments.gd`, and an entry in `Lab.STOCK` with a note and at least six names.
+2. View: an icon in `UiSkin.icon`. Optional: `TRAILS` in `arena_screen.gd`, and a place in `CityLayout.LAB_YARD`. Places on the ranch are not tied to species: whoever comes takes the first free one of `PLACES` in `main.gd`.
 3. Checks: add the species to `_species` in `run_battle_tests.gd` and a part to `capture_arena.gd`.
 4. Most of a fight is spent at mid range. A creature with nothing there, or a slow one whose signature move only works close, loses however well it is coached.
-5. The menu bar on the ranch is full with six names. A seventh needs another layout.
+5. The menu bar on the ranch is full with six names. A seventh needs another layout, a place in `PLACES`, and a higher `Lab.MAX_CREATURES`.
 
 ### Adding a fight move
 1. Add it to its species in `BattleMoves.SETS`. Keep the signature move last. A set may leave a distance empty: that is what makes a creature a close or far fighter.
@@ -122,6 +125,9 @@ A creature's `id` is also the name of its body in `CreatureRig`.
 
 ## Known traps
 
+- A creature's `id` is only its name tag in the game's lists. Its body and icon come from its species: `MonsterData.body()`. Several of one species can live on the ranch, so never look a creature up by its body.
+- The ranch can be empty: `get_active_monster()` is then null and `active_monster_id` "". Check for it in everything that can be reached from the ranch or the city.
+- A week ends in two ways: the last one comes home from work, or the last one still to work retires. Both go through `_begin_next_week`.
 - Never let a check touch the player's save. `main.gd` only loads and saves when it is the running game itself. A script that adds the scene gets `save_path` "", and no title; set `save_path` to a test file to check saving.
 - `touch` and `spot` meet the first thing on their line, so aim from where nothing is in the way (a line to the crab's shell met its claws). When they meet nothing, the point flies off and the baking tool reports it.
 - The ink line has the same width at any size: something shrunk to nothing leaves a black dot. Hide it inside another shape instead.
@@ -148,6 +154,7 @@ Keep to these unless they say otherwise. The reasons and details are in `docs/de
 - Ailments are rare, and a creature's traits matter.
 - Creatures show expressions that change with mood and action. Keep the eyes small and set into the head: the player rejected big, bulging, white cartoon eyes. Choose one of the four kinds in `scripts/creatures/creature_eyes.gd` by character; some creatures may have none. Bramble has `brown`.
 - Combining: body of one, colours and signature part of the other. Both combined creatures vanish. Retirement is separate and only comes with old age.
+- New creatures come from the Lab. Next there: waking one from any file on the player's computer. The type of file leans towards a species, its contents decide the rest. The same file always gives the same creature, no file gives a stronger one, each works once per ranch and costs coins, and files are only read, never changed or sent anywhere.
 - Monster Rancher is an inspiration for the roster: one clear outline and idea per creature, small eyes, funny and fierce ones side by side. Never copy its creatures.
 - The roster will have about 30 species. Pictures the player makes are concepts: build them in the ranch's style.
 - All creature models, old and new, are first versions. More detail comes later, in one pass over all of them. Bramble has been done first, as the example (a stone-fisted ape; the player rejected a horned, plated version): inked and painted, in the spirit of Borderlands, without copying its creatures.

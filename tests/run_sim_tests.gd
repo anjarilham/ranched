@@ -10,7 +10,8 @@ func _init() -> void:
 	_run_concurrent_week_tests()
 	_run_station_and_pair_tests()
 	_test_moods()
-	_test_adoption()
+	_test_lab()
+	_test_retirement()
 	_run_soak_test()
 	print("SIM_TESTS_SUMMARY passed=%d failed=%d" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
@@ -273,22 +274,99 @@ func _run_soak_test() -> void:
 	_assert(true, "300-week randomized soak test preserved all invariants")
 
 
-func _test_adoption() -> void:
+func _test_lab() -> void:
 	var rng := RandomNumberGenerator.new()
 	var state := GameState.create_default()
-	var first: String = state.looking_for_home[0]
-	_assert(not bool(state.adopt("bramble")["ok"]), "A creature you have cannot be adopted")
-	_assert(bool(state.adopt(first)["ok"]) and state.coins == 40 - CreatureHall.ADOPT_COST, "Adopting costs coins")
-	_assert(state.active_monster_id == first and state.monster_order.size() == 4 and not state.looking_for_home.has(first), "The newcomer joins the ranch")
-	_assert(not bool(state.adopt(first)["ok"]) and not bool(state.adopt(state.looking_for_home[0])["ok"]), "Not twice, and not without coins")
-	for id in state.monster_order:
+	_assert(not bool(state.buy_creature("Cup Rival")["ok"]), "The Lab only sells what it can make")
+	var first := state.buy_creature("Juggler Octopus")
+	var id: String = first["monster_id"]
+	_assert(bool(first["ok"]) and state.coins == 40 - Lab.PRICE and state.monsters[id].display_name == "Pip", "A creature costs coins")
+	_assert(state.active_monster_id == id and state.monster_order.size() == 4, "The newcomer joins the ranch")
+	_assert(not bool(state.buy_creature("Cottage Crab")["ok"]), "Not without coins")
+	for who in state.monster_order:
 		_assert(state.week == 1, "The week waits for all four")
-		state.select_monster(id)
+		state.select_monster(who)
 		state.perform_week_action("play", rng)
 	_assert(state.week == 2, "The week ends when all four have acted")
-	for id in CreatureHall.RESIDENTS:
-		var m := CreatureHall.make(id)
-		_assert(SpeciesCatalog.SPECIES.has(m.species) and BattleMoves.SETS.has(m.species) and BattleMoves.FAVOURITE_BAND.has(m.species), "%s has stats and moves" % m.display_name)
+	state.coins = 500
+	state.buy_creature("Cragback")
+	state.buy_creature("Cragback")
+	var names := state.monster_order.map(func(i: String) -> String: return state.monsters[i].display_name)
+	_assert(names == ["Bramble", "Cinder", "Tidecoil", "Pip", "Thistle", "Briar"] and state.monsters.size() == 6, "Several of one species live side by side, each with its own name: %s" % str(names))
+	_assert(state.monsters[state.monster_order[4]].body() == "bramble" and state.coins == 440, "and share a body")
+	_assert(not bool(state.buy_creature("Cragback")["ok"]) and state.coins == 440, "A full ranch takes nobody in")
+	for species in Lab.STOCK:
+		_assert(SpeciesCatalog.SPECIES.has(species) and SpeciesCatalog.SPECIES[species].has("body") and BattleMoves.SETS.has(species) and BattleMoves.FAVOURITE_BAND.has(species), "%s has stats, a body and moves" % species)
+		_assert(Lab.STOCK[species]["names"].size() >= Lab.MAX_CREATURES, "%s has names enough" % species)
+
+
+func _test_retirement() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var state := GameState.create_default()
+	_assert(not bool(state.retire("bramble")["ok"]) and state.due_to_retire().is_empty(), "A young creature cannot retire")
+	var b: MonsterData = state.monsters["bramble"]
+	b.age_weeks = 47
+	b.might = 110
+	b.bond = 80
+	b.traits.append("Spiteful")
+	b.traits.append("Scholar")
+	_assert(b.weeks_left() == 2 and Retirement.may_retire(b), "An elder may retire early")
+	for week in range(2):
+		_assert(state.due_to_retire().is_empty(), "It can work its last weeks")
+		for id in state.monster_order:
+			state.select_monster(id)
+			state.perform_week_action("rest", rng)
+	_assert(state.due_to_retire() == ["bramble"], "After its last week its time has come")
+	_assert(bool(state.retire("bramble")["ok"]) and state.monster_order == ["cinder", "tidecoil"] and state.active_monster_id == "cinder", "It leaves a free place")
+	_assert(state.remembered.size() == 1 and state.remembered[0]["weeks"] == 48 and state.due_to_retire().is_empty(), "The elder is remembered")
+	state.coins = 100
+	var c: MonsterData = state.monsters[state.buy_creature("Grumble Cloud")["monster_id"]]
+	var plain := MonsterData.create({"species": "Grumble Cloud"})
+	_assert(c.might == plain.might + 12 and c.bond > 40 and c.generation == 2 and c.life_stage() == "Whelp", "Its gift goes to the next newcomer, whatever its species")
+	_assert(c.traits.has(plain.traits[0]) and c.traits.has("Scholar") and not c.traits.has("Spiteful"), "with only the good trait")
+	var d: MonsterData = state.monsters[state.buy_creature("Cragback")["monster_id"]]
+	_assert(state.gifts.is_empty() and d.might == 10 and d.generation == 1 and d.display_name == "Thistle", "One gift is for one newcomer, and nobody takes the name of the retired")
+	# The week must not wait for one that has left.
+	state = GameState.create_default()
+	state.monsters["tidecoil"].age_weeks = 49
+	for id in ["bramble", "cinder"]:
+		state.select_monster(id)
+		state.perform_week_action("rest", rng)
+	_assert(state.week == 1 and bool(state.retire("tidecoil")["week_advanced"]) and state.week == 2 and state.pending_monster_ids().size() == 2, "The week ends when the last one to work retires")
+	state.monsters["cinder"].age_weeks = 43
+	state.dispatch_week_action("rest", "cinder")
+	_assert(not bool(state.retire("cinder")["ok"]), "Nobody retires on the way to work")
+	# Everybody gone.
+	state = GameState.create_default()
+	for id in ["bramble", "cinder", "tidecoil"]:
+		state.monsters[id].age_weeks = 90
+		state.retire(id)
+	state.coins = 3
+	_assert(state.get_active_monster() == null and state.week == 1 and state.creature_price() == 0, "An empty ranch is possible")
+	_assert(not bool(state.perform_week_action("rest", rng)["ok"]), "but nobody works there")
+	_assert(bool(state.buy_creature("Cottage Crab")["ok"]) and state.coins == 3 and state.creature_price() == Lab.PRICE, "and the Lab gives one creature for free")
+	_assert(not bool(state.buy_creature("Cottage Crab")["ok"]) and state.gifts.size() == 2, "but only one, and the other gifts wait")
+	# The gift levels off instead of growing for ever.
+	var starts: Array[int] = []
+	state = GameState.create_default()
+	while starts.size() < 24:
+		state.coins = 500
+		for id in state.monster_order.duplicate():
+			state.select_monster(id)
+			var m := state.get_active_monster()
+			state.perform_week_action("rest" if m.tiredness > 55 else ["might", "agility", "wits", "water", "spar"][rng.randi() % 5], rng)
+		for id in state.due_to_retire():
+			var species: String = state.monsters[id].species
+			state.retire(id)
+			state.buy_creature(species)
+			var m := state.get_active_monster()
+			var base: Dictionary = SpeciesCatalog.get_profile(species)["base_stats"]
+			var extra := 0
+			for stat in base:
+				extra += m.get_stat(stat) - int(base[stat])
+			starts.append(extra)
+	_assert(starts.slice(-6).max() < 90 and starts.slice(-6).max() < starts.slice(0, 9).max() + 20, "What is handed down levels off: %s" % str(starts))
 
 
 func _test_moods() -> void:

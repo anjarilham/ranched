@@ -122,6 +122,12 @@ func setup(id: String, display_name: String, kind: String, materials: RanchMater
 	add_child(name_label)
 
 
+## The young are smaller and the old walk slowly.
+func show_age(stage: String) -> void:
+	scale = Vector3.ONE * (0.98 if stage == "Whelp" else 1.18)
+	_walk_speed = 3.6 if stage == "Elder" else 5.4
+
+
 func set_selected(selected: bool) -> void:
 	_is_selected = selected
 	if selection_ring:

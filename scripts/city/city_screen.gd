@@ -7,7 +7,7 @@ signal entered()
 signal left()
 signal food_selected(food_id: String)
 signal practice_requested()
-signal adopted(monster_id: String)
+signal creature_bought(species: String)
 
 const TITLE := Color(0.98, 0.92, 0.74)
 const PAPER := Color(0.88, 0.78, 0.57)
@@ -19,8 +19,8 @@ var _map_holder: Control
 var _map: CityWorld
 var _map_is_night := false
 var _signs: Dictionary = {}
-## Creatures without a home, waiting in front of the Creature Hall.
-var _waiting: Dictionary = {}
+## Opened by itself on arrival.
+var _first_place := ""
 var _header: Label
 var _coins: Label
 var _hint: PanelContainer
@@ -66,9 +66,10 @@ func is_open() -> bool:
 
 
 ## Sets off for the city. `entered` fires once the map covers the ranch.
-func open(state: GameState, instant: bool = false) -> void:
+func open(state: GameState, instant: bool = false, place: String = "") -> void:
 	if visible:
 		return
+	_first_place = place
 	_state = state
 	visible = true
 	_root.visible = false
@@ -90,7 +91,6 @@ func forget() -> void:
 	for board in _signs.values():
 		(board as Control).queue_free()
 	_signs.clear()
-	_waiting.clear()
 
 
 ## Makes room for a fight in the arena, then takes the view back.
@@ -130,7 +130,7 @@ func _arrive() -> void:
 		add_child(_map)
 		_map.build(night)
 		_build_signs()
-		_seat_waiting()
+		_fill_lab_yard()
 	_map.visible = true
 	_map.process_mode = Node.PROCESS_MODE_INHERIT
 	_map.camera.make_current()
@@ -140,15 +140,15 @@ func _arrive() -> void:
 	entered.emit()
 
 
-func _seat_waiting() -> void:
-	for i in range(_state.looking_for_home.size()):
-		var id: String = _state.looking_for_home[i]
+## A few of the Lab's creatures play outside it.
+func _fill_lab_yard() -> void:
+	for body in CityLayout.LAB_YARD:
 		var rig := CreatureRig.new()
 		_map.add_child(rig)
-		rig.setup(id, CreatureHall.RESIDENTS[id]["display_name"], id, _map.mats, CityLayout.at(CityLayout.WAITING[id]))
-		rig.scale *= CityLayout.WAITING_SIZE
-		rig.mood = "happy" if id != "grumble_cloud" else "calm"
-		_waiting[id] = rig
+		rig.setup(body, "", body, _map.mats, CityLayout.at(CityLayout.LAB_YARD[body]))
+		rig.scale *= CityLayout.YARD_SIZE
+		rig.mood = "happy" if body != "grumble_cloud" else "calm"
+		rig.name_label.visible = false
 
 
 func _build_signs() -> void:
@@ -365,6 +365,8 @@ func _build_menu(id: String) -> void:
 			_fill_arena(v)
 		"hall":
 			_fill_hall(v)
+		"lab":
+			_fill_lab(v)
 	var done := Button.new()
 	done.text = "Leave"
 	done.focus_mode = Control.FOCUS_NONE
@@ -378,7 +380,8 @@ func _build_menu(id: String) -> void:
 
 
 func _fill_market(v: VBoxContainer) -> void:
-	v.add_child(_words("Choose what %s eats this week. You pay when the week is played." % _state.get_active_monster().display_name, UiSkin.SOFT))
+	var mine := _state.get_active_monster()
+	v.add_child(_words("Choose what %s eats this week. You pay when the week is played." % (mine.display_name if mine else "your next creature"), UiSkin.SOFT))
 	for food_id in WeekResolver.FOODS:
 		var food: Dictionary = WeekResolver.FOODS[food_id]
 		var chosen: bool = food_id == _state.selected_food
@@ -407,6 +410,9 @@ func _fill_arena(v: VBoxContainer) -> void:
 	var rival := _state.rival
 	v.add_child(_words("%s: %s" % [cup["name"], "this week!" if weeks == 0 else "in %d week%s" % [weeks, "" if weeks == 1 else "s"]], UiSkin.GOLD, 19))
 	v.add_child(_words("Word in the stands is that %s will be the one to beat." % rival.display_name, UiSkin.SOFT))
+	if mine == null:
+		v.add_child(_words("You have nobody to send into the ring. The Lab can help.", UiSkin.SOFT))
+		return
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 34)
@@ -430,27 +436,80 @@ func _fill_arena(v: VBoxContainer) -> void:
 
 
 func _fill_hall(v: VBoxContainer) -> void:
-	if not _state.looking_for_home.is_empty():
-		v.add_child(_words("Looking for a home:", UiSkin.GOLD, 18))
-	for id in _state.looking_for_home.duplicate():
-		_add_resident(v, id)
-	v.add_child(_words("Yours:", UiSkin.GOLD, 18))
+	if not _state.monster_order.is_empty():
+		v.add_child(_words("Yours:", UiSkin.GOLD, 18))
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 20)
 	v.add_child(grid)
 	for id in _state.monster_order:
 		var m: MonsterData = _state.monsters[id]
-		grid.add_child(_creature_row(id, m.display_name, [m.species, m.personality.to_lower()]))
-	if _state.looking_for_home.is_empty():
-		v.add_child(_words("No creatures are looking for a home now.", UiSkin.SOFT, 15))
+		grid.add_child(_creature_row(m.species, m.display_name, [m.species, m.personality.to_lower()]))
+	v.add_child(_words("Remembered:", UiSkin.GOLD, 18))
+	if _state.remembered.is_empty():
+		v.add_child(_words("Nobody has retired yet. Those who do are honoured here.", UiSkin.SOFT, 15))
+		return
+	var old := GridContainer.new()
+	old.columns = 2
+	old.add_theme_constant_override("h_separation", 20)
+	v.add_child(old)
+	var latest := _state.remembered.slice(-6)
+	latest.reverse()
+	for r in latest:
+		old.add_child(_creature_row(r["species"], r["name"], [r["species"], "%d good weeks" % r["weeks"]]))
+	if _state.remembered.size() > latest.size():
+		v.add_child(_words("and %d before them." % (_state.remembered.size() - latest.size()), UiSkin.SOFT, 15))
 
 
-func _creature_row(id: String, title: String, about: Array) -> HBoxContainer:
+func _fill_lab(v: VBoxContainer) -> void:
+	var full := _state.monster_order.size() >= Lab.MAX_CREATURES
+	var price := _state.creature_price()
+	if full:
+		v.add_child(_words("Your ranch is full: %d creatures live there." % Lab.MAX_CREATURES, UiSkin.SOFT))
+	elif price == 0:
+		v.add_child(_words("Nobody on your ranch? Take one with you, for free.", UiSkin.GOLD, 18))
+	else:
+		v.add_child(_words("Young creatures, healthy and ready to learn.", UiSkin.SOFT))
+	for species in Lab.STOCK:
+		var row := _creature_row(species, species, [Lab.STOCK[species]["note"]])
+		var gap := Control.new()
+		gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(gap)
+		var can := not full and _state.coins >= price
+		var btn := Button.new()
+		btn.text = "Free" if price == 0 else "%d coins" % price
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.disabled = not can
+		btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		btn.custom_minimum_size = Vector2(110, 38)
+		btn.add_theme_font_size_override("font_size", 16)
+		UiSkin.dress(btn, UiSkin.PICKED if can else UiSkin.PLAIN, can)
+		btn.modulate = Color.WHITE if can else Color(0.62, 0.60, 0.58)
+		btn.pressed.connect(_buy.bind(species))
+		row.add_child(btn)
+		v.add_child(row)
+	if not _state.gifts.is_empty():
+		var gift: Dictionary = _state.gifts[0]
+		v.add_child(_words("The gift of %s waits for the next one: %s." % [gift["from"], Retirement.describe(gift)], UiSkin.GOLD))
+
+
+func _buy(species: String) -> void:
+	var before := _state.monster_order.size()
+	var gift: Dictionary = {} if _state.gifts.is_empty() else _state.gifts[0]
+	creature_bought.emit(species)
+	if _state.monster_order.size() == before:
+		return
+	_refresh_frame()
+	open_place("lab")
+	var who := _state.get_active_monster().display_name
+	_say("%s is on the way to your ranch%s!" % [who, "" if gift.is_empty() else ", with the gift of " + gift["from"]])
+
+
+func _creature_row(species: String, title: String, about: Array) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	var face := TextureRect.new()
-	face.texture = UiSkin.icon(id)
+	face.texture = UiSkin.icon(SpeciesCatalog.get_profile(species)["body"])
 	face.custom_minimum_size = Vector2(40, 40)
 	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	row.add_child(face)
@@ -461,33 +520,6 @@ func _creature_row(id: String, title: String, about: Array) -> HBoxContainer:
 		lines.add_child(_label(line, 15))
 	row.add_child(lines)
 	return row
-
-
-func _add_resident(v: VBoxContainer, id: String) -> void:
-	var who: Dictionary = CreatureHall.RESIDENTS[id]
-	var row := _creature_row(id, "%s the %s" % [who["display_name"], who["species"]], [who["note"]])
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(gap)
-	var can: bool = _state.coins >= CreatureHall.ADOPT_COST
-	var btn := Button.new()
-	btn.text = "Adopt, %d coins" % CreatureHall.ADOPT_COST
-	btn.focus_mode = Control.FOCUS_NONE
-	btn.disabled = not can
-	btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	btn.custom_minimum_size = Vector2(150, 38)
-	btn.add_theme_font_size_override("font_size", 16)
-	UiSkin.dress(btn, UiSkin.PICKED if can else UiSkin.PLAIN, can)
-	btn.modulate = Color.WHITE if can else Color(0.62, 0.60, 0.58)
-	btn.pressed.connect(func() -> void:
-		adopted.emit(id)
-		_waiting[id].queue_free()
-		_waiting.erase(id)
-		_refresh_frame()
-		open_place("hall")
-		_say("%s is on the way to your ranch!" % who["display_name"]))
-	row.add_child(btn)
-	v.add_child(row)
 
 
 # ------------------------------------------------------------------ the trip
@@ -518,6 +550,8 @@ func _end_trip() -> void:
 	_trip.visible = false
 	if _trip_home:
 		visible = false
+	elif _first_place != "":
+		open_place(_first_place)
 
 
 func _process(delta: float) -> void:
@@ -568,7 +602,7 @@ func _draw_trip() -> void:
 	var spot: Vector2 = road.call(1.0 - u if _trip_home else u) - Vector2(0, 30 + absf(sin(t * 34.0)) * 9.0)
 	_trip.draw_circle(spot, 25, Color(UiSkin.WOOD, ink.a))
 	_trip.draw_arc(spot, 25, 0, TAU, 40, Color(UiSkin.GOLD, ink.a), 2.5, true)
-	_trip.draw_texture_rect(UiSkin.icon(_state.active_monster_id), Rect2(spot - Vector2(17, 17), Vector2(34, 34)), false, Color(1, 1, 1, ink.a))
+	_trip.draw_texture_rect(UiSkin.icon(_state.get_active_monster().body() if _state.get_active_monster() else "camera"), Rect2(spot - Vector2(17, 17), Vector2(34, 34)), false, Color(1, 1, 1, ink.a))
 
 
 ## Hills, pines and a stream sketched around the road, inside a double border.

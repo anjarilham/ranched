@@ -9,6 +9,7 @@ var hud: RanchHud
 var city: CityScreen
 var arena: ArenaScreen
 var title: TitleScreen
+var farewell: FarewellScreen
 ## Where the game is kept. Empty means it is neither loaded nor saved: so it is
 ## for every script that only borrows the game to check it or take pictures.
 var save_path := ""
@@ -22,29 +23,18 @@ var _capture_dir: String = ""
 var _capture_frames: int = 0
 var _fps_samples: Array[float] = []
 
-const STATION_SLOTS := {
-	"bramble": Vector3(-1.1, 0.0, 0.6),
-	"cinder": Vector3(1.1, 0.0, 0.6),
-	"tidecoil": Vector3(0.0, 0.0, -0.9),
-	"juggler_octopus": Vector3(-2.1, 0.0, -0.8),
-	"cottage_crab": Vector3(2.1, 0.0, -0.8),
-	"grumble_cloud": Vector3(0.0, 0.0, 2.1),
-}
-
-const BARN_STALLS := {
-	"bramble": "barn_left",
-	"tidecoil": "barn_middle",
-	"cinder": "barn_right",
-	"juggler_octopus": "barn_front_left",
-	"cottage_crab": "barn_front_right",
-	"grumble_cloud": "barn_front",
-}
-
-## Where each creature first stands on the ranch.
-const HOMES := {
-	"bramble": "bridge", "cinder": "pond", "tidecoil": "barn_middle",
-	"juggler_octopus": "pond_bank", "cottage_crab": "west_meadow", "grumble_cloud": "south_meadow",
-}
+## The six places on the ranch. Whoever comes takes the first free one: where it
+## stands at first, its stall in the barn, and its spot at a busy station.
+const PLACES := [
+	["bridge", "barn_left", Vector3(-1.1, 0.0, 0.6)],
+	["pond", "barn_right", Vector3(1.1, 0.0, 0.6)],
+	["barn_middle", "barn_middle", Vector3(0.0, 0.0, -0.9)],
+	["pond_bank", "barn_front_left", Vector3(-2.1, 0.0, -0.8)],
+	["west_meadow", "barn_front_right", Vector3(2.1, 0.0, -0.8)],
+	["south_meadow", "barn_front", Vector3(0.0, 0.0, 2.1)],
+]
+## Which place each creature has, by its id.
+var _places: Dictionary = {}
 
 
 func _ready() -> void:
@@ -78,12 +68,14 @@ func _ready() -> void:
 	hud.shuffle_toggled.connect(func() -> void: camera.toggle_shuffle())
 	hud.practice_requested.connect(_on_practice_requested)
 	hud.city_requested.connect(_on_city_requested)
+	hud.lab_requested.connect(func() -> void: _on_city_requested("lab"))
+	hud.farewell_requested.connect(func() -> void: _open_farewell(state.active_monster_id))
 
 	city = CityScreen.new()
 	add_child(city)
 	city.entered.connect(func() -> void: _set_ranch_shown(false))
 	city.left.connect(_on_city_left)
-	city.adopted.connect(_on_adopted)
+	city.creature_bought.connect(_on_creature_bought)
 	city.food_selected.connect(_on_food_selected)
 	city.practice_requested.connect(_on_practice_requested)
 
@@ -94,6 +86,12 @@ func _ready() -> void:
 	arena.finished.connect(func(battle: Battle) -> void:
 		state.log_practice_battle(battle)
 		_save())
+
+	farewell = FarewellScreen.new()
+	add_child(farewell)
+	farewell.agreed.connect(_on_farewell_agreed)
+	farewell.closed.connect(_on_farewell_closed)
+	farewell.lab_requested.connect(func() -> void: _on_city_requested("lab"))
 
 	title = TitleScreen.new()
 	add_child(title)
@@ -119,6 +117,7 @@ func _on_title_left() -> void:
 	_playing = true
 	hud.visible = true
 	camera.resting = false
+	_see_off_the_old()
 
 
 func _on_new_game() -> void:
@@ -126,6 +125,7 @@ func _on_new_game() -> void:
 		remove_child(rig)
 		rig.queue_free()
 	creatures.clear()
+	_places.clear()
 	_newcomers.clear()
 	state = GameState.create_default()
 	city.forget()
@@ -190,36 +190,102 @@ func _setup_environment_and_lights() -> void:
 
 func _spawn_creatures() -> void:
 	for m_id in state.monster_order:
-		_spawn_creature(m_id, ranch.stations[HOMES[m_id]], m_id == "tidecoil")
+		var home := _home_of(m_id)
+		_spawn_creature(m_id, ranch.stations[home], home == "barn_middle")
+
+
+func _home_of(m_id: String) -> String:
+	if not _places.has(m_id):
+		for i in range(PLACES.size()):
+			if not _places.values().has(i):
+				_places[m_id] = i
+				break
+	return PLACES[_places[m_id]][0]
 
 
 func _spawn_creature(m_id: String, at: Vector3, sleeping: bool = false) -> CreatureRig:
 	var m_data: MonsterData = state.monsters[m_id]
 	var rig := CreatureRig.new()
 	add_child(rig)
-	rig.setup(m_id, m_data.display_name, m_id, mats, at, sleeping)
+	rig.setup(m_id, m_data.display_name, m_data.body(), mats, at, sleeping)
 	rig.activity_finished.connect(_on_creature_activity_finished)
 	rig.mood = m_data.mood()
+	rig.show_age(m_data.life_stage())
 	creatures[m_id] = rig
 	return rig
 
 
-func _on_adopted(monster_id: String) -> void:
-	if bool(state.adopt(monster_id)["ok"]):
-		_newcomers.append(monster_id)
+## Whoever has worked its last week says goodbye, one after the other.
+func _see_off_the_old() -> void:
+	var due := state.due_to_retire()
+	if not due.is_empty() and not title.visible and not farewell.visible and not city.is_open() and not arena.is_open():
+		_open_farewell(due[0])
+
+
+func _open_farewell(monster_id: String) -> void:
+	if farewell.visible or not Retirement.may_retire(state.monsters[monster_id]):
+		return
+	if (creatures[monster_id] as CreatureRig).is_busy():
+		hud.show_toast("Wait until it is back from its work.")
+		return
+	hud.visible = false
+	farewell.open(state.monsters[monster_id], creatures[monster_id], camera)
+
+
+func _on_farewell_agreed(monster_id: String) -> void:
+	var change := state.retire(monster_id)
+	if not bool(change["ok"]):
+		_on_farewell_closed()
+		return
+	_save()
+	var old: CreatureRig = creatures[monster_id]
+	creatures.erase(monster_id)
+	_places.erase(monster_id)
+	old.activity_finished.disconnect(_on_creature_activity_finished)
+	old.activity_finished.connect(func(_id: String) -> void: old.queue_free())
+	old.set_selected(false)
+	old.mood = "happy"
+	var road := _road_in()
+	road.reverse()
+	old.send_to_activity(_build_path(old.position, road[0]) + road.slice(1), "farewell")
+	farewell.part(change["elder"], change["gift"], old)
+	_sync_selected_creature()
+	if change["week_advanced"]:
+		hud.show_toast("Week %d begins." % state.week)
+
+
+func _on_farewell_closed() -> void:
+	hud.visible = true
+	hud.refresh(state, camera.current_view, camera.shuffle_enabled)
+	_see_off_the_old.call_deferred()
+
+
+func _road_in() -> Array[Vector3]:
+	var road: Array[Vector3] = []
+	for p in RanchLayout.ROAD_IN:
+		road.append(RanchLayout.at(p[0], p[1]))
+	return road
+
+
+## A newcomer comes in by the long road, and has a look at the meadow.
+func _walk_in(m_id: String, behind: float) -> CreatureRig:
+	var road := _road_in()
+	var rig := _spawn_creature(m_id, road[0] - Vector3(behind, 0, 0))
+	road.append(ranch.stations[_home_of(m_id)])
+	rig.send_to_activity(road, "play")
+	return rig
+
+
+func _on_creature_bought(species: String) -> void:
+	var deal := state.buy_creature(species)
+	if bool(deal["ok"]):
+		_newcomers.append(deal["monster_id"])
 		_save()
 
 
-## Newcomers come in by the long road, and have a look at the meadow.
 func _on_city_left() -> void:
 	for i in range(_newcomers.size()):
-		var m_id := _newcomers[i]
-		var road: Array[Vector3] = []
-		for p in RanchLayout.ROAD_IN:
-			road.append(RanchLayout.at(p[0], p[1]))
-		var rig := _spawn_creature(m_id, road[0] - Vector3(i * 2.6, 0, 0))
-		road.append(ranch.stations[HOMES[m_id]])
-		rig.send_to_activity(road, "play")
+		_walk_in(_newcomers[i], i * 2.6)
 	if not _newcomers.is_empty():
 		var names := _newcomers.map(func(id: String) -> String: return (state.monsters[id] as MonsterData).display_name)
 		hud.show_toast("%s moved in!" % ", ".join(names))
@@ -251,7 +317,7 @@ func _on_camera_view_changed(view_name: String, shuffle_on: bool) -> void:
 
 
 func _on_action_requested(action_id: String) -> void:
-	if not WeekResolver.ACTIONS.has(action_id):
+	if not WeekResolver.ACTIONS.has(action_id) or state.monsters.is_empty():
 		return
 	var target_id := state.active_monster_id
 	if state.has_acted_this_week(target_id):
@@ -283,13 +349,9 @@ func _on_action_requested(action_id: String) -> void:
 
 func _resolve_station_pos(station_key: String, monster_id: String) -> Vector3:
 	if station_key == "barn":
-		var stall_key: String = str(BARN_STALLS.get(monster_id, "barn_middle"))
-		if ranch.stations.has(stall_key):
-			return ranch.stations[stall_key]
-		return ranch.stations.get("barn", ranch.stations["meadow"])
+		return ranch.stations[PLACES[_places[monster_id]][1]]
 	var base: Vector3 = ranch.stations.get(station_key, ranch.stations["meadow"])
-	var slot: Vector3 = STATION_SLOTS.get(monster_id, Vector3.ZERO)
-	return base + slot
+	return base + PLACES[_places[monster_id]][2]
 
 
 func _build_path(from_pos: Vector3, to_pos: Vector3) -> Array[Vector3]:
@@ -314,9 +376,14 @@ func _on_creature_activity_finished(monster_id: String) -> void:
 	hud.refresh(state, camera.current_view, camera.shuffle_enabled)
 	if bool(result.get("ok", false)):
 		_show_feelings(monster_id, result)
+		var m: MonsterData = state.monsters[monster_id]
+		(creatures[monster_id] as CreatureRig).show_age(m.life_stage())
 		var msg := str(result.get("log_entry", ""))
+		if Retirement.may_retire(m) and not Retirement.is_due(m):
+			msg += "  —  %s is an elder: %d week%s left." % [m.display_name, m.weeks_left(), "" if m.weeks_left() == 1 else "s"]
 		if bool(result.get("week_advanced", false)):
 			msg += "  —  All %d done! Week %d begins." % [state.monster_order.size(), state.week]
+			_see_off_the_old.call_deferred()
 		hud.show_toast(msg)
 		_save()
 
@@ -336,7 +403,7 @@ func _show_feelings(monster_id: String, result: Dictionary) -> void:
 
 
 func _on_practice_requested() -> void:
-	if arena.is_open():
+	if arena.is_open() or state.monsters.is_empty():
 		return
 	if _is_any_busy():
 		hud.show_toast("Wait until the creatures finish walking before a practice fight.")
@@ -360,11 +427,11 @@ func _on_arena_covered(arriving: bool) -> void:
 		_set_ranch_shown(not arriving)
 
 
-func _on_city_requested() -> void:
+func _on_city_requested(place: String = "") -> void:
 	if _is_any_busy():
 		hud.show_toast("Wait until the creatures finish walking before leaving for the city.")
 		return
-	city.open(state)
+	city.open(state, false, place)
 
 
 ## The ranch rests, undrawn, while the player is in the city.

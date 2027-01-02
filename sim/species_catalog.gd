@@ -4,6 +4,7 @@ extends RefCounted
 const SPECIES := {
 	"Cragback": {
 		"species": "Cragback",
+		"body": "bramble",
 		"role": "Heavy Bruiser",
 		"lifespan_weeks": 48,
 		"prime_start": 0.22,
@@ -33,6 +34,7 @@ const SPECIES := {
 	},
 	"Embercrest": {
 		"species": "Embercrest",
+		"body": "cinder",
 		"role": "Swift Striker",
 		"lifespan_weeks": 44,
 		"prime_start": 0.18,
@@ -62,6 +64,7 @@ const SPECIES := {
 	},
 	"Streamwyrm": {
 		"species": "Streamwyrm",
+		"body": "tidecoil",
 		"role": "Tactical Mind",
 		"lifespan_weeks": 52,
 		"prime_start": 0.28,
@@ -178,6 +181,7 @@ const SPECIES := {
 	},
 	"Juggler Octopus": {
 		"species": "Juggler Octopus",
+		"body": "juggler_octopus",
 		"role": "Nimble Trickster",
 		"lifespan_weeks": 46,
 		"prime_start": 0.2,
@@ -207,6 +211,7 @@ const SPECIES := {
 	},
 	"Cottage Crab": {
 		"species": "Cottage Crab",
+		"body": "cottage_crab",
 		"role": "Sturdy Homebody",
 		"lifespan_weeks": 56,
 		"prime_start": 0.28,
@@ -236,6 +241,7 @@ const SPECIES := {
 	},
 	"Grumble Cloud": {
 		"species": "Grumble Cloud",
+		"body": "grumble_cloud",
 		"role": "Stormy Temper",
 		"lifespan_weeks": 50,
 		"prime_start": 0.24,

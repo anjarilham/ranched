@@ -41,7 +41,7 @@ func _own(thing: Object) -> Array:
 ## A game some way in, with one of everything.
 func _played(weeks: int, seed_value: int = 5) -> GameState:
 	var state := GameState.create_default()
-	state.adopt("cottage_crab")
+	state.buy_creature("Cottage Crab")
 	_play(state, weeks, seed_value)
 	return state
 
@@ -58,7 +58,26 @@ func _play(state: GameState, weeks: int, seed_value: int) -> void:
 
 func _test_everything_is_covered() -> void:
 	var state := _played(9)
+	state.monsters["tidecoil"].age_weeks = 90
+	state.retire("tidecoil")
 	var data := SaveFile.pack(state)
+	_expect(JSON.stringify(SaveFile.unpack(JSON.parse_string(JSON.stringify(data))).remembered) == JSON.stringify(state.remembered), "the retired are remembered")
+	var old := data.duplicate(true)
+	old.erase("remembered")
+	_expect(SaveFile.unpack(old) != null, "a save from before retirement still loads")
+	old.erase("gifts")
+	old.erase("arrivals")
+	old["looking_for_home"] = ["juggler_octopus"]
+	var older := SaveFile.unpack(old)
+	_expect(older != null and older.gifts.is_empty() and older.arrivals == 0, "a save from before the Lab still loads")
+	var same_gift := SaveFile.unpack(JSON.parse_string(JSON.stringify(data)))
+	_expect(state.gifts.size() == 1 and JSON.stringify(same_gift.gifts) == JSON.stringify(state.gifts) and same_gift.arrivals == 1, "the waiting gift is kept")
+	var nobody := GameState.create_default()
+	for id in ["bramble", "cinder", "tidecoil"]:
+		nobody.monsters[id].age_weeks = 90
+		nobody.retire(id)
+	var still := SaveFile.unpack(JSON.parse_string(JSON.stringify(SaveFile.pack(nobody))))
+	_expect(still != null and still.monster_order.is_empty() and still.gifts.size() == 3, "an empty ranch can be saved")
 	for field in _own(state):
 		_expect(data.has(field) or field in NOT_SAVED, "GameState.%s is saved" % field)
 	# Every value of a creature set to something unusual comes back.

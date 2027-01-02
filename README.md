@@ -19,9 +19,11 @@ A monster-raising game built in **Godot 4** (60 FPS on Windows).
 
 **P** starts a practice fight in the Cup Arena. During a fight, shout **Q** get closer, **W** take space, **E** attack or **R** save up. A creature with 10 Wits or more can also be told which move to use with **1–4**. **Enter** skips to the result; afterwards **Enter** fights again and **Esc** leaves.
 
-In the city: click a place or press **1–4** to visit it, **Esc** to close a menu or go home, drag to look around, and scroll to zoom.
+In the city: click a place or press **1–5** to visit it, **Esc** to close a menu or go home, drag to look around, and scroll to zoom.
 
-Your ranch is saved by itself after every activity, adoption and practice fight, and when you close the game. The file is `%APPDATA%\Godot\app_userdata\Ranched\ranch.json`.
+Creatures grow old. An elder can be retired with the button under **Practice fight**, and says farewell by itself after its last week. It leaves a gift for the next creature you bring home. New ones come from the Lab in the city; the ranch holds six.
+
+Your ranch is saved by itself after every activity, new creature and practice fight, and when you close the game. The file is `%APPDATA%\Godot\app_userdata\Ranched\ranch.json`.
 
 ## Project Layout
 - `sim/` — Pure game rules (`MonsterData`, `WeekResolver`, `GameState`) kept completely separate from 3D graphics and UI.

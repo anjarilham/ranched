@@ -147,7 +147,7 @@ func _set_stage(at_night: bool) -> void:
 	if world:
 		world.queue_free()
 	_shots.clear()
-	_kind = battle.fighters[0].data.id
+	_kind = battle.fighters[0].data.body()
 	world = ArenaWorld.new()
 	add_child(world)
 	world.build(at_night)
